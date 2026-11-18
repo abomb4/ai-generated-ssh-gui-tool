@@ -1,0 +1,93 @@
+# 换行约定：文本文件一律 LF，Windows 专用脚本 CRLF。
+#
+# 本文件是唯一保证，不需要任何脚本或人工转换：
+#   - 提交时：`text` 属性让 git 在 add 阶段把工作区内容归一成 LF 再存入 object，
+#     即使工作区当前是 CRLF，写进仓库的仍是 LF。
+#   - 检出时：`eol=lf` 让 checkout 得到 LF；`eol=crlf` 的 Windows 脚本得到 CRLF。
+#   - 下载 zip：打包的是仓库内 blob，即 LF。
+# 因此「工作区是否干净」不影响仓库内容，不必检查、不必手工转换。
+# 已跟踪文件若曾以 CRLF 入库，执行一次 `git add --renormalize .` 即可。
+
+# 兜底：未列出的文件按内容自动判定文本 / 二进制，文本一律 LF
+* text=auto eol=lf
+
+# 以下为显式声明，不依赖自动探测，避免边界文件被误判为二进制
+
+# Windows 专用脚本：必须 CRLF（部分工具与编辑器处理 LF 的 .ps1 有偏差）
+*.ps1 text eol=crlf
+*.psm1 text eol=crlf
+*.psd1 text eol=crlf
+*.bat text eol=crlf
+*.cmd text eol=crlf
+
+# 文档与数据
+*.md text eol=lf
+*.txt text eol=lf
+*.json text eol=lf
+*.yml text eol=lf
+*.yaml text eol=lf
+*.toml text eol=lf
+*.ini text eol=lf
+*.conf text eol=lf
+*.cfg text eol=lf
+*.xml text eol=lf
+*.properties text eol=lf
+*.csv text eol=lf
+*.html text eol=lf
+*.css text eol=lf
+*.scss text eol=lf
+
+# 源码
+*.py text eol=lf
+*.pyi text eol=lf
+*.sh text eol=lf
+*.bash text eol=lf
+*.zsh text eol=lf
+*.java text eol=lf
+*.kt text eol=lf
+*.gradle text eol=lf
+*.c text eol=lf
+*.h text eol=lf
+*.cc text eol=lf
+*.cpp text eol=lf
+*.cxx text eol=lf
+*.hpp text eol=lf
+*.hh text eol=lf
+*.rs text eol=lf
+*.go text eol=lf
+*.cs text eol=lf
+*.ts text eol=lf
+*.tsx text eol=lf
+*.js text eol=lf
+*.mjs text eol=lf
+*.cjs text eol=lf
+*.jsx text eol=lf
+*.vue text eol=lf
+*.sql text eol=lf
+*.rb text eol=lf
+*.php text eol=lf
+Makefile text eol=lf
+Dockerfile text eol=lf
+*.mk text eol=lf
+
+# 二进制：不做换行转换与文本 diff
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.pdf binary
+*.zip binary
+*.gz binary
+*.tar binary
+*.jar binary
+*.exe binary
+*.dll binary
+*.so binary
+*.dylib binary
+*.class binary
+*.woff binary
+*.woff2 binary
+
+# 编号脚本的备份文件不入库、不参与文本处理
+*.bak -text

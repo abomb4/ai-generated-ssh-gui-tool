@@ -1,0 +1,42 @@
+# AGENTS.md
+
+AI 在本仓库工作的**唯一入口**。规范优先于习惯；与用户当前指令冲突时以用户指令为准。
+
+## 1 项目用途
+
+本仓库用于开发 `terminal-tarui`（业务描述待补充）。当前处于 AI 工程资产初始化阶段，业务代码尚未落地；先建立「需求 → 设计 → 编码」的可追溯流水线。
+
+## 2 干系人与角色
+
+本项目是**单人 + AI 协作**。干系人固定为 `OWNER`，**文档与确认人字段一律写 `OWNER`，不写真实姓名**；其余角色（分析 / 设计 / 实现 / 评审 / 沉淀）由 AI 按阶段承担，唯一强制分离的是「实现」与「评审」——评审必须新开会话。详见 `.harness/workflow/roles.md`。
+
+## 3 工作规范（必读，按优先级）
+
+1. **先接手**：任何任务先读 `.harness/workflow/handoff.md`，检查 `.harness/tasks/INDEX.md` 与 `.harness/tasks/active/`。发现已有同任务留痕就续做，不重开、不覆盖。
+2. **过门禁**：严格按 `.harness/workflow/sdlc.md` 推进。需求未经用户确认，**禁止**进入设计；设计未经用户确认，**禁止**写业务代码；评审未通过，**禁止**归档。
+3. **单一事实源**：`.harness/` 是唯一权威。`.workbuddy/skills/`、`.claude/skills/` 是链接，**不要直接编辑**。
+4. **逐步留痕**：任务卡、分解状态、交接摘要、工作日志写入 `.harness/tasks/active/<TASK-ID>/`。工作日志新记录写在**最前面**，不改写历史。
+5. **知识短小**：可复用经验写入 `.harness/knowledge/`，每条控制在一屏内并标注来源任务与日期；过程流水账留在工作日志，不进知识库。
+6. **代码有法**：S3 按 `.harness/workflow/coding.md` 执行。规范分两层——`standards/_common.md` 是语言无关的通用要求，`standards/<语言>.md` 只做落地与特化，**语言规范不得放宽通用条款**；不符合规范视为未完成。
+7. **编号交给脚本**：标题**禁止手写编号**，也禁止手改已生成的编号。写完一律运行 `python .harness/scripts/markdown-number-fix.py <文件>`。同理，引用章节用标题名或 ID，**禁止「第 N 节」**这类硬引用。
+8. **改完自检**：改动 `.harness` 任何资产后运行 `python .harness/scripts/harness-check.py`，有 error 先修资产再继续。
+9. **文档合规**：写完需求 / 设计文档必须运行 `python .harness/scripts/doc-lint.py <文档...>`；请求 G1 / G2 前用 `--gate`，**0 error 才能请用户确认**。它按模板校验章节、表格列、ID 体系、追溯链与模糊表述——模板即 schema，不需要另维护规则清单。
+10. **拷问需求**：需求分析必须追问到无歧义（每条关键需求至少 3 轮），不接受模糊答复，不自行假设。
+11. **最小范围**：不擅自扩大改动；不确定就记入「待确认问题」并询问用户，不自行假设。
+12. **换行交给 git，不要手工处理**：文本一律 **LF**，只有 Windows 专用脚本（`.ps1` / `.bat` / `.cmd`）用 CRLF，由 `.gitattributes` 在 add / checkout 时强制。**不必检查、也不必转换工作区换行**——即使某个脚本把文件写成了 CRLF，提交进仓库的仍是 LF，检出时自动还原。新增扩展名时在 `.gitattributes` 补一行即可。
+
+## 4 目录速查
+
+| 路径 | 内容 |
+| --- | --- |
+| `.harness/manifest.json` | 机器可读的资产清单与阶段定义 |
+| `.harness/workflow/` | 阶段门禁、编码流程、任务接手协议、角色定义 |
+| `.harness/standards/` | 通用与分语言代码规范 |
+| `.harness/templates/` | 需求 / 设计 / 任务 / 评审留痕模板 |
+| `.harness/skills/` | 角色技能（唯一副本） |
+| `.harness/knowledge/` | 简短精准的项目知识与经验 |
+| `.harness/tasks/active/` | 在办任务，默认只检索这里 |
+| `.harness/tasks/archive/` | 已完成任务，默认不检索 |
+| `.harness/scripts/` | 编号脚本、资产自检、文档合规校验、技能链接脚本 |
+
+详细用法见 `.harness/README.md`。

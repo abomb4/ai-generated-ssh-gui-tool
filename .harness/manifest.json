@@ -1,0 +1,349 @@
+{
+  "schema_version": "1.0",
+  "project": {
+    "id": "terminal-tarui",
+    "purpose": "业务描述待补充；当前阶段为建立 AI 驱动的工程资产",
+    "stage": "harness-init",
+    "languages": [
+      "java",
+      "cpp",
+      "rust",
+      "javascript",
+      "typescript",
+      "shell"
+    ]
+  },
+  "entrypoints": {
+    "human": "AGENTS.md",
+    "ai": ".harness/workflow/handoff.md",
+    "machine": ".harness/manifest.json",
+    "roles": ".harness/workflow/roles.md"
+  },
+  "source_of_truth": ".harness",
+  "stakeholders": {
+    "fixed_id": "OWNER",
+    "name_recorded": false,
+    "rule": "全仓文档与确认人字段一律写 OWNER，不记真实姓名"
+  },
+  "skill_links": [
+    {
+      "from": ".workbuddy/skills",
+      "to": ".harness/skills",
+      "kind": "junction"
+    },
+    {
+      "from": ".claude/skills",
+      "to": ".harness/skills",
+      "kind": "junction"
+    }
+  ],
+  "stages": [
+    {
+      "id": "S0",
+      "name": "任务接手",
+      "skill": "task-coordinator",
+      "input": [
+        "用户任务描述"
+      ],
+      "output": [
+        "tasks/active/<TASK-ID>/task.md（含分解）",
+        "handoff-context.md",
+        "work-log.md"
+      ],
+      "gate": null
+    },
+    {
+      "id": "S1",
+      "name": "需求分析",
+      "skill": "requirements-analyst",
+      "input": [
+        "task.md",
+        "knowledge/"
+      ],
+      "output": [
+        "requirements.md"
+      ],
+      "gate": {
+        "id": "G1",
+        "type": "hard",
+        "condition": "doc-lint --gate 无 error，且用户明确确认需求无问题",
+        "blocked_next": "S2"
+      }
+    },
+    {
+      "id": "S2",
+      "name": "设计",
+      "skill": "design-writer",
+      "input": [
+        "requirements.md（已确认）",
+        "standards/",
+        "knowledge/"
+      ],
+      "output": [
+        "architecture-design.md",
+        "module-design.md"
+      ],
+      "gate": {
+        "id": "G2",
+        "type": "hard",
+        "condition": "doc-lint --gate 无 error（含跨文档追溯），且用户明确确认设计",
+        "blocked_next": "S3"
+      }
+    },
+    {
+      "id": "S3",
+      "name": "编码",
+      "skill": "code-generator-*",
+      "input": [
+        "architecture-design.md",
+        "module-design.md",
+        "standards/",
+        "workflow/coding.md"
+      ],
+      "output": [
+        "源码",
+        "测试"
+      ],
+      "gate": null
+    },
+    {
+      "id": "S4",
+      "name": "评审",
+      "skill": "code-reviewer",
+      "input": [
+        "源码",
+        "standards/",
+        "已确认设计"
+      ],
+      "output": [
+        "review.md"
+      ],
+      "gate": {
+        "id": "G4",
+        "type": "hard",
+        "condition": "评审结论通过且 blocking 数为 0",
+        "blocked_next": "S5"
+      },
+      "constraints": [
+        "必须新开会话，不得复用实现上下文"
+      ]
+    },
+    {
+      "id": "S5",
+      "name": "归档与沉淀",
+      "skill": "knowledge-curator",
+      "input": [
+        "任务全量产物"
+      ],
+      "output": [
+        "tasks/archive/<TASK-ID>/",
+        "knowledge/ 更新"
+      ],
+      "gate": {
+        "id": "G5",
+        "type": "soft",
+        "condition": "用户确认任务完成",
+        "blocked_next": null
+      }
+    }
+  ],
+  "paths": {
+    "workflow": ".harness/workflow",
+    "roles": ".harness/workflow/roles.md",
+    "coding_process": ".harness/workflow/coding.md",
+    "standards": ".harness/standards",
+    "templates": ".harness/templates",
+    "skills": ".harness/skills",
+    "knowledge": ".harness/knowledge",
+    "tasks_active": ".harness/tasks/active",
+    "tasks_archive": ".harness/tasks/archive",
+    "scripts": ".harness/scripts"
+  },
+  "skills": [
+    {
+      "id": "task-coordinator",
+      "stage": "S0,S5",
+      "path": "skills/task-coordinator/SKILL.md"
+    },
+    {
+      "id": "requirements-analyst",
+      "stage": "S1",
+      "path": "skills/requirements-analyst/SKILL.md"
+    },
+    {
+      "id": "design-writer",
+      "stage": "S2",
+      "path": "skills/design-writer/SKILL.md"
+    },
+    {
+      "id": "code-generator-java",
+      "stage": "S3",
+      "path": "skills/code-generator-java/SKILL.md"
+    },
+    {
+      "id": "code-generator-cpp",
+      "stage": "S3",
+      "path": "skills/code-generator-cpp/SKILL.md"
+    },
+    {
+      "id": "code-generator-rust",
+      "stage": "S3",
+      "path": "skills/code-generator-rust/SKILL.md"
+    },
+    {
+      "id": "code-generator-js-ts",
+      "stage": "S3",
+      "path": "skills/code-generator-js-ts/SKILL.md"
+    },
+    {
+      "id": "code-generator-shell",
+      "stage": "S3",
+      "path": "skills/code-generator-shell/SKILL.md"
+    },
+    {
+      "id": "code-reviewer",
+      "stage": "S4",
+      "path": "skills/code-reviewer/SKILL.md"
+    },
+    {
+      "id": "knowledge-curator",
+      "stage": "S5",
+      "path": "skills/knowledge-curator/SKILL.md"
+    }
+  ],
+  "standards": {
+    "common": ".harness/standards/_common.md",
+    "layering": "两层：通用 (_common) + 语言 (<lang>)。语言规范只收紧或具体化，不得放宽通用条款；每个语言规范必须含「不可让渡的硬约束」与「通用条款的落地」两节",
+    "by_language": {
+      "java": ".harness/standards/java.md",
+      "cpp": ".harness/standards/cpp.md",
+      "rust": ".harness/standards/rust.md",
+      "javascript": ".harness/standards/js-ts.md",
+      "typescript": ".harness/standards/js-ts.md",
+      "shell": ".harness/standards/shell.md"
+    }
+  },
+  "templates": {
+    "collection": [
+      {
+        "prefix": "1xx",
+        "category": "项目文档模板",
+        "source_dir": ".harness/templates"
+      },
+      {
+        "prefix": "2xx",
+        "category": "AI 工作流程模板",
+        "source_dir": ".harness/templates"
+      }
+    ],
+    "naming_rule": "模板文件名带数字前缀仅用于排序；产出文件去掉前缀，保存为语义化文件名",
+    "template_version_rule": "模板带 template_version 与模板变更记录；产出文档继承版本号后不再变更，模板升级不回改已有文档",
+    "heading_number_rule": "标题禁止手写编号；写完正文后运行 scripts/markdown-number-fix.py 统一编号（AI 不得自己数编号）",
+    "module_design_rule": "一个模块一份文档，doc_id 与架构设计的 component_id 一一对应，不合并",
+    "requirements": ".harness/templates/101-requirements.md",
+    "architecture_design": ".harness/templates/102-architecture-design.md",
+    "module_design": ".harness/templates/103-module-design.md",
+    "task": ".harness/templates/201-task.md",
+    "handoff_context": ".harness/templates/202-handoff-context.md",
+    "work_log": ".harness/templates/203-work-log.md",
+    "review": ".harness/templates/204-review.md",
+    "subtask_directory_rule": "单个子任务需独立交接、含 3 个以上可独立验收产物、或产物超过 3 个文件时，建 <子任务ID>/ 目录并复用对应模板"
+  },
+  "scripts": {
+    "number_headings": {
+      "path": ".harness/scripts/markdown-number-fix.py",
+      "usage": "python .harness/scripts/markdown-number-fix.py <file.md> [--no-backup] [--check]",
+      "purpose": "统一重排 Markdown 的 ##/###/#### 标题编号；跳过 frontmatter；ID 型标题不编号；输出统一 LF；默认备份 .bak",
+      "policy": "编号只能由脚本生成，AI 与人均不得手写；--check 用于校验是否已重排",
+      "mandatory_for": [
+        "101-requirements.md",
+        "102-architecture-design.md",
+        "103-module-design.md",
+        "201-task.md",
+        "202-handoff-context.md",
+        "203-work-log.md",
+        "204-review.md"
+      ]
+    },
+    "check_assets": {
+      "path": ".harness/scripts/harness-check.py",
+      "usage": "python .harness/scripts/harness-check.py [--quiet]",
+      "purpose": "校验 manifest 路径、技能 frontmatter、规范分层（语言规范两节 + 每种语言有技能承接）、模板字段、知识索引一致性、任务目录完整性、硬引用序号、标题编号、在办任务正式文档的 doc-lint 结果",
+      "when": "提交前、归档后、修改任何 .harness 资产之后"
+    },
+    "link_skills_windows": ".harness/scripts/link-skills.ps1",
+    "link_skills_unix": ".harness/scripts/link-skills.sh",
+    "doc_lint": {
+      "path": ".harness/scripts/doc-lint.py",
+      "usage": "python .harness/scripts/doc-lint.py [<文档...>] [--gate] [--respect-status] [--json] [--list-rules]",
+      "purpose": "以模板为 schema 校验正式文档：章节与顺序、表格列、ID 格式/唯一/连号、引用落地、跨文档追溯覆盖、占位符与模糊表述、门禁状态",
+      "when": "写完全部需求或设计文档后；G1 / G2 前必须带 --gate 且 0 error；harness-check.py 自动调用",
+      "policy": "草稿只拦结构性错误，--gate 全部按 error；status=confirmed 的文档自动按门禁标准检查"
+    }
+  },
+  "work_log_order": "newest_first",
+  "design_doc_identity": "设计文档用独立 doc_id 与 related_tasks 列表，不绑定单一 task_id（多个任务可共同设计/调整/校验）",
+  "section_reference_rule": "引用章节一律用标题名或 ID，禁止「第 N 节」（编号由脚本生成，会漂移）",
+  "line_endings": {
+    "text": "lf",
+    "windows_scripts": [
+      "*.ps1",
+      "*.bat",
+      "*.cmd"
+    ],
+    "rule": "文本文件一律 LF，Windows 专用脚本一律 CRLF；由 .gitattributes 在 add / checkout 时强制，仓库内一律 LF；不做工作区检查、不需人工转换"
+  },
+  "id_conventions": {
+    "stakeholder": "OWNER",
+    "task": "TASK-0001",
+    "requirements_doc": "REQ-0001",
+    "architecture_doc": "ARCH-0001",
+    "module_doc": "MOD-0001-01",
+    "review_doc": "RV-0001",
+    "functional_requirement": "FR-001",
+    "nonfunctional_requirement": "NFR-001",
+    "scenario": "SC-001",
+    "constraint": "C-001",
+    "assumption": "A-001",
+    "open_question": "Q-001",
+    "component": "CMP-001",
+    "external_interface": "IF-001",
+    "module_api": "API-001",
+    "architecture_decision": "ADR-001",
+    "review_item": "R-001",
+    "decision": "D-001",
+    "lesson": "L-001",
+    "project_intent": "P-001",
+    "subtask": "TASK-0001/S1"
+  },
+  "status_conventions": {
+    "document": [
+      "draft",
+      "review",
+      "confirmed",
+      "archived"
+    ],
+    "task": [
+      "todo",
+      "in_progress",
+      "blocked",
+      "done",
+      "archived"
+    ],
+    "open_question": [
+      "open",
+      "closed",
+      "deferred"
+    ],
+    "assumption": [
+      "待验证",
+      "已验证",
+      "已接受风险"
+    ],
+    "gate": [
+      "待确认",
+      "已确认",
+      "已豁免"
+    ]
+  }
+}
