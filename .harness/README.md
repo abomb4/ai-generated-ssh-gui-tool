@@ -24,6 +24,8 @@
 | `tasks/archive/` | 已完成任务 | 协调员 | 仅在明确追溯时读取 |
 | `scripts/` | 技能链接、Markdown 编号、资产校验、正式文档合规校验 | 维护者 | 开发者 / 所有写文档的 AI |
 
+> 需求、架构、模块设计等**项目级正式文档不在本目录**，统一放仓库根的 `docs/`，命名与编号规则见 `docs/README.md`。本目录只放 AI 工作资产与任务留痕。
+
 ## 3 标准工作流
 
 ```
@@ -98,7 +100,7 @@ python .harness/scripts/harness-check.py
 `doc-lint.py` 校验**产出文档**（不是资产）：需求、架构、模块设计是否真的按模板写完了。设计取向是**模板即 schema**——章节清单与表格列直接从 `templates/10x-*.md` 推导，不另建第三份配置。
 
 ```bash
-python .harness/scripts/doc-lint.py                      # 检查 tasks/active 下所有正式文档
+python .harness/scripts/doc-lint.py                      # 检查 docs/ 下所有正式文档
 python .harness/scripts/doc-lint.py --gate <文档...>      # 门禁前：所有规则按 error
 python .harness/scripts/doc-lint.py --json               # 机器可读，供 CI / 脚本消费
 python .harness/scripts/doc-lint.py --list-rules         # 列出规则

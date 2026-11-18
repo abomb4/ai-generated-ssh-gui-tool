@@ -5,7 +5,7 @@
 因此模板一改，校验规则自动跟着改，不存在第二份事实源。
 
 用法:
-    python .harness/scripts/doc-lint.py                    # 检查 tasks/active 下所有正式文档
+    python .harness/scripts/doc-lint.py                    # 检查 docs/ 下所有正式文档
     python .harness/scripts/doc-lint.py <file.md> [...]     # 检查指定文件
     python .harness/scripts/doc-lint.py --gate             # 门禁模式：空值 / 追溯 / 自检 / 状态全部按 error
     python .harness/scripts/doc-lint.py --json             # 机器可读输出
@@ -37,6 +37,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 HARNESS = ROOT / '.harness'
 TEMPLATES = HARNESS / 'templates'
+DOCS = ROOT / 'docs'
+# 正式文档统一放 docs/，文件名带两位数字前缀表示软件工程阶段顺序
+DOC_FILE_RE = re.compile(r'^\d{2}-[A-Za-z0-9][A-Za-z0-9-]*\.md$')
 
 # doc_type + design_level → 模板文件
 TEMPLATE_BY_KIND = {
@@ -689,24 +692,11 @@ def cross_check(docs):
     return findings
 
 
-TASK_DOC_PATTERNS = ('requirements.md', 'architecture-design.md', 'module-design*.md')
-
-
-def task_docs(task_dir):
-    """一个模块一份，多模块时文件名带模块后缀，故用 glob 而非固定名。"""
-    found = []
-    for name in TASK_DOC_PATTERNS:
-        found.extend(sorted(task_dir.glob(f'**/{name}')))
-    return sorted({path for path in found if path.is_file()})
-
-
 def default_targets():
-    active = HARNESS / 'tasks' / 'active'
-    targets = []
-    if active.is_dir():
-        for task_dir in sorted(p for p in active.iterdir() if p.is_dir()):
-            targets.extend(task_docs(task_dir))
-    return targets
+    """正式文档只放 docs/；无编号前缀的文件（如 README.md）不是交付物，不参与校验。"""
+    if not DOCS.is_dir():
+        return []
+    return sorted(path for path in DOCS.glob('*.md') if DOC_FILE_RE.match(path.name))
 
 
 def main():
@@ -727,7 +717,7 @@ def main():
     paths = [Path(p).resolve() for p in args.paths] if args.paths else default_targets()
     if not paths:
         if not args.quiet:
-            print('没有待检查的文档（tasks/active 下无 requirements.md / architecture-design.md / module-design.md）')
+            print('没有待检查的文档（docs/ 下无带两位数字前缀的 Markdown）')
         return 0
 
     docs = []

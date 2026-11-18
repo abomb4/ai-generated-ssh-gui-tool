@@ -32,7 +32,7 @@ allowed-tools:
 1. `.harness/standards/_common.md` 与目标语言的规范文件（后者分「不可让渡的硬约束」与「通用条款的落地」两层）
 2. `workflow/coding.md`（S3 的流程与完成判据，用于判断「未完成」）
 3. `workflow/roles.md`
-4. 已确认的 `requirements.md`、`architecture-design.md`、`module-design.md`（重点看接口契约）
+4. 已确认的 `docs/01-requirements.md`、`docs/02-architecture-design.md`、`docs/03-module-design-*.md`（重点看接口契约）
 5. 待评审代码与测试
 6. `templates/204-review.md`（输出格式）
 

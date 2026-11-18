@@ -14,7 +14,8 @@
     F. 任务：active 目录必备文件齐全，doc_id 与目录名一致，INDEX 已登记
     G. 反模式：禁止「第 N 节」这类硬引用序号（编号由脚本生成，会漂移）
     H. 编号：所有 Markdown 标题编号与脚本输出一致
-    I. 正式文档：tasks/active 下的需求 / 设计文档按模板校验（confirmed 的按门禁标准算 error）
+    I. 文档：docs/ 下的需求 / 设计文档按模板校验（confirmed 的按门禁标准算 error）；
+       docs/ 只放带两位数字前缀的正式文档，约定说明见 docs/README.md
 
 不做换行检查：换行由 `.gitattributes` 在 add / checkout 时保证（提交进仓库的一律 LF，
 检出时文本为 LF、Windows 脚本为 CRLF），工作区现状不影响仓库内容，无需脚本校验。
@@ -31,6 +32,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 HARNESS = ROOT / '.harness'
+DOCS = ROOT / 'docs'
+DOC_FILE_RE = re.compile(r'^\d{2}-[A-Za-z0-9][A-Za-z0-9-]*\.md$')
 INDEX_ENTRY_RE = re.compile(r'^## ([A-Z]{1,5}-\d+)[：:]', re.MULTILINE)
 INDEX_ROW_RE = re.compile(r'^\|\s*([A-Z]{1,5}-\d+)\s*\|', re.MULTILINE)
 SECTION_REF_RE = re.compile(r'第\s?\d+\s?节')
@@ -100,8 +103,10 @@ def check_manifest():
         for output in stage.get('output', []):
             if '<' in output or not output.endswith('.md'):
                 continue
-            # 模板文件名带数字前缀（101-requirements.md），按后缀匹配
-            if not any(name.endswith(output) for name in template_names):
+            # 产物在 docs/ 下带两位数字前缀（docs/01-requirements.md），比对时去掉目录与前缀
+            stem = re.sub(r'^\d{2}-', '', Path(output).name)
+            # 模板文件名带三位前缀（101-requirements.md），按后缀匹配
+            if not any(name.endswith(stem) for name in template_names):
                 warn(f'阶段 {stage["id"]} 声明的产物无对应模板：{output}')
 
     return manifest
@@ -215,7 +220,8 @@ def check_tasks():
 
 
 def check_section_refs():
-    for path in sorted(HARNESS.rglob('*.md')):
+    targets = list(HARNESS.rglob('*.md')) + list(DOCS.glob('*.md'))
+    for path in sorted(targets):
         for number, line in enumerate(path.read_text(encoding='utf-8').splitlines(), 1):
             if SECTION_REF_RE.search(line):
                 fail(f'{path.relative_to(ROOT)}:{number} 使用了硬引用序号「第 N 节」，请改用标题名')
@@ -226,7 +232,7 @@ def check_numbering():
     if not script.is_file():
         fail('编号脚本缺失，无法校验标题编号')
         return
-    targets = sorted(HARNESS.rglob('*.md')) + [ROOT / 'AGENTS.md', ROOT / 'CLAUDE.md']
+    targets = sorted(HARNESS.rglob('*.md')) + sorted(DOCS.glob('*.md')) + [ROOT / 'AGENTS.md', ROOT / 'CLAUDE.md']
     for path in targets:
         if not path.is_file():
             continue
@@ -240,39 +246,47 @@ def check_numbering():
             warn(f'编号脚本处理 {path.relative_to(ROOT)} 失败：{result.stderr.strip()}')
 
 
-def check_task_docs():
+def check_docs_layout():
+    """docs/ 是项目级正式文档的唯一位置：必须有约定说明，正式文档必须带两位数字前缀。"""
+    if not DOCS.is_dir():
+        fail('docs/ 目录不存在：项目级正式文档必须放 docs/，见 AGENTS.md')
+        return
+    if not (DOCS / 'README.md').is_file():
+        fail('docs/README.md 缺失：目录命名与编号约定必须落文件，否则新文档无从遵守')
+    for path in sorted(DOCS.glob('*.md')):
+        if path.name == 'README.md':
+            continue
+        if not DOC_FILE_RE.match(path.name):
+            fail(f'docs/{path.name} 缺少两位数字前缀（形如 01-requirements.md），'
+                 f'编号表示软件工程阶段顺序')
+
+
+def check_formal_docs():
     """正式文档按模板校验。已 confirmed 的文档按门禁标准算 error，草稿只提示。"""
     script = HARNESS / 'scripts' / 'doc-lint.py'
     if not script.is_file():
         fail('doc-lint.py 缺失，无法校验需求 / 设计文档是否符合模板')
         return
 
-    active = HARNESS / 'tasks' / 'active'
-    if not active.is_dir():
+    docs = sorted(path for path in DOCS.glob('*.md') if DOC_FILE_RE.match(path.name)) if DOCS.is_dir() else []
+    if not docs:
         return
-
-    for task_dir in sorted(path for path in active.iterdir() if path.is_dir()):
-        docs = []
-        for name in ('requirements.md', 'architecture-design.md', 'module-design*.md'):
-            docs.extend(sorted(task_dir.glob(f'**/{name}')))
-        docs = sorted({doc for doc in docs if doc.is_file()})
-        if not docs:
-            continue
-        result = subprocess.run(
-            [sys.executable, str(script), *[str(doc) for doc in docs], '--respect-status', '--json', '--quiet'],
-            capture_output=True, text=True, encoding='utf-8', errors='replace'
-        )
-        if result.returncode not in (0, 1):
-            warn(f'{task_dir.name} 文档校验执行失败：{result.stderr.strip()[:200]}')
-            continue
-        try:
-            findings = json.loads(result.stdout or '[]')
-        except json.JSONDecodeError:
-            warn(f'{task_dir.name} 文档校验输出无法解析')
-            continue
-        for item in findings:
-            message = f'{item["file"]}:{item["line"]} [{item["rule"]}] {item["message"]}'
-            fail(message) if item['level'] == 'error' else warn(message)
+    # 需求与设计必须同批校验，跨文档追溯（FR/NFR/C 是否被设计覆盖）才成立
+    result = subprocess.run(
+        [sys.executable, str(script), *[str(doc) for doc in docs], '--respect-status', '--json', '--quiet'],
+        capture_output=True, text=True, encoding='utf-8', errors='replace'
+    )
+    if result.returncode not in (0, 1):
+        warn(f'docs 文档校验执行失败：{result.stderr.strip()[:200]}')
+        return
+    try:
+        findings = json.loads(result.stdout or '[]')
+    except json.JSONDecodeError:
+        warn('docs 文档校验输出无法解析')
+        return
+    for item in findings:
+        message = f'{item["file"]}:{item["line"]} [{item["rule"]}] {item["message"]}'
+        fail(message) if item['level'] == 'error' else warn(message)
 
 
 def main():
@@ -286,8 +300,9 @@ def main():
     check_templates()
     check_knowledge()
     check_tasks()
+    check_docs_layout()
     check_section_refs()
-    check_task_docs()
+    check_formal_docs()
     check_numbering()
 
     for message in warnings:

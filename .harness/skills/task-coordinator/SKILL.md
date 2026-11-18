@@ -64,7 +64,7 @@ allowed-tools:
 
 ## 5 输出
 
-- `tasks/active/<TASK-ID>/`：`task.md`（含分解、阶段状态、阻塞项）、`handoff-context.md`、`work-log.md`；随阶段推进补齐 `requirements.md`、`*-design.md`、`review.md`
+- `tasks/active/<TASK-ID>/`：`task.md`（含分解、阶段状态、阻塞项）、`handoff-context.md`、`work-log.md`；随阶段推进补齐 `review.md`；需求与设计属项目资产，写 `docs/` 并在任务卡登记路径，不复制进任务目录
 - `tasks/INDEX.md`、`tasks/archive/INDEX.md`
 
 ## 6 约束

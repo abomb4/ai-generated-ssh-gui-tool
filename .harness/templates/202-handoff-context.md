@@ -66,8 +66,8 @@ next_action: "阅读 task.md，开始 S1 需求分析"  # 必须是具体动作�
 1. `AGENTS.md`
 2. `.harness/workflow/handoff.md`
 3. `task.md`（含任务分解，接手时定位断点）
-4. `requirements.md`（若已确认）
-5. `architecture-design.md` / `module-design.md`（若已进入 S2 之后）
+4. `docs/01-requirements.md`（若已确认）
+5. `docs/02-architecture-design.md` / `docs/03-module-design-*.md`（若已进入 S2 之后）
 6. `work-log.md`（最新若干条，最新在最前）
 
 ## 8 门禁状态

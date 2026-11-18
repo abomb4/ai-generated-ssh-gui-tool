@@ -16,13 +16,14 @@
 | `task.md` | 原始诉求、验收标准、范围、**任务分解**、阶段状态、阻塞项 | `201-task.md` |
 | `handoff-context.md` | 交接摘要：现状、卡点、下一步、必读清单 | `202-handoff-context.md` |
 | `work-log.md` | 工作日志（倒序，新记录在最前） | `203-work-log.md` |
-| `requirements.md` | S1 产物，需 G1 确认 | `101-requirements.md` |
-| `architecture-design.md` | S2 产物，需 G2 确认 | `102-architecture-design.md` |
-| `module-design.md` | S2 产物，一模块一份 | `103-module-design.md` |
+| ~~`requirements.md`~~ | S1 产物，**已移出任务区**，现为 `docs/01-requirements.md` | `101-requirements.md` |
+| ~~`architecture-design.md`~~ | S2 产物，现为 `docs/02-architecture-design.md` | `102-architecture-design.md` |
+| ~~`module-design.md`~~ | S2 产物，现为 `docs/03-module-design-*.md` | `103-module-design.md` |
 | `review.md` | S4 产物，需 G4 确认 | `204-review.md` |
 
 > 任务卡与分解表已合并为 `task.md` 一个文件（分解在「任务分解」一节），一般任务不再拆成两个文件。
-> 模板文件名的数字前缀只用于排序；产出文件去掉前缀，使用上表左列的文件名。
+> 模板文件名的数字前缀只用于排序；产出文件去掉前缀，并放到 `docs/` 下按编号命名（见 `docs/README.md`）。
+> **任务区只放过程留痕**：需求与设计属于项目资产，跨任务复用，不随任务归档移动。
 
 ## 3 何时建子任务目录
 

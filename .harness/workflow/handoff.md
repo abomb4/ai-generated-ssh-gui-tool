@@ -12,7 +12,7 @@
 4. 匹配到任务后，按以下顺序读该任务目录：
    1. `handoff-context.md` —— 先读这个，拿到现状与下一步；
    2. `task.md` —— 原始诉求、验收标准与「任务分解」一节，找到第一个未完成且依赖已满足的子任务；
-   3. `requirements.md` / `architecture-design.md` / `module-design.md` —— 只读到当前阶段为止；
+   3. `docs/01-requirements.md` / `docs/02-architecture-design.md` / `docs/03-module-design-*.md` —— 项目级正式文档在仓库根 `docs/`，只读到当前阶段为止；
    4. `work-log.md` —— 只读**最前面若干条**（最新记录写在最前），了解最近动作。
 5. 若任务目录下存在 `<子任务ID>/` 子目录，说明该子任务需独立交接：按同样顺序读子目录内的 `task.md` 与 `work-log.md`。
 6. 若需要领域背景，再按 `knowledge/INDEX.md` 定向读取条目。
@@ -42,7 +42,7 @@
 - 禁止删除或改写 `work-log.md` 历史条目；更正用新条目写在最前面说明。
 - 禁止扫描 `tasks/archive/` 寻找「参考做法」；确有必要时需用户明确指定任务 ID。
 - 禁止直接编辑 `.workbuddy/skills/` 或 `.claude/skills/`（是链接）。
-- 禁止把知识条目的结论当需求；知识只用于理解意图，需求以已确认的 `requirements.md` 为准。
+- 禁止把知识条目的结论当需求；知识只用于理解意图，需求以已确认的 `docs/01-requirements.md` 为准。
 - 禁止在未读 `task.md` 的情况下开始实现。
 - 禁止手写章节编号；写完文档必须运行 `markdown-number-fix.py`。
 

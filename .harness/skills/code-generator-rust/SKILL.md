@@ -19,14 +19,14 @@ allowed-tools:
 
 ## 1 使用前提
 
-`requirements.md`、`architecture-design.md`、`module-design.md` 均为 `confirmed`。未过 G1 / G2 直接停止，不得写业务代码。
+`docs/01-requirements.md`、`docs/02-architecture-design.md`、对应的 `docs/03-module-design-*.md` 均为 `confirmed`。未过 G1 / G2 直接停止，不得写业务代码。
 
 ## 2 阅读顺序
 
 1. `workflow/coding.md` —— S3 流程与完成判据
 2. `standards/_common.md` —— 语言无关的通用要求
 3. `standards/rust.md` —— 错误处理、unsafe、所有权与并发边界
-4. 当前模块的 `module-design.md`「接口契约」，逐个 `API-xxx` 对齐
+4. 当前模块的 `docs/03-module-design-<组件ID>.md`「接口契约」，逐个 `API-xxx` 对齐
 
 ## 3 本语言交付物（通用交付物之外）
 

@@ -66,8 +66,8 @@ allowed-tools:
    - 约束与限制：`C-xxx`，必须是不可谈判的条件，写清对方案的影响。
    - 假设与依赖：`A-xxx`，写清不成立时的影响与验证方式；待验证的前提不要塞进约束。
 6. 交叉检查：场景 ↔ 功能互相覆盖（孤儿场景、孤儿需求都要补），验收标准覆盖每条 FR / NFR。
-7. 写完正文后运行 `python .harness/scripts/markdown-number-fix.py requirements.md` 统一编号，**不要手工数编号**。
-8. 运行 `python .harness/scripts/doc-lint.py --gate requirements.md`，按提示逐条修复到 0 error。它会核对章节与表格列是否与模板一致、`SC/FR/NFR/C/A/Q` 编号格式与唯一性、引用是否都有定义、场景与功能是否互相覆盖、有无模糊表述与模板占位符残留。
+7. 写完正文后运行 `python .harness/scripts/markdown-number-fix.py docs/01-requirements.md` 统一编号，**不要手工数编号**。
+8. 运行 `python .harness/scripts/doc-lint.py --gate`，按提示逐条修复到 0 error。它会核对章节与表格列是否与模板一致、`SC/FR/NFR/C/A/Q` 编号格式与唯一性、引用是否都有定义、场景与功能是否互相覆盖、有无模糊表述与模板占位符残留。
 9. 文档状态置 `review`，向用户提出确认请求，列出 `Q-xxx` 待决问题。
 10. 用户明确确认后：状态改 `confirmed`，`confirmed_by` 填 `OWNER`、填 `confirmed_at`，写变更记录。
 
@@ -77,12 +77,12 @@ allowed-tools:
 
 ## 7 输出
 
-- `tasks/active/<TASK-ID>/requirements.md`
+- `docs/01-requirements.md`（项目资产，不放任务目录；新文档须登记到 `docs/README.md` 清单）
 - 在 `work-log.md` 最前面写一条 S1 记录
 
 ## 8 约束 / 门禁
 
-- **G1 硬门禁**：`doc-lint --gate requirements.md` 0 error，且未经用户明确确认需求无问题，禁止进入 S2。
+- **G1 硬门禁**：`doc-lint --gate` 0 error，且未经用户明确确认需求无问题，禁止进入 S2。
 - 禁止写「体验好」「性能高」等不可验证描述。
 - 禁止在需求文档中夹带设计方案（技术选型写进 ADR）。
 - 知识库只用于理解意图，不覆盖用户明确表达的需求。

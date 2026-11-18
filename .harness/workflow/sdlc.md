@@ -9,8 +9,8 @@
 | 阶段 | 名称 | 角色技能 | 输入 | 输出 | 门禁 |
 | --- | --- | --- | --- | --- | --- |
 | S0 | 任务接手 | `task-coordinator` | 用户任务描述 | `task.md`（含分解）、`handoff-context.md`、`work-log.md` | — |
-| S1 | 需求分析 | `requirements-analyst` | 任务卡、知识库 | `requirements.md` | **G1 硬门禁** |
-| S2 | 设计 | `design-writer` | 已确认需求 | `architecture-design.md`、`module-design.md` | **G2 硬门禁** |
+| S1 | 需求分析 | `requirements-analyst` | 任务卡、知识库 | `docs/01-requirements.md` | **G1 硬门禁** |
+| S2 | 设计 | `design-writer` | 已确认需求 | `docs/02-architecture-design.md`、`docs/03-module-design-*.md` | **G2 硬门禁** |
 | S3 | 编码 | `code-generator-*` | 设计文档、代码规范 | 源码、测试 | — |
 | S4 | 评审 | `code-reviewer` | 源码、规范、设计 | `review.md` | **G4 硬门禁** |
 | S5 | 归档与沉淀 | `knowledge-curator` | 任务全量产物 | 归档目录、知识库更新 | G5 软门禁 |
@@ -34,8 +34,9 @@
 4. 每条需求必须有**可验证的验收标准**，禁止「体验好」「性能高」这类不可测描述。
 5. 场景与功能要互相覆盖：每个场景至少一条 FR，每条 FR 至少被一个场景支撑；缺一即需求不完整。
 6. 不确定项写进 `Q-xxx`，并说明影响范围与建议选项；**不得自行假设后当作既定需求**。追问过程记在「追问记录」，结论回流到 `Q-xxx`。
-7. 自检：`python .harness/scripts/doc-lint.py --gate requirements.md`，必须 0 error。它按模板逐项校验章节齐全与顺序、表格列、ID 格式与唯一性、引用是否落地、场景与功能是否互相覆盖、模糊表述与模板占位符残留。
-8. 文档状态置为 `review`，提交用户确认。
+7. 文档写到 `docs/01-requirements.md`（编号与命名见 `docs/README.md`，新文档要登记到该文件的文档清单表）。
+8. 自检：`python .harness/scripts/doc-lint.py --gate`，必须 0 error。它按模板逐项校验章节齐全与顺序、表格列、ID 格式与唯一性、引用是否落地、场景与功能是否互相覆盖、模糊表述与模板占位符残留。
+9. 文档状态置为 `review`，提交用户确认。
 
 **退出条件 / G1 硬门禁**：`doc-lint --gate` 无 error，且用户明确表示需求无问题，文档状态改为 `confirmed`，`confirmed_by` 填 `OWNER` 并在变更记录中记录日期。
 
@@ -47,12 +48,12 @@
 
 1. **架构设计**（`templates/102-architecture-design.md`）：目标与原则 → 上下文与边界 → 总体架构（含组件 `CMP-xxx` 表）→ **部署与运行视图** → 技术选型 → **外部接口清单 `IF-xxx`** → 关键机制 → **安全威胁与数据分级** → NFR 落实 → 约束落实 → ADR → **演进与兼容** → 风险 → 需求追溯 → 完成度自检。
 2. 每个重要取舍写一条 ADR（`ADR-001` 起）：背景、备选方案、结论、理由、后果（必须含负面代价）。
-3. **模块设计**（`templates/103-module-design.md`，**一个模块一份**）：逐个模块写职责边界、总体设计、详细设计、**接口契约 `API-xxx`**、错误码、**配置项清单**、约束、非功能、测试策略、需求追溯、完成度自检。多模块时文件名加模块后缀（`module-design-CMP-001.md`），`doc_id` 仍为 `MOD-<架构序号>-<模块序号>`；`doc-lint` 按 `module-design*.md` 自动发现。
+3. **模块设计**（`templates/103-module-design.md`，**一个模块一份**）：逐个模块写职责边界、总体设计、详细设计、**接口契约 `API-xxx`**、错误码、**配置项清单**、约束、非功能、测试策略、需求追溯、完成度自检。每份保存为 `docs/03-module-design-<组件ID>.md`，`doc_id` 仍为 `MOD-<架构序号>-<模块序号>`；`doc-lint` 扫描 `docs/` 下所有编号文档，自动发现并同批校验。
 4. 每个 `FR-xxx` 与 `NFR-xxx` 都必须能追溯到具体设计章节或模块，出现孤儿需求即设计不完整；每条 `A-xxx` 必须有验证方式或被明确接受为风险。
 5. 提交前逐项过「完成度自检」，有未勾选项不得请求确认。
 6. 自检：把需求与设计文档一起交给 `doc-lint`（跨文档追溯只有同批检查才成立）：
    ```bash
-   python .harness/scripts/doc-lint.py --gate requirements.md architecture-design.md module-design.md
+   python .harness/scripts/doc-lint.py --gate
    ```
    必须 0 error。它校验：需求中每条 `FR` / `NFR` / `C` 是否都被设计覆盖、组件 `CMP` 与模块 `doc_id` 是否对应、ADR 是否有正文、接口引用的错误码是否已登记。
 7. 文档状态置为 `review`，提交用户确认。
@@ -89,7 +90,7 @@
 
 | 链路 | 标识 | 存放位置 |
 | --- | --- | --- |
-| 任务 → 需求 | `TASK-xxxx` → `FR-xxx` | 需求文档头与任务卡 |
+| 任务 → 需求 | `TASK-xxxx` → `FR-xxx` | `docs/01-requirements.md` 头部的 `related_tasks` 与任务卡 |
 | 场景 → 需求 | `SC-xxx` → `FR-xxx` | 需求文档「使用场景」与「功能需求」 |
 | 需求 → 设计 | `FR-xxx` → 组件 `CMP-xxx` / 模块 | 设计文档追溯表 |
 | 设计 → 代码 | `API-xxx` / 模块名 → 文件 | 代码注释头标注 `Ref: TASK-xxxx/FR-xxx` |
@@ -103,11 +104,11 @@
 
 ```bash
 python .harness/scripts/harness-check.py                       # 资产自洽性（模板/技能/索引/任务目录）
-python .harness/scripts/doc-lint.py --gate <文档...>            # 正式文档合规性（结构/ID/追溯/表述）
+python .harness/scripts/doc-lint.py --gate [文档...]            # 正式文档合规性（结构/ID/追溯/表述），缺省扫 docs/
 python .harness/scripts/markdown-number-fix.py <文件>           # 标题编号
 ```
 
-- `harness-check.py` 校验 manifest 路径、技能 frontmatter、规范分层、模板字段、知识索引一致性、任务目录完整性、硬引用序号、标题编号，并会调用 `doc-lint` 检查 `tasks/active` 下的正式文档。换行不在检查范围内——由 `.gitattributes` 在 git 层保证。
+- `harness-check.py` 校验 manifest 路径、技能 frontmatter、规范分层、模板字段、知识索引一致性、任务目录完整性、硬引用序号、标题编号，并会调用 `doc-lint` 检查 `docs/` 下的正式文档（需求与设计同批校验，跨文档追溯才成立）。换行不在检查范围内——由 `.gitattributes` 在 git 层保证。
 - `doc-lint.py` 以**模板为 schema**：模板一改，校验自动跟着改。`--gate` 用于 G1 / G2 前；不加时按草稿标准，只提示未完成项。
 - `confirmed` 状态的文档在 `harness-check.py` 中自动按门禁标准算 error——防止确认后又静默改动。
 

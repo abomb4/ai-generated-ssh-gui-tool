@@ -1,6 +1,6 @@
 ---
 # 模板使用说明（产出时删除本段注释行）
-# 模板前缀 101- 仅用于排序；产出文件保存为 requirements.md，去掉前缀
+# 模板前缀 101- 仅用于排序；产出文件保存为 docs/01-requirements.md（编号表示软件工程阶段顺序，见 docs/README.md）
 # 标题禁止手写编号：写完正文后运行 python .harness/scripts/markdown-number-fix.py <文件>
 # template_version 带入正式文档后不再变更，模板升级也不改已有文档
 template_version: 1.0

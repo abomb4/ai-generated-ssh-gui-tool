@@ -69,9 +69,9 @@ related_tasks: []             # 关联任务 ID 列表，如 ["TASK-0003"]
 
 | 阶段 | 文件 | 状态 |
 | --- | --- | --- |
-| S1 | `requirements.md` | 未创建 |
-| S2 | `architecture-design.md` | 未创建 |
-| S2 | `module-design.md` | 未创建 |
+| S1 | `docs/01-requirements.md` | 未创建 |
+| S2 | `docs/02-architecture-design.md` | 未创建 |
+| S2 | `docs/03-module-design-*.md` | 未创建 |
 | S3 | `src/` | 未创建 |
 | S4 | `review.md` | 未创建 |
 
@@ -104,7 +104,7 @@ G1 / G2 / G4 未确认时，下一阶段状态必须保持 todo。
 | 子任务 ID | 阶段 | 描述 | 依赖 | 状态 | 产物 | 更新记录 |
 | --- | --- | --- | --- | --- | --- | --- |
 | TASK-0001/S0 | S0 | 建任务与交接文件 | — | todo | 本文件、handoff-context.md、work-log.md |  |
-| TASK-0001/S1 | S1 | 需求分析并提交确认 | S0 | todo | requirements.md |  |
+| TASK-0001/S1 | S1 | 需求分析并提交确认 | S0 | todo | docs/01-requirements.md |  |
 | TASK-0001/S2 | S2 | 架构与模块设计并提交确认 | S1/G1 | todo | *-design.md |  |
 | TASK-0001/S3 | S3 | 编码与测试 | S2/G2 | todo | src/、测试 |  |
 | TASK-0001/S4 | S4 | 代码评审（须新会话） | S3 | todo | review.md |  |

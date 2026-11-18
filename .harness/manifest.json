@@ -2,8 +2,8 @@
   "schema_version": "1.0",
   "project": {
     "id": "terminal-tarui",
-    "purpose": "业务描述待补充；当前阶段为建立 AI 驱动的工程资产",
-    "stage": "harness-init",
+    "purpose": "跨平台桌面 SSH 终端客户端：连接管理、隧道、SFTP、多标签分屏、命令面板、主题定制，内存与启动开销显著低于 Electron 方案",
+    "stage": "s1-requirements",
     "languages": [
       "java",
       "cpp",
@@ -61,12 +61,12 @@
         "knowledge/"
       ],
       "output": [
-        "requirements.md"
+        "docs/01-requirements.md"
       ],
       "gate": {
         "id": "G1",
         "type": "hard",
-        "condition": "doc-lint --gate 无 error，且用户明确确认需求无问题",
+        "condition": "docs/01-requirements.md 的 doc-lint --gate 无 error，且用户明确确认需求无问题",
         "blocked_next": "S2"
       }
     },
@@ -80,8 +80,8 @@
         "knowledge/"
       ],
       "output": [
-        "architecture-design.md",
-        "module-design.md"
+        "docs/02-architecture-design.md",
+        "docs/03-module-design-<模块>.md"
       ],
       "gate": {
         "id": "G2",
@@ -157,7 +157,9 @@
     "knowledge": ".harness/knowledge",
     "tasks_active": ".harness/tasks/active",
     "tasks_archive": ".harness/tasks/archive",
-    "scripts": ".harness/scripts"
+    "scripts": ".harness/scripts",
+    "docs": "docs",
+    "docs_readme": "docs/README.md"
   },
   "skills": [
     {
@@ -344,6 +346,24 @@
       "待确认",
       "已确认",
       "已豁免"
+    ]
+  },
+  "docs": {
+    "root": "docs",
+    "readme": "docs/README.md",
+    "purpose": "项目级正式文档（需求 / 架构 / 模块设计），与 .harness 的 AI 工作资产分离",
+    "naming": "<两位数字>-<语义名>.md；数字表示软件工程阶段顺序，不是版本号",
+    "numbering": {
+      "01": "需求",
+      "02": "架构设计",
+      "03": "模块设计（一模块一份，用组件 ID 后缀区分）"
+    },
+    "rules": [
+      "编号由阶段决定，新增文档取当前阶段编号，同阶段多份用语义后缀区分",
+      "已发布文档的编号不重排，插入新阶段时取未占用数字",
+      "编号不复用，删除文档的编号作废",
+      "README.md 不带编号，它不是交付物",
+      "新增文档必须登记到 docs/README.md 的文档清单表"
     ]
   }
 }

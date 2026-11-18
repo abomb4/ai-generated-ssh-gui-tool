@@ -28,7 +28,7 @@ allowed-tools:
 1. `AGENTS.md`
 2. `.harness/workflow/sdlc.md`（S2 与 G2）
 3. `.harness/workflow/roles.md`
-4. 已确认的 `requirements.md`（含场景 SC、假设 A）
+4. 已确认的 `docs/01-requirements.md`（含场景 SC、假设 A）
 5. `templates/102-architecture-design.md`、`templates/103-module-design.md`（模板注释中的填写指令必须遵守）
 6. `.harness/standards/_common.md`（设计需符合代码约束）
 
@@ -64,8 +64,8 @@ allowed-tools:
 三份文档写完正文后，分别运行：
 
 ```bash
-python .harness/scripts/markdown-number-fix.py architecture-design.md
-python .harness/scripts/markdown-number-fix.py module-design.md
+python .harness/scripts/markdown-number-fix.py docs/02-architecture-design.md
+python .harness/scripts/markdown-number-fix.py docs/03-module-design-<组件ID>.md
 ```
 
 禁止手工数编号；引用章节用标题名或 ID，禁止「第 N 节」。设计文档用独立 `doc_id` 与 `related_tasks`，不绑定单一 task_id。
@@ -82,15 +82,15 @@ python .harness/scripts/markdown-number-fix.py module-design.md
 先过「完成度自检」，再跑合规校验（需求与设计必须同批，跨文档追溯才成立）：
 
 ```bash
-python .harness/scripts/doc-lint.py --gate requirements.md architecture-design.md module-design.md
+python .harness/scripts/doc-lint.py --gate
 ```
 
 0 error 后再置 `review`，向用户呈现架构与模块设计并请求确认。它核对：每条 `FR/NFR/C` 是否被设计覆盖、`CMP` 与模块 `doc_id` 是否对应、每个 ADR 是否有正文、接口引用的错误码是否已登记、表格列是否与模板一致。用户明确确认后改 `confirmed`，`confirmed_by` 填 `OWNER`，记录日期与变更。
 
 ## 5 输出
 
-- `architecture-design.md`
-- `module-design.md`（一模块一份，按组件 ID 拆分）
+- `docs/02-architecture-design.md`
+- `docs/03-module-design-<组件ID>.md`（一模块一份，按组件 ID 拆分）
 
 ## 6 约束 / 门禁
 
