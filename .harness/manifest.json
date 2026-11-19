@@ -284,6 +284,7 @@
     }
   },
   "work_log_order": "newest_first",
+  "task_granularity": "一个任务只承载一个可验收交付物（一份文档 / 一个模块的实现与测试 / 一次评审），不跨阶段；门禁通过即关单归档，下一个交付物另开新任务；原始诉求只在根任务 TASK-0001 保留一份，下游以 related_tasks 单向引用上游",
   "design_doc_identity": "设计文档用独立 doc_id 与 related_tasks 列表，不绑定单一 task_id（多个任务可共同设计/调整/校验）",
   "section_reference_rule": "引用章节一律用标题名或 ID，禁止「第 N 节」（编号由脚本生成，会漂移）",
   "line_endings": {

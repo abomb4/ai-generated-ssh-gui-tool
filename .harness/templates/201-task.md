@@ -3,37 +3,41 @@
 # 模板前缀 201- 仅用于排序；产出文件保存为 task.md
 # 标题禁止手写编号：写完正文后运行 python .harness/scripts/markdown-number-fix.py <文件>
 # template_version 带入正式文档后不再变更，模板升级也不改已有文档
-template_version: 1.0
+template_version: 1.1
 doc_id: TASK-0001             # 任务编号，查 tasks/INDEX.md 最大值 +1
 title: ""
 status: todo                  # todo → in_progress → blocked → done → archived
-stage: S0                     # 当前阶段 S0-S5
+stage: S1                     # 本任务所处阶段，只填一个 S0-S5；任务不跨阶段
 owner: ""                     # 当前承担角色（技能名）
 stakeholder: OWNER            # 固定值，见 workflow/roles.md；不写姓名
 priority: P1                  # P0/P1/P2
 created: YYYY-MM-DD
 updated: YYYY-MM-DD
-related_tasks: []             # 关联任务 ID 列表，如 ["TASK-0003"]
+related_tasks: []             # 上游任务 ID（单向，下游记上游），如 ["TASK-0001"]
 ---
 
 # 任务：{{标题}}
 
 <!--
 填写指令：
-1. 原始诉求只在「原始诉求」一节保留一份，逐字粘贴，禁止润色、禁止在 frontmatter 重复存一份。
-2. 全部管理信息写在本文一个文件里，不要拆成多个文件。
-3. 需要建子目录的情况（满足任一即可）：
+1. 一个任务只承载**一个可验收交付物**（一份文档 / 一个模块的实现与测试 / 一次评审），门禁通过即关单，下一个交付物另开新任务。
+2. 原始诉求只存一份：**根任务**（TASK-0001）逐字粘贴用户原话；下游任务在本节点引用根任务 ID 并摘取与本交付物相关的部分，不复制原文。
+3. 全部管理信息写在本文一个文件里，不要拆成多个文件。
+4. 需要建子目录的情况（满足任一即可）：
    - 单个子任务需要独立交接（换会话/换模型）
    - 单个子任务本身要拆 3 个以上可独立验收的产物
    - 子任务产物超过 3 个文件
    建法：在任务目录下建 <子任务ID>/，内部放该子任务的 task.md 与产物。
-4. 状态变更同步更新「阶段状态」「任务分解」两节，并在 work-log.md **最前面**写一条新记录。
-5. 标题不写数字编号，交给 markdown-number-fix.py 统一处理。
+5. 状态变更同步更新「阶段状态」「任务分解」两节，并在 work-log.md **最前面**写一条新记录。
+6. 标题不写数字编号，交给 markdown-number-fix.py 统一处理。
 -->
 
 ## 1 原始诉求
 
-<!-- 原文粘贴区：不要写「用户想要……」这类转述，直接放原话。全文件仅在正文保存这一份。 -->
+<!--
+根任务：原文粘贴用户原话，禁止润色，全文件仅此一份。
+下游任务：写「本项目诉求见 TASK-0001/task.md 的「原始诉求」节」，再列出本交付物对应的那几条，不复制全文。
+-->
 
 ## 2 目标与验收标准
 
@@ -63,52 +67,44 @@ related_tasks: []             # 关联任务 ID 列表，如 ["TASK-0003"]
 ## 5 关联产物
 
 <!--
+只列**本任务**的产物，不预写下游阶段的文件；下游产物由下游任务登记。
 产物文件名不带模板的数字前缀；状态用「未创建 / draft / review / confirmed / done」。
-模板对应关系见 tasks/README.md，不在本表重复。
 -->
 
 | 阶段 | 文件 | 状态 |
 | --- | --- | --- |
-| S1 | `docs/01-requirements.md` | 未创建 |
 | S2 | `docs/02-architecture-design.md` | 未创建 |
-| S2 | `docs/03-module-design-*.md` | 未创建 |
-| S3 | `src/` | 未创建 |
-| S4 | `review.md` | 未创建 |
 
 ## 6 阶段状态
 
 <!--
+只列本任务承载的阶段，其余阶段由后续任务承担，不要在此预写。
 门禁列写「待确认 / 已确认 + 确认人 + 日期」；确认人固定填 OWNER。
-G1 / G2 / G4 未确认时，下一阶段状态必须保持 todo。
+门禁未确认时，任务不得关单。
 -->
 
 | 阶段 | 状态 | 门禁 | 确认人 / 日期 |
 | --- | --- | --- | --- |
-| S0 接手 | todo | — |  |
-| S1 需求 | todo | G1 待确认 |  |
 | S2 设计 | todo | G2 待确认 |  |
-| S3 编码 | todo | — |  |
-| S4 评审 | todo | G4 待确认 |  |
-| S5 归档 | todo | G5 |  |
 
 ## 7 任务分解
 
 <!--
-1. 子任务 ID 格式 TASK-0001/S0，细分追加序号如 TASK-0001/S3-02。
-2. 状态机：todo → in_progress → blocked → done；禁止跳过中间态。
-3. 依赖列填子任务 ID 或门禁 ID（如 S1/G1）；接手时从「依赖已满足且 todo」的第一项开始。
-4. 产物列写实际文件名，不写「相关资料」这类模糊描述。
-5. 阻塞时必须同步填写「阻塞项」节，不能只改状态。
+1. 子任务 ID 格式 TASK-0001/S2-01，细分追加序号。
+2. 只分解本交付物内的工作，不写下游阶段的任务。
+3. 状态机：todo → in_progress → blocked → done；禁止跳过中间态。
+4. 依赖列填子任务 ID 或门禁 ID（如 S1/G1）；接手时从「依赖已满足且 todo」的第一项开始。
+5. 产物列写实际文件名，不写「相关资料」这类模糊描述。
+6. 阻塞时必须同步填写「阻塞项」节，不能只改状态。
 -->
 
 | 子任务 ID | 阶段 | 描述 | 依赖 | 状态 | 产物 | 更新记录 |
 | --- | --- | --- | --- | --- | --- | --- |
-| TASK-0001/S0 | S0 | 建任务与交接文件 | — | todo | 本文件、handoff-context.md、work-log.md |  |
-| TASK-0001/S1 | S1 | 需求分析并提交确认 | S0 | todo | docs/01-requirements.md |  |
-| TASK-0001/S2 | S2 | 架构与模块设计并提交确认 | S1/G1 | todo | *-design.md |  |
-| TASK-0001/S3 | S3 | 编码与测试 | S2/G2 | todo | src/、测试 |  |
-| TASK-0001/S4 | S4 | 代码评审（须新会话） | S3 | todo | review.md |  |
-| TASK-0001/S5 | S5 | 归档与知识沉淀 | S4/G4 | todo | 归档目录 |  |
+| TASK-0002/S0 | S0 | 建任务与交接文件 | — | todo | 本文件、handoff-context.md、work-log.md |  |
+| TASK-0002/S2-01 | S2 | 架构主体：目标、组件划分、部署视图 | S0 | todo | docs/02-architecture-design.md |  |
+| TASK-0002/S2-02 | S2 | 技术选型与 ADR | S2-01 | todo | docs/02-architecture-design.md |  |
+| TASK-0002/S2-03 | S2 | 接口契约、关键机制、安全与追溯 | S2-02 | todo | docs/02-architecture-design.md |  |
+| TASK-0002/S2-04 | S2 | doc-lint --gate 清零并提交 G2 | S2-03 | todo | docs/02-architecture-design.md（status=review） |  |
 
 ## 8 阻塞项
 
@@ -130,4 +126,4 @@ G1 / G2 / G4 未确认时，下一阶段状态必须保持 todo。
 
 | 模板版本 | 日期 | 变更内容 |
 | --- | --- | --- |
-| 1.0 | 2026-11-18 | 初版：任务卡与分解合并、日志倒序；stakeholder 与确认人固定 OWNER；G4 评审门禁；节引用用标题名；原始诉求只存一份 |
+| 1.1 | 2026-11-19 | 任务粒度改为「一个任务一个可验收交付物」：`stage` 只填单阶段，`related_tasks` 只记上游；原始诉求仅根任务保留、下游引用；关联产物与阶段状态只列本任务；任务卡与分解合并、日志倒序、stakeholder 与确认人固定 OWNER、节引用用标题名 |

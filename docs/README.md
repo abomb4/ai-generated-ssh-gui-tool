@@ -35,7 +35,8 @@
 
 | 编号 | 文件 | 阶段 | 门禁 | 状态 | 模板 | doc_id |
 | --- | --- | --- | --- | --- | --- | --- |
-| 01 | `01-requirements.md` | S1 | G1 | review | `101-requirements.md` | REQ-0001 |
+| 01 | `01-requirements.md` | S1 | G1 | confirmed | `101-requirements.md` | REQ-0001 |
+| 02 | `02-architecture-design.md` | S2 | G2 | confirmed | `102-architecture-design.md` | ARCH-0001 |
 
 > 新增文档必须在此表登记，否则接手时无法发现。
 

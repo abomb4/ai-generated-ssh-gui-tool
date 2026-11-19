@@ -2,13 +2,13 @@
 template_version: 1.0
 doc_id: TASK-0001
 title: "跨平台终端工具 terminal-tarui（Tauri + xterm.js）"
-status: in_progress
+status: archived
 stage: S1
 owner: requirements-analyst
 stakeholder: OWNER
 priority: P1
 created: 2026-11-18
-updated: 2026-11-18
+updated: 2026-11-19
 related_tasks: []
 ---
 
@@ -69,22 +69,15 @@ UI 布局就是左侧边栏类似 vscode 那样，然后右侧是主空间，支
 
 | 阶段 | 文件 | 状态 |
 | --- | --- | --- |
-| S1 | `docs/01-requirements.md` | review（v0.2，待 G1 确认） |
-| S2 | `docs/02-architecture-design.md` | 未创建 |
-| S2 | `docs/03-module-design-*.md` | 未创建 |
-| S3 | `src/` | 未创建 |
-| S4 | `review.md` | 未创建 |
+| S1 | `docs/01-requirements.md` | confirmed（v1.0 基线，G1 已确认） |
+| S2 及以后 | — | 移出本任务，由 `TASK-0002` 及后续任务承担 |
 
 ## 6 阶段状态
 
 | 阶段 | 状态 | 门禁 | 确认人 / 日期 |
 | --- | --- | --- | --- |
 | S0 接手 | done | — | OWNER / 2026-11-18 |
-| S1 需求 | in_progress | G1 待确认 |  |
-| S2 设计 | todo | G2 待确认 |  |
-| S3 编码 | todo | — |  |
-| S4 评审 | todo | G4 待确认 |  |
-| S5 归档 | todo | G5 |  |
+| S1 需求 | done | G1 已确认 | OWNER / 2026-11-19 |
 
 ## 7 任务分解
 
@@ -94,13 +87,8 @@ UI 布局就是左侧边栏类似 vscode 那样，然后右侧是主空间，支
 | TASK-0001/S1-01 | S1 | 需求边界与场景梳理（含 UI 需求挖掘） | S0 | done | docs/01-requirements.md | 2026-11-18 完成 |
 | TASK-0001/S1-02 | S1 | 拷问轮次：功能边界、认证与隧道、UI 交互细节、内存口径与规模 | S1-01 | done | docs/01-requirements.md（Q 表与追问记录） | 2026-11-18 八轮问答完成 |
 | TASK-0001/S1-03 | S1 | 非功能与数据需求量化，doc-lint --gate 清零 | S1-02 | done | docs/01-requirements.md | 2026-11-18 draft 0 error |
-| TASK-0001/S1-04 | S1 | 提交 G1 需求确认 | S1-03 | in_progress | docs/01-requirements.md（status=confirmed） | 2026-11-18 已提交待确认 |
+| TASK-0001/S1-04 | S1 | 提交 G1 需求确认 | S1-03 | done | docs/01-requirements.md（status=confirmed，v1.0） | 2026-11-19 G1 确认；定稿修正 FR-022、NFR-015、A-003 |
 | TASK-0001/S1-05 | S1 | 文档位置与项目结构约定：需求移入 docs/ 并编号 | S1-03 | done | docs/01-requirements.md、docs/README.md | 2026-11-18 完成 |
-| TASK-0001/S2-01 | S2 | 架构设计（技术选型 ADR、组件划分、威胁建模） | S1/G1 | todo | docs/02-architecture-design.md |  |
-| TASK-0001/S2-02 | S2 | 模块设计（接口契约、状态模型） | S2-01 | todo | docs/03-module-design-*.md |  |
-| TASK-0001/S3 | S3 | 编码与测试 | S2/G2 | todo | src/、测试 |  |
-| TASK-0001/S4 | S4 | 代码评审（须新会话） | S3 | todo | review.md |  |
-| TASK-0001/S5 | S5 | 归档与知识沉淀 | S4/G4 | todo | 归档目录 |  |
 
 ## 8 阻塞项
 
@@ -115,6 +103,9 @@ UI 布局就是左侧边栏类似 vscode 那样，然后右侧是主空间，支
 | 2026-11-18 | 初始建任务（基于模板 v1.0） | OWNER |
 | 2026-11-18 | 第七、八轮追问（Q-025 ~ Q-032）闭环，需求升至 v0.2；范围表修正 SFTP 归属与新增排除项 | requirements-analyst |
 | 2026-11-18 | 第九轮追问（Q-033）：安装包体积放宽为 50MB 且不含 WebView2 运行时，需求升至 v0.3 | requirements-analyst |
+| 2026-11-19 | G1 确认，需求定稿 v1.0；同步修正 FR-022（删除隧道面板与单独启停）、NFR-015、A-003，全部条目状态置为已确认 | OWNER |
+| 2026-11-19 | S2-01 架构设计草稿 v0.1：14 组件、9 外部接口、13 ADR、威胁建模与 NFR 落实 | design-writer |
+| 2026-11-19 | 任务粒度改为「一个交付物一个任务」：本任务收口于 S1 需求，S2 及以后移出任务卡，架构设计移交 TASK-0002；status 置 archived 并移入 `tasks/archive/` | OWNER |
 
 ## 10 模板变更记录
 

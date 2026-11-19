@@ -4,6 +4,7 @@
 
 | 任务 ID | 标题 | 阶段 | 状态 | 下一步 | 更新 |
 | --- | --- | --- | --- | --- | --- |
-| TASK-0001 | 跨平台终端工具 terminal-tarui（Tauri + xterm.js） | S1 | in_progress | 等 OWNER 过 G1（docs/01-requirements.md） | 2026-11-18 |
+|  |  |  |  |  |  |
 
-<!-- 新任务按 TASK-0001 起递增登记；完成后从本表移除并写入 archive/INDEX.md -->
+<!-- 新任务按最大序号 +1 递增登记；一个任务只承载一个可验收交付物，关单后从本表移除并写入 archive/INDEX.md -->
+<!-- 当前无在办任务：下一交付物是模块设计（TASK-0003 起），分组口径待 OWNER 决定 -->
