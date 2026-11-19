@@ -51,7 +51,8 @@ UI 布局就是左侧边栏类似 vscode 那样，然后右侧是主空间，支
 | --- | --- |
 | 跨平台桌面 GUI 客户端（Windows / macOS / Linux） | 移动端客户端 |
 | 连接信息（会话）的增删改查、分组与持久化 | 云端同步、团队共享与多端漫游 |
-| SSH 会话：密码与私钥认证、多标签、分屏 | SFTP 图形化文件管理与端口扫描等附加工具 |
+| SSH 会话：密码、私钥与交互式（动态码）认证、空闲保活、多标签、分屏 | 仅建隧道不开终端、`ssh-agent` 复用与转发、弱算法老旧设备兼容 |
+| SFTP 图形化文件面板（浏览、传输、续传、文件操作） | 端口扫描等附加工具 |
 | SSH 隧道（端口转发） | 串口 / Telnet / RDP 等非 SSH 协议会话（诉求未提出） |
 | 命令面板（Action 清单）、批量输入、快捷命令 | 插件市场与第三方脚本扩展体系 |
 | 明暗主题与终端主题/字体定制 | 自动更新与代码签名分发渠道 |
@@ -68,7 +69,7 @@ UI 布局就是左侧边栏类似 vscode 那样，然后右侧是主空间，支
 
 | 阶段 | 文件 | 状态 |
 | --- | --- | --- |
-| S1 | `docs/01-requirements.md` | review |
+| S1 | `docs/01-requirements.md` | review（v0.2，待 G1 确认） |
 | S2 | `docs/02-architecture-design.md` | 未创建 |
 | S2 | `docs/03-module-design-*.md` | 未创建 |
 | S3 | `src/` | 未创建 |
@@ -91,7 +92,7 @@ UI 布局就是左侧边栏类似 vscode 那样，然后右侧是主空间，支
 | --- | --- | --- | --- | --- | --- | --- |
 | TASK-0001/S0 | S0 | 建任务与交接文件 | — | done | 本文件、handoff-context.md、work-log.md | 2026-11-18 建卡 |
 | TASK-0001/S1-01 | S1 | 需求边界与场景梳理（含 UI 需求挖掘） | S0 | done | docs/01-requirements.md | 2026-11-18 完成 |
-| TASK-0001/S1-02 | S1 | 拷问轮次：功能边界、认证与隧道、UI 交互细节 | S1-01 | done | docs/01-requirements.md（Q 表与追问记录） | 2026-11-18 六轮问答完成 |
+| TASK-0001/S1-02 | S1 | 拷问轮次：功能边界、认证与隧道、UI 交互细节、内存口径与规模 | S1-01 | done | docs/01-requirements.md（Q 表与追问记录） | 2026-11-18 八轮问答完成 |
 | TASK-0001/S1-03 | S1 | 非功能与数据需求量化，doc-lint --gate 清零 | S1-02 | done | docs/01-requirements.md | 2026-11-18 draft 0 error |
 | TASK-0001/S1-04 | S1 | 提交 G1 需求确认 | S1-03 | in_progress | docs/01-requirements.md（status=confirmed） | 2026-11-18 已提交待确认 |
 | TASK-0001/S1-05 | S1 | 文档位置与项目结构约定：需求移入 docs/ 并编号 | S1-03 | done | docs/01-requirements.md、docs/README.md | 2026-11-18 完成 |
@@ -112,6 +113,8 @@ UI 布局就是左侧边栏类似 vscode 那样，然后右侧是主空间，支
 | 日期 | 变更 | 作者 |
 | --- | --- | --- |
 | 2026-11-18 | 初始建任务（基于模板 v1.0） | OWNER |
+| 2026-11-18 | 第七、八轮追问（Q-025 ~ Q-032）闭环，需求升至 v0.2；范围表修正 SFTP 归属与新增排除项 | requirements-analyst |
+| 2026-11-18 | 第九轮追问（Q-033）：安装包体积放宽为 50MB 且不含 WebView2 运行时，需求升至 v0.3 | requirements-analyst |
 
 ## 10 模板变更记录
 

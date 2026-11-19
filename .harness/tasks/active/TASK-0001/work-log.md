@@ -14,6 +14,8 @@ created: 2026-11-18
 
 ## 2 日志
 
+- [2026-11-18 20:10] [S1] [requirements-analyst] 动作：OWNER 判定 15MB 安装包过于绝对，按第九轮追问（Q-033）放宽为 50MB 且口径不含 WebView2 运行时；结果：需求升至 v0.3，NFR-026 与目标章、验收清单、A-003 影响同步为同一口径并标注「暂定、S2 原型出包后按实测回调」；doc-lint 0 error / 1 warning；下一步：等 G1 确认
+- [2026-11-18 19:55] [S1] [requirements-analyst] 动作：按 OWNER 要求复核需求完整性，查出八处实质缺口并发起第七、八轮追问（Q-025 ~ Q-032）；结果：需求升至 v0.2，新增 FR-055 交互式认证、FR-056 空闲保活、NFR-029 规模指标，NFR-006/007 统一为全进程同口径对比，FR-048 补 SFTP 面板归属，FR-012 补标签活动标记，弱算法与仅隧道模式列入不包含，task.md 范围表同步修正；doc-lint 0 error、1 warning（仅 confirmed_by）；下一步：等 G1 确认
 - [2026-11-18 19:40] [S1] [requirements-analyst] 动作：按 OWNER 反馈把需求移出任务区，落到 docs/01-requirements.md，并新增 docs/README.md 约定编号规则；结果：doc-lint 缺省扫描改为 docs/、harness-check 增文档布局校验、manifest 与流程/技能/模板路径同步，D-012 登记；下一步：重跑自检后等 G1 确认
 - [2026-11-18 18:05] [S1] [requirements-analyst] 动作：按六轮追问结论写 requirements.md，统一编号并跑 doc-lint；结果：54 条 FR、28 条 NFR、24 个 Q 全部 closed，draft 0 error（仅剩 confirmed_by 等门禁字段）；下一步：等 OWNER 确认后置 confirmed 并复跑 --gate
 - [2026-11-18 17:25] [S1] [requirements-analyst] 动作：按 handoff 顺序读规范与模板，核对 INDEX 无在办任务后建 TASK-0001；结果：任务卡、交接摘要、日志与索引已就位，S0 置 done；下一步：梳理场景与 FR 草案，向 OWNER 提第一轮追问
