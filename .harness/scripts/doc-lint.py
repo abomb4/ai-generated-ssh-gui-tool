@@ -66,6 +66,7 @@ ID_SECTIONS = {
     },
     ('design', 'implementation'): {
         '接口契约': ('API', 3),
+        '测试要点': ('TP', 3),
     },
 }
 
@@ -74,7 +75,8 @@ PREFIX_HOME = {
     'FR': 'requirements', 'NFR': 'requirements', 'SC': 'requirements',
     'C': 'requirements', 'A': 'requirements', 'Q': 'requirements',
     'CMP': 'architecture', 'IF': 'architecture', 'ADR': 'architecture', 'T': 'architecture',
-    'API': 'implementation', 'DD': 'implementation', 'REQ': 'requirements', 'ARCH': 'architecture',
+    'API': 'implementation', 'DD': 'implementation', 'TP': 'implementation',
+    'REQ': 'requirements', 'ARCH': 'architecture',
 }
 
 # 模板写明「可整节删除」的章节：不出现不算缺，出现则必须填内容

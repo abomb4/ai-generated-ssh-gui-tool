@@ -1095,8 +1095,10 @@ function renderGroup(g) {
     if (!tb) return "";
     return `<div class="tab ${id === g.active ? "active" : ""}" data-tab="${tb.id}" data-slot="${g.id}" draggable="true"
       title="${esc(tb.title)}">
-      <span class="tdot ${tb.activity ? "act" : ""}" style="background:${paneStateColor(tb.state)}"
-        ${tb.activity ? 'title="有新输出"' : ""}></span>
+      <span class="tdot ${tb.activity ? "act" : ""}" style="${tb.suspect && tb.state === "connected"
+        ? `background:transparent;box-shadow:inset 0 0 0 2px ${paneStateColor(tb.state)}`
+        : `background:${paneStateColor(tb.state)}`}"
+        title="${tb.suspect && tb.state === "connected" ? "连接可能已中断：已连续 3 个周期以上未收到对端数据，可在标签右键菜单中重新连接" : (tb.activity ? "有新输出" : "")}"></span>
       <span class="tname">${esc(tb.title)}</span>
       ${S.showTabClose ? `<span class="tx" data-close="${tb.id}" title="关闭标签（也可中键点击标签）">✕</span>` : ""}
     </div>`;
@@ -1136,9 +1138,8 @@ function renderTabBody(t, g) {
       <div class="ov-code">E-NET-000 · 握手 15s / 认证 60s</div></div></div>` : ""}
     ${p.state === "disconnected" ? `<div class="pane-overlay"><div class="ov-card">
       <div class="ov-title">会话已断开</div>
-      <div class="ov-desc">远端关闭了连接，回滚内容已保留。按需求 FR-015 不自动重连。</div>
-      <button class="btn primary" data-reconnect="${p.id}">重新连接</button>
-      <div class="ov-code">E-NET-101 · 空闲保活 3 次无响应</div></div></div>` : ""}
+      <div class="ov-desc">远端关闭了连接，回滚内容已保留。可在标签右键菜单中选「重新连接」，不自动重连。</div>
+      <div class="ov-code">E-NET-302 · 远端关闭连接</div></div></div>` : ""}
     ${p.state === "failed" ? `<div class="pane-overlay"><div class="ov-card">
       <div class="ov-title" style="color:var(--err)">认证失败</div>
       <div class="ov-desc">密码错误，凭据未写入系统钥匙串。可重试或修改连接配置。</div>
@@ -1670,10 +1671,13 @@ function simulateConnect(tab) {
 }
 
 function reconnect(p) {
-  p.state = "connecting";
+  const tb = S.tabs.find(x => x.panes.includes(p.id));
+  p.state = "connecting"; p.suspect = false;
+  if (tb) { tb.state = "connecting"; tb.suspect = false; }
   renderAll();
   setTimeout(() => {
     p.state = "connected";
+    if (tb) tb.state = "connected";
     p.lines.push(`<span class="t-dim">[${now()}] 重新连接成功，原文日志保留</span>`);
     p.lines.push(`<span class="t-green">${p.user}@${p.title}</span>:<span class="t-blue">~</span>$ <span class="cursor"></span>`);
     renderAll();
@@ -1918,7 +1922,8 @@ const A = {
   "session.new-tab": { t: "新建标签", g: "会话", s: "Ctrl+Shift+T", run: () => openQuickConn() },
   "session.close-tab": { t: "关闭标签", g: "会话", s: "Ctrl+Shift+W", run: () => { const t = activeTab(); if (t) closeTab(t.id); } },
   "session.reconnect": { t: "重新连接", g: "会话", s: "Ctrl+Shift+R", run: () => { const p = focusedPane(); if (p) reconnect(p); } },
-  "session.sim-disc": { t: "模拟断线", g: "会话", run: () => { const p = focusedPane(); if (p) { p.state = "disconnected"; renderAll(); notify("模拟：远端关闭连接，状态三处同步（FR-014）", "info"); } } },
+  "session.sim-disc": { t: "模拟断线", g: "会话", run: () => { const p = focusedPane(); if (!p) return; const tb = S.tabs.find(x => x.panes.includes(p.id)); p.state = "disconnected"; if (tb) tb.state = "disconnected"; renderAll(); notify("模拟：远端关闭连接，状态三处同步（FR-014）", "info"); } },
+  "session.sim-suspect": { t: "模拟连接可疑", g: "会话", run: () => { const p = focusedPane(); if (!p || p.state !== "connected") return notify("当前会话不在已连接状态", "info"); p.suspect = true; const tb = S.tabs.find(x => x.panes.includes(p.id)); if (tb) tb.suspect = true; renderAll(); notify("模拟：连续 3 个周期无入站数据，只标记可疑，会话不断开（FR-056）", "info"); } },
   "session.sim-auth": { t: "模拟认证失败", g: "会话", run: () => { const p = focusedPane(); if (p) { p.state = "failed"; renderAll(); notify("模拟：密码错误，不写入钥匙串（FR-011）", "err", "E-AUTH-001"); } } },
   "session.sim-out": { t: "模拟后台输出", g: "会话", run: () => simulateBackground() },
   "session.enc-utf8": { t: "编码：UTF-8", g: "会话", chk: () => focusedPane() && focusedPane().encoding === "UTF-8", run: () => { const p = focusedPane(); if (p) { p.encoding = "UTF-8"; renderStatus(); } } },
@@ -2352,7 +2357,8 @@ function advPane(k) {
   const rows = {
     conn: [
       ["连接超时", "握手与认证分别计时，超时给 E-NET-000。", `<select><option>继承（20s）</option><option>10s</option><option>30s</option><option>60s</option></select>`],
-      ["空闲保活", "连续 3 次无响应判定断开，保留回滚内容。", `<select><option>继承（开启 60s）</option><option>开启 30s</option><option>关闭</option></select>`],
+      ["空闲保活", "每个周期发一次带回复的探针，只用于发现连接可疑，不判定断开（FR-056）。", `<select><option>继承（开启 60s）</option><option>开启 30s</option><option>关闭</option></select>`],
+      ["静默判定周期", "连续多少个周期无任何入站数据即标记「连接可能已中断」，不断开。", `<select><option>继承（3 个）</option><option>2 个</option><option>3 个</option><option>5 个</option><option>10 个</option></select>`],
       ["断线后", "按 FR-015 不自动重连，这里只决定断开后的现场。", `<select><option>保留缓冲，等重连</option><option>关闭标签</option></select>`]
     ],
     auth: [
@@ -3252,6 +3258,9 @@ function bindChrome() {
       const id = tab.dataset.tab;
       const t = S.tabs.find(x => x.id === id);
       showCtx(e.clientX, e.clientY, [
+        { t: "重新连接", k: "Ctrl+Shift+R", disabled: !(t.state === "disconnected" || t.suspect),
+          run: () => { const p = PANES[t.panes[0]]; if (p) reconnect(p); } },
+        { sep: 1 },
         { t: "重命名标签…", run: () => renameTab(t) },
         { t: "向左分屏，并复制此会话  ←", run: () => { gotoSession(tab.dataset.slot, id); splitGroup("row", tab.dataset.slot, true); } },
         { t: "向右分屏，并复制此会话  →", run: () => { gotoSession(tab.dataset.slot, id); splitGroup("row", tab.dataset.slot); } },
