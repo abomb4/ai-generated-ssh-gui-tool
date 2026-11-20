@@ -18,7 +18,7 @@
 | `work-log.md` | 工作日志（倒序，新记录在最前） | `203-work-log.md` |
 | ~~`requirements.md`~~ | S1 产物，**已移出任务区**，现为 `docs/01-requirements.md` | `101-requirements.md` |
 | ~~`architecture-design.md`~~ | S2 产物，现为 `docs/02-architecture-design.md` | `102-architecture-design.md` |
-| ~~`module-design.md`~~ | S2 产物，现为 `docs/03-module-design-*.md` | `103-module-design.md` |
+| ~~`module-design.md`~~ | S2 产物，现为 `docs/03-implementation-design.md`（默认一份，超阈值按切片拆分） | `103-implementation-design.md` |
 | `review.md` | S4 产物，需 G4 确认 | `204-review.md` |
 
 > 任务卡与分解表已合并为 `task.md` 一个文件（分解在「任务分解」一节），一般任务不再拆成两个文件。
@@ -50,7 +50,7 @@ tasks/active/TASK-0001/
 
 ## 4 使用规则
 
-1. **一个任务只承载一个可验收交付物**：需求基线、架构设计、单份模块设计、单个模块的实现与测试、一次评审各为一个任务。交付物过门禁即关单，下一个交付物另开任务，任务不跨阶段。
+1. **一个任务只承载一个可验收交付物**：需求基线、架构设计、实现设计、一个切片的实现与测试、一次评审各为一个任务。交付物过门禁即关单，下一个交付物另开任务，任务不跨阶段。
 2. 新任务由 `task-coordinator` 建目录、分配 `TASK-xxxx`、登记 `INDEX.md`；`related_tasks` 记上游任务 ID（单向，下游记上游）。
 3. 项目原始诉求只在根任务 `TASK-0001` 逐字保留一份；下游任务引用根任务 ID，不复制原文。
 4. 状态变更同步更新「阶段状态」「任务分解」和 `handoff-context.md`，并在 `work-log.md` **最前面**写一条新记录。

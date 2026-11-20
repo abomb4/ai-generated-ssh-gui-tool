@@ -45,7 +45,7 @@ DOC_FILE_RE = re.compile(r'^\d{2}-[A-Za-z0-9][A-Za-z0-9-]*\.md$')
 TEMPLATE_BY_KIND = {
     ('requirements', None): '101-requirements.md',
     ('design', 'architecture'): '102-architecture-design.md',
-    ('design', 'module'): '103-module-design.md',
+    ('design', 'implementation'): '103-implementation-design.md',
 }
 
 # 每种文档里「哪些章节定义 ID」。键按章节标题前缀匹配，值为 (前缀, 位数)
@@ -64,9 +64,8 @@ ID_SECTIONS = {
         '架构决策记录': ('ADR', 3),
         '安全威胁与数据分级': ('T', 3),
     },
-    ('design', 'module'): {
+    ('design', 'implementation'): {
         '接口契约': ('API', 3),
-        '约束限制': ('C', 3),
     },
 }
 
@@ -75,7 +74,7 @@ PREFIX_HOME = {
     'FR': 'requirements', 'NFR': 'requirements', 'SC': 'requirements',
     'C': 'requirements', 'A': 'requirements', 'Q': 'requirements',
     'CMP': 'architecture', 'IF': 'architecture', 'ADR': 'architecture', 'T': 'architecture',
-    'API': 'module', 'MOD': 'module', 'REQ': 'requirements', 'ARCH': 'architecture',
+    'API': 'implementation', 'DD': 'implementation', 'REQ': 'requirements', 'ARCH': 'architecture',
 }
 
 # 模板写明「可整节删除」的章节：不出现不算缺，出现则必须填内容
@@ -91,7 +90,8 @@ VAGUE_EXEMPT_SECTIONS = ('变更记录', '模板变更记录', '风险与备选�
 RECOMMENDED_FIELDS = {
     'requirements': ('doc_id', 'doc_type', 'stage', 'status', 'stakeholder', 'version', 'updated', 'confirmed_by'),
     'design': ('doc_id', 'doc_type', 'stage', 'status', 'stakeholder', 'version', 'updated', 'based_on', 'confirmed_by'),
-    'module': ('doc_id', 'component_id', 'module_name'),
+    'implementation': ('doc_id', 'doc_type', 'design_level', 'stage', 'status', 'stakeholder',
+                       'version', 'updated', 'based_on', 'confirmed_by'),
 }
 
 PLACEHOLDER_PATTERNS = [
@@ -112,7 +112,7 @@ SEC-001 必需章节缺失        SEC-002 章节顺序与模板不一致    SEC-
 TBL-001 表格列与模板不一致   TBL-002 单元格为空（门禁级）
 ID-001  编号格式不合规      ID-002  同一文档内重复定义      ID-003  编号跳号
 REF-001 引用的 ID 无人定义   REF-002 引用归属文档未提供（仅提示）
-GRP-001 需求未被设计覆盖     GRP-002 组件 ID / 模块对应不一致
+GRP-001 需求未被设计覆盖     GRP-002 组件覆盖 / 引用不一致
 GRP-003 ADR 只有摘要无正文   GRP-004 接口引用的错误码未登记
 CHK-001 完成度自检未勾选     CTX-001 残留模板占位符        CTX-002 模糊表述
 DOC-001 frontmatter 不合规   DOC-002 门禁状态未就绪
@@ -590,7 +590,7 @@ def normalize_columns(header):
 # ---------------------------------------------------------------- 跨文档校验
 
 def cross_check(docs):
-    """需求 → 架构 → 模块 的覆盖关系。"""
+    """需求 → 架构 → 实现设计 的覆盖关系。"""
     by_kind = {}
     for linter in docs:
         if linter.kind:
@@ -598,7 +598,7 @@ def cross_check(docs):
 
     requirements = by_kind.get(('requirements', None), [])
     architecture = by_kind.get(('design', 'architecture'), [])
-    modules = by_kind.get(('design', 'module'), [])
+    implementations = by_kind.get(('design', 'implementation'), [])
 
     findings = []
     req = requirements[0] if requirements else None
@@ -646,37 +646,39 @@ def cross_check(docs):
             for ident in extra:
                 add('GRP-001', arch.rel, 1, f'{ident} 出现在架构「{title}」，但需求文档中不存在')
 
-    if arch and modules:
-        arch_ids = set(arch.defined)
-        component_table = {}
+    if arch and implementations:
+        arch_components = set()
         for section in arch.root.walk():
             if not section.title.startswith('总体架构'):
                 continue
             for _, header, rows in section.tables:
                 for _, cells in rows:
                     if len(cells) >= 5 and cells[0].startswith('CMP-'):
-                        component_table[cells[0]] = cells[4]
-        for module in modules:
-            component = module.meta.get('component_id', '')
-            if component and component not in arch_ids:
-                add('GRP-002', module.rel, 1, f'component_id {component} 在架构「总体架构」中不存在')
-            expected_ref = module.meta.get('doc_id', '')
-            if component in component_table and expected_ref:
-                if component_table[component] != expected_ref:
-                    add('GRP-002', module.rel, 1,
-                        f'架构中 {component} 的「对应模块设计」为 {component_table[component]}，'
-                        f'与本文件 doc_id {expected_ref} 不一致')
+                        arch_components.add(cells[0])
+        for impl in implementations:
+            covered = set()
+            for section in impl.root.walk():
+                texts = [text for _, text in section.body]
+                for _, _, rows in section.tables:
+                    for _, cells in rows:
+                        texts.extend(cells)
+                for text in texts:
+                    covered.update(re.findall(r'CMP-\d{3}', text))
+            for ident in sorted(arch_components - covered):
+                add('GRP-002', impl.rel, 1, f'架构组件 {ident} 未在实现设计中出现')
+            for ident in sorted(covered - arch_components):
+                add('GRP-002', impl.rel, 1, f'实现设计引用的 {ident} 在架构「总体架构」中不存在')
 
-    for module in modules:
+    for impl in implementations:
         codes = set()
-        for section in module.root.walk():
+        for section in impl.root.walk():
             if '错误码' not in section.title:
                 continue
             for _, header, rows in section.tables:
                 for _, cells in rows:
                     if cells and cells[0]:
                         codes.add(cells[0])
-        for section in module.root.walk():
+        for section in impl.root.walk():
             if not section.title.startswith('接口契约'):
                 continue
             for _, header, rows in section.tables:
@@ -687,8 +689,11 @@ def cross_check(docs):
                     if index >= len(cells) or not cells[index]:
                         continue
                     for token in re.split(r'[,，、/\s]+', cells[index]):
-                        if token and token.upper() not in {code.upper() for code in codes} and not token.isdigit():
-                            add('GRP-004', module.rel, lineno, f'接口契约引用的错误码 {token} 未在「错误码设计」登记')
+                        if not token or token in ('无', '—', '-'):
+                            continue
+                        if token.upper() not in {code.upper() for code in codes} and not token.isdigit():
+                            add('GRP-004', impl.rel, lineno,
+                                f'接口契约引用的错误码 {token} 未在「错误码与配置」登记')
     return findings
 
 

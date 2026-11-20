@@ -1,9 +1,9 @@
 ---
 name: design-writer
-description: "基于已确认需求做层层递进的设计：先架构设计（组件划分、部署与运行视图、外部接口、技术选型 ADR、威胁建模、NFR 落实、追溯矩阵），再模块设计（接口契约、错误码、配置清单、并发、测试策略）。当需要写架构设计、模块设计、技术方案、ADR 时使用。"
-description_zh: "架构设计与模块设计编写"
-description_en: "Architecture and module design authoring"
-version: 1.0.0
+description: "基于已确认需求做层层递进的设计：先架构设计（组件划分、部署与运行视图、外部接口、技术选型 ADR、威胁建模、NFR 落实、追溯矩阵），再实现设计（工程骨架、共享模型与状态机、按开发切片的实现、接口契约、错误码与配置、交付切片）。当需要写架构设计、实现设计、详细设计、技术方案、ADR 时使用。"
+description_zh: "架构设计与实现设计编写"
+description_en: "Architecture and implementation design authoring"
+version: 2.0.0
 allowed-tools:
   - Read
   - Write
@@ -17,7 +17,7 @@ allowed-tools:
 
 ## 1 角色定位
 
-在 S2 工作。设计必须**层层递进**：系统上下文 → 总体架构 → 部署与运行视图 → 技术选型 → 外部接口 → 关键机制 → 模块内部。只消费已确认的需求。
+在 S2 工作。设计必须**层层递进**：系统上下文 → 总体架构 → 部署与运行视图 → 技术选型 → 外部接口 → 关键机制 → 工程骨架 → 共享模型 → 切片实现。只消费已确认的需求。
 
 ## 2 触发时机
 
@@ -29,7 +29,7 @@ allowed-tools:
 2. `.harness/workflow/sdlc.md`（S2 与 G2）
 3. `.harness/workflow/roles.md`
 4. 已确认的 `docs/01-requirements.md`（含场景 SC、假设 A）
-5. `templates/102-architecture-design.md`、`templates/103-module-design.md`（模板注释中的填写指令必须遵守）
+5. `templates/102-architecture-design.md`、`templates/103-implementation-design.md`（模板注释中的填写指令必须遵守）
 6. `.harness/standards/_common.md`（设计需符合代码约束）
 
 ## 4 工作步骤
@@ -37,7 +37,7 @@ allowed-tools:
 ### 4.1 第一步：架构设计
 
 1. 用 `templates/102-architecture-design.md`，按模板章节顺序写：目标与原则 → 上下文与边界 → 总体架构 → 部署与运行视图 → 技术选型 → 外部接口清单 → 关键机制 → 安全威胁与数据分级 → NFR 落实 → 约束落实 → ADR → 演进与兼容 → 风险 → 需求追溯 → 完成度自检。
-2. **组件一定给 ID**（`CMP-001` 起）：组件表是模块设计与追溯的锚点，只写名字会导致模块设计无法对齐。
+2. **组件一定给 ID**（`CMP-001` 起）：组件表是实现设计与追溯的锚点，只写名字会导致切片无法对齐。
 3. **部署与运行视图必须写**：几个进程 / 部署单元、怎么启动、端口通道、资源画像。纯库形态写「不适用：<原因>」。终端类工具尤其要定启动耗时与常驻与否。
 4. **外部接口一定写契约**：`IF-xxx`，含协议、版本、超时、重试、失败语义，缺一项等于没定。
 5. 安全：先给数据分级，再按 STRIDE 逐类过威胁，每条落到缓解措施与验证方式。
@@ -46,26 +46,26 @@ allowed-tools:
 8. 需求追溯表覆盖所有 `FR-xxx`，孤儿即设计不完整。
 9. 标题不写数字编号。
 
-### 4.2 第二步：模块设计（总分结构，一模块一份）
+### 4.2 第二步：实现设计（一份，按开发切片）
 
-逐个模块用 `templates/103-module-design.md`，`component_id` 必须与架构设计的 `CMP-xxx` 对齐，`doc_id` 按 `MOD-<架构序号>-<模块序号>` 递增。**不要多模块合并成一份**。
+用 `templates/103-implementation-design.md`，保存为 `docs/03-implementation-design.md`，`doc_id` 为 `DD-0001`。**不要按 `CMP` 拆成多份**——组件是索引，切片才是文档与任务的边界。
 
-1. **引言与背景**：模块存在的原因、在系统中的位置；术语放子标题。
-2. **总体设计**：Mermaid 图描述模块关系 / 时序；职责边界、依赖注入、并发总体策略。
-3. **详细设计**：按功能点自行组织子标题，写清能力、确定性流程、数据结构、并发处理；不在这里散落接口签名。
-4. **接口契约**：`API-xxx`，逐列写清签名、入参、出参、错误码、不变量、幂等性、线程安全。这是编码的直接依据，缺列就不许进 S3。
-5. **错误码设计**：统一登记，接口契约里引用的错误码必须在此存在。
-6. **配置项清单**：每个配置项一行，含默认值 / 必填 / 敏感 / 来源；前缀本模块独有且不互相包含。
-7. **测试设计**：只列功能 / 性能 / 边界测试要点，不写完整用例。
-8. **完成度自检**：逐项勾选后再提交确认。
+1. **定位与阅读地图**：写清本文与需求、架构的分工（不重复什么），再给「任务 / 切片 → 必读章节」表。这张表决定 AI 接任务时是否只需要读 3 至 4 节。
+2. **工程骨架**：目录到文件、依赖与版本、构建变体、生成物与 CI 门、开发命令。架构只给到 crate，这里给到文件。
+3. **共享模型**：领域模型字段与不变量、会话与隧道与传输状态机、标识规则。一个模型只定义一次，实现章引用本节。
+4. **实现设计**：按核心层 / 宿主层 / 界面层写，层内按切片展开。每个切片固定写：文件与职责、数据结构、关键流程（编号步骤）、边界与错误。流程必须可判定，禁止「视情况处理」。
+5. **接口契约**：`API-xxx` 全章连续编号；命令、事件、进程内接口、前端存储各一张表，错误码列必须能在下一节查到。
+6. **错误码与配置**：全局注册表各一份，代码里出现的每个码与键都必须在此登记。
+7. **测试与联调**：只列替身、层级与通过判据，不写完整用例；联调按编号步骤写清先通哪条链路。
+8. **交付切片**：每个切片给范围（CMP / FR）、产出、依赖、可执行的完成判据；依赖必须无环。
+9. **需求追溯**：每条 `FR` 落到承接章节。
+10. **视觉值不写具体数值**：只写取用规则与权威来源（原型或 `tokens.css`），并要求具体值只出现在一个文件里。
 
 ### 4.3 写完后统一编号
 
-三份文档写完正文后，分别运行：
-
 ```bash
 python .harness/scripts/markdown-number-fix.py docs/02-architecture-design.md
-python .harness/scripts/markdown-number-fix.py docs/03-module-design-<组件ID>.md
+python .harness/scripts/markdown-number-fix.py docs/03-implementation-design.md
 ```
 
 禁止手工数编号；引用章节用标题名或 ID，禁止「第 N 节」。设计文档用独立 `doc_id` 与 `related_tasks`，不绑定单一 task_id。
@@ -85,12 +85,12 @@ python .harness/scripts/markdown-number-fix.py docs/03-module-design-<组件ID>.
 python .harness/scripts/doc-lint.py --gate
 ```
 
-0 error 后再置 `review`，向用户呈现架构与模块设计并请求确认。它核对：每条 `FR/NFR/C` 是否被设计覆盖、`CMP` 与模块 `doc_id` 是否对应、每个 ADR 是否有正文、接口引用的错误码是否已登记、表格列是否与模板一致。用户明确确认后改 `confirmed`，`confirmed_by` 填 `OWNER`，记录日期与变更。
+0 error 后再置 `review`，向用户呈现架构与实现设计并请求确认。它核对：每条 `FR/NFR/C` 是否被架构覆盖、架构中的每个 `CMP` 是否都在实现设计中出现、每个 ADR 是否有正文、接口引用的错误码是否已登记、表格列是否与模板一致。用户明确确认后改 `confirmed`，`confirmed_by` 填 `OWNER`，记录日期与变更。
 
 ## 5 输出
 
 - `docs/02-architecture-design.md`
-- `docs/03-module-design-<组件ID>.md`（一模块一份，按组件 ID 拆分）
+- `docs/03-implementation-design.md`（默认一份；超阈值时按切片拆成 `DD-000x`，原处留指针）
 
 ## 6 约束 / 门禁
 

@@ -4,19 +4,19 @@ doc_id: ARCH-0001
 doc_type: design
 design_level: architecture
 stage: S2
-status: confirmed
+status: review
 stakeholder: OWNER
 related_tasks: ["TASK-0001", "TASK-0002"]
 owner: design-writer
 based_on: ["REQ-0001"]
-version: 1.3
+version: 1.5
 updated: 2026-11-20
 author: design-writer
-confirmed_by: OWNER
-confirmed_at: "2026-11-20"
+confirmed_by: ""
+confirmed_at: ""
 ---
 
-# 架构设计：跨平台 SSH 终端客户端 terminal-tarui
+# 架构设计：Lithium Terminal（LithTerm）—— 跨平台 SSH 终端客户端
 
 ## 1 设计目标与原则
 
@@ -42,7 +42,7 @@ confirmed_at: "2026-11-20"
 
 ```mermaid
 graph LR
-  OWNER["OWNER"] -->|"操作界面"| APP["terminal-tarui"]
+  OWNER["OWNER"] -->|"操作界面"| APP["LithTerm"]
   APP -->|"SSH-2 与 SFTP v3"| SSHD["远端 sshd"]
   APP -->|"读写凭据引用"| VAULT["系统钥匙串"]
   APP -->|"读写配置与日志"| FS["本地文件系统"]
@@ -98,22 +98,22 @@ graph TB
   U4 --> U6
 ```
 
-| 组件 ID | 名称 | 职责（一句） | 所属层 | 对应模块设计 |
+| 组件 ID | 名称 | 职责（一句） | 所属层 | 主要实现位置 |
 | --- | --- | --- | --- | --- |
-| CMP-001 | 应用外壳与布局 | 承载窗口内的三块面板、可嵌套分屏树、标签条、工具栏与状态栏，维护布局树、视图归属与焦点 | 表现层 | MOD-0001-01 |
-| CMP-002 | 终端视图 | 管理 xterm.js 实例的创建、尺寸同步、渲染器选择、搜索、滚动与键鼠语义 | 表现层 | MOD-0001-02 |
-| CMP-003 | 动作注册表与命令面板 | 维护唯一动作清单，生成菜单项（含子菜单）、面板条目、工具栏按钮、快捷键绑定与右键菜单并执行动作 | 表现层 | MOD-0001-03 |
-| CMP-004 | 连接与设置界面 | 连接编辑器（基本、隧道、高级覆盖页）、分组树、设置页、快捷键编辑器、主题编辑器的表单与校验 | 表现层 | MOD-0001-04 |
-| CMP-005 | 面板视图与 SFTP | 连接清单、会话、文件、发送记录、传输、通知六类视图的呈现，含传输队列与进度展示 | 表现层 | MOD-0001-05 |
-| CMP-006 | 前端状态仓库与 IPC 网关 | 持有布局与视图状态，订阅后端事件，负责命令调用、输出批次消费与背压消费节奏 | 表现层 | MOD-0001-06 |
-| CMP-007 | 会话引擎 | 驱动会话状态机，编排认证、PTY、保活、编码转换、原文日志与断线处理 | 核心服务层 | MOD-0001-07 |
-| CMP-008 | SSH 传输与认证 | 封装 russh 的连接、算法策略、认证方法、主机密钥校验与 known_hosts 读写 | 核心服务层 | MOD-0001-08 |
-| CMP-009 | 隧道管理 | 按会话建立与释放本地、远程、动态转发，隔离单条规则失败并上报状态 | 核心服务层 | MOD-0001-09 |
-| CMP-010 | SFTP 服务 | 提供目录浏览、上传下载、断点续传与文件操作，复用所属会话的连接与认证 | 核心服务层 | MOD-0001-10 |
-| CMP-011 | 配置仓储与领域模型 | 定义连接、分组、快捷命令、快捷键、布局的数据结构与校验，负责原子写与版本迁移 | 核心服务层 | MOD-0001-11 |
-| CMP-012 | 凭据服务 | 以引用方式读写系统钥匙串条目，提供不可用时的降级与提示语义 | 核心服务层 | MOD-0001-12 |
-| CMP-013 | 应用宿主与平台适配 | 进程入口、构建变体识别、窗口与菜单创建、IPC 注册、路径与字体与主题等平台能力、日志与诊断包 | 宿主层 | MOD-0001-13 |
-| CMP-014 | 偏好与主题服务 | 解析界面主题、缩放、终端配色与字体的有效值，向界面层提供只读快照与变更通知 | 核心服务层 | MOD-0001-14 |
+| CMP-001 | 应用外壳与布局 | 承载窗口内的三块面板、可嵌套分屏树、标签条、工具栏与状态栏，维护布局树、视图归属与焦点 | 表现层 | web/src/shell/ 与 web/src/layout/ |
+| CMP-002 | 终端视图 | 管理 xterm.js 实例的创建、尺寸同步、渲染器选择、搜索、滚动与键鼠语义 | 表现层 | web/src/terminal/ |
+| CMP-003 | 动作注册表与命令面板 | 维护唯一动作清单，生成菜单项（含子菜单）、面板条目、工具栏按钮、快捷键绑定与右键菜单并执行动作 | 表现层 | web/src/actions/ 与 web/src/palette/ |
+| CMP-004 | 连接与设置界面 | 连接编辑器（基本、隧道、高级覆盖页）、分组树、设置页、快捷键编辑器、主题编辑器的表单与校验 | 表现层 | web/src/editors/ |
+| CMP-005 | 面板视图与 SFTP | 连接清单、会话、文件、发送记录、传输、通知六类视图的呈现，含传输队列与进度展示 | 表现层 | web/src/panels/ |
+| CMP-006 | 前端状态仓库与 IPC 网关 | 持有布局与视图状态，订阅后端事件，负责命令调用、输出批次消费与背压消费节奏 | 表现层 | web/src/stores/ 与 web/src/ipc/ |
+| CMP-007 | 会话引擎 | 驱动会话状态机，编排认证、PTY、保活、编码转换、原文日志与断线处理 | 核心服务层 | crates/core/src/session/ |
+| CMP-008 | SSH 传输与认证 | 封装 russh 的连接、算法策略、认证方法、主机密钥校验与 known_hosts 读写 | 核心服务层 | crates/core/src/ssh/ |
+| CMP-009 | 隧道管理 | 按会话建立与释放本地、远程、动态转发，隔离单条规则失败并上报状态 | 核心服务层 | crates/core/src/tunnel/ |
+| CMP-010 | SFTP 服务 | 提供目录浏览、上传下载、断点续传与文件操作，复用所属会话的连接与认证 | 核心服务层 | crates/core/src/sftp/ |
+| CMP-011 | 配置仓储与领域模型 | 定义连接、分组、快捷命令、快捷键、布局的数据结构与校验，负责原子写与版本迁移 | 核心服务层 | crates/core/src/config/ |
+| CMP-012 | 凭据服务 | 以引用方式读写系统钥匙串条目，提供不可用时的降级与提示语义 | 核心服务层 | crates/core/src/credential/ |
+| CMP-013 | 应用宿主与平台适配 | 进程入口、构建变体识别、窗口与菜单创建、IPC 注册、路径与字体与主题等平台能力、日志与诊断包 | 宿主层 | crates/app/src/ |
+| CMP-014 | 偏好与主题服务 | 解析界面主题、缩放、终端配色与字体的有效值，向界面层提供只读快照与变更通知 | 核心服务层 | crates/core/src/prefs/ |
 
 关键数据流：
 
@@ -129,7 +129,7 @@ graph TB
 
 | 部署单元 | 进程 / 形态 | 启动方式 | 端口 / 通道 | 依赖 | 资源画像 |
 | --- | --- | --- | --- | --- | --- |
-| terminal-tarui 宿主进程 | 单个原生可执行文件（Rust 1.100，内嵌 tokio 运行时） | 用户启动；单实例范围是「同一个数据目录」，第二实例激活已有窗口后退出（见 4.3） | 不监听端口（转发端口除外）；仅出站 TCP；与 WebView 经 Tauri IPC 通道通信 | 系统 WebView 运行时、系统钥匙串 | 常驻预算 25 至 50MB；宿主侧初始化（单实例判定、目录解析、建运行时、建窗口）预算 120ms |
+| LithTerm 宿主进程 | 单个原生可执行文件（Rust 1.100，内嵌 tokio 运行时） | 用户启动；单实例范围是「同一个数据目录」，第二实例激活已有窗口后退出（见 4.3） | 不监听端口（转发端口除外）；仅出站 TCP；与 WebView 经 Tauri IPC 通道通信 | 系统 WebView 运行时、系统钥匙串 | 常驻预算 25 至 50MB；宿主侧初始化（单实例判定、目录解析、建运行时、建窗口）预算 120ms |
 | WebView 渲染进程组 | Windows 为 msedgewebview2 进程组，macOS 为 WKWebView，Linux 为 WebKitGTK | 由宿主按窗口创建，随窗口关闭回收 | 仅与宿主通信，不开放网络监听 | 系统 WebView 运行时 | 空窗口预算 40 至 60MB；8 会话单窗预算 90MB |
 
 启动顺序与预算（NFR-001）：单实例判定（10ms）→ 配置目录解析（5ms）与配置读取（30ms，不阻塞界面创建）→ 创建主窗口（80ms）→ 前端骨架渲染（200ms，代码分割后首屏产物不超过 500KB gzip）→ 恢复布局并标记为未连接（50ms）。
@@ -156,22 +156,22 @@ graph TB
 | --- | --- | --- |
 | 1 | 命令行 `--config-dir <路径>` | 测试隔离与同机多实例调试，覆盖其余规则 |
 | 2 | `<程序目录>/portable-config/` 存在，且当前为免安装构建 | 便携模式，不再读取用户目录的任何文件（FR-053） |
-| 3 | 平台标准用户目录下的 `terminal-tarui/` | 默认用户模式 |
+| 3 | 平台标准用户目录下的 `lithterm/` | 默认用户模式 |
 
-用户模式按平台惯例区分「配置根」与「缓存根」，每一处都落在 `terminal-tarui` 产品目录内，不向根目录散落文件：
+用户模式按平台惯例区分「配置根」与「缓存根」，每一处都落在 `lithterm` 产品目录内，不向根目录散落文件：
 
 | 平台 | 配置与会话数据 | 日志 | 缓存（可删） |
 | --- | --- | --- | --- |
-| Windows | `%APPDATA%\terminal-tarui\` | `%LOCALAPPDATA%\terminal-tarui\logs\` | `%LOCALAPPDATA%\terminal-tarui\cache\` |
-| macOS | `~/Library/Application Support/terminal-tarui/` | 同目录下 `logs/` | `~/Library/Caches/terminal-tarui/` |
-| Linux | `$XDG_CONFIG_HOME/terminal-tarui/`（缺省 `~/.config`） | `$XDG_STATE_HOME/terminal-tarui/logs/`（缺省 `~/.local/state`） | `$XDG_CACHE_HOME/terminal-tarui/`（缺省 `~/.cache`） |
+| Windows | `%APPDATA%\lithterm\` | `%LOCALAPPDATA%\lithterm\logs\` | `%LOCALAPPDATA%\lithterm\cache\` |
+| macOS | `~/Library/Application Support/lithterm/` | 同目录下 `logs/` | `~/Library/Caches/lithterm/` |
+| Linux | `$XDG_CONFIG_HOME/lithterm/`（缺省 `~/.config`） | `$XDG_STATE_HOME/lithterm/logs/`（缺省 `~/.local/state`） | `$XDG_CACHE_HOME/lithterm/`（缺省 `~/.cache`） |
 
 便携模式的标记目录位置按平台区分，目录名固定为 `portable-config`：
 
 | 平台 | 标记目录位置 |
 | --- | --- |
 | Windows / Linux | 可执行文件同级 `portable-config/` |
-| macOS | 与 `terminal-tarui.app` 并列（`.app` 包内不可写，写包内会破坏签名） |
+| macOS | 与 `LithTerm.app` 并列（`.app` 包内不可写，写包内会破坏签名） |
 
 `portable-config/` 与用户模式的布局保持一致：配置 JSON 与 `known_hosts` 直接位于目录根部，另有 `logs/`、`cache/`、`backup/`（迁移与损坏备份）三个子目录。标记目录名沿用用户建议的 `portable-config`，其职责是「便携数据根」而非只装配置。
 
@@ -191,7 +191,7 @@ graph TB
 | 平台 | 安装包 | 免安装包 | 便携数据位置 |
 | --- | --- | --- | --- |
 | Windows | NSIS `.exe` 安装器，检测 WebView2 运行时缺失并指向随包 `README.txt`（A-003） | `.zip`，解压到任意目录即用，根目录附 `README.txt` | 解压目录下 `portable-config/` |
-| macOS | `.dmg`，拖入「应用程序」 | `.zip`，内含 `terminal-tarui.app` | 与 `.app` 并列的 `portable-config/` |
+| macOS | `.dmg`，拖入「应用程序」 | `.zip`，内含 `LithTerm.app` | 与 `.app` 并列的 `portable-config/` |
 | Linux | `.deb` | `.tar.gz`，内含可执行文件与 `.desktop` | 可执行文件同级 `portable-config/` |
 
 发布约定：
@@ -206,16 +206,16 @@ graph TB
 
 ### 4.3 实例模型与配置隔离
 
-bundle identifier（如 `com.acme.terminal-tarui`）是 Tauri 打包时写入的元数据，平台会拿它派生三样东西：Windows 上 WebView2 的默认用户数据目录、部分平台的应用标识与钥匙串建议服务名。它**不能**用来判断「这是不是同一个实例」，因为两种构建变体共用同一个 identifier，而那恰恰是可能同时运行的两个进程。
+bundle identifier（如 `com.lithterm.app`）是 Tauri 打包时写入的元数据，平台会拿它派生三样东西：Windows 上 WebView2 的默认用户数据目录、部分平台的应用标识与钥匙串建议服务名。它**不能**用来判断「这是不是同一个实例」，因为两种构建变体共用同一个 identifier，而那恰恰是可能同时运行的两个进程。
 
 真正决定实例边界的是数据目录：
 
 | 规则 | 实现 | 结果 |
 | --- | --- | --- |
-| 单实例范围 = 一个数据目录 | Windows 用命名互斥体 `Local\terminal-tarui.<数据目录路径的 SHA-256 前 16 位>`，macOS 与 Linux 在数据目录内对 `.instance.lock` 加 `flock` 排他锁 | 同一目录只允许一个写者，避免两份进程并发写同一份 `config.json` |
+| 单实例范围 = 一个数据目录 | Windows 用命名互斥体 `Local\lithterm.<数据目录路径的 SHA-256 前 16 位>`，macOS 与 Linux 在数据目录内对 `.instance.lock` 加 `flock` 排他锁 | 同一目录只允许一个写者，避免两份进程并发写同一份 `config.json` |
 | 第二实例的转交 | Windows 命名管道、macOS 与 Linux 数据目录内的 `.ipc.sock`，把命令行参数（如「打开某连接」）交给已有实例 | 双击图标不会开出两套窗口，而是激活已有窗口 |
 | WebView 用户数据目录按数据目录分离 | 宿主显式把 user data folder 指向 `<数据目录>/webview/`（WebView2 用 `data_directory`，WKWebView 用自定义 `WKWebsiteDataStore` 目录，WebKitGTK 用 data manager 目录） | 两个不同数据目录的进程各有独立缓存与 LocalStorage，不会互相锁死或污染 |
-| 钥匙串不随实例分叉 | 服务名固定 `terminal-tarui`，条目键为「连接标识 + 凭据类型」 | 同一用户在不同变体间复用已保存的密码；连接标识全局唯一，不会串条目 |
+| 钥匙串不随实例分叉 | 服务名固定 `lithterm`，条目键为「连接标识 + 凭据类型」 | 同一用户在不同变体间复用已保存的密码；连接标识全局唯一，不会串条目 |
 | 界面可辨识 | 便携模式在标题栏追加「（便携）」，状态栏常显数据目录，诊断包记录 `build_flavor` 与 `config_dir` | 用户一眼能看出当前进程读的是哪份配置 |
 
 读这张表之前先澄清一个容易混的概念：**单实例与多窗口是两件事**。多窗口是进程内的布局问题（4.4），单实例是进程间的互斥问题（本节）。Tauri 官方的 `tauri-plugin-single-instance` 只解决后者的一半——它按 bundle identifier 判定「是否已有实例」，命中就把参数转交过去并退出，既不创建窗口也不管理会话，因此**用它能省掉锁与转交的代码，但省不掉任何多窗口的工作量**；它的判定键也不可配置，用上就等于放弃「不同数据目录并存」。本设计因此自己实现同等的锁与转交，只把键从 identifier 换成数据目录，详见 ADR-015。
@@ -255,7 +255,7 @@ bundle identifier（如 `com.acme.terminal-tarui`）是 Tauri 打包时写入的
 | 终端数据通道 | Tauri IPC Channel 原始字节 + 应用层 ack 信用窗口，16ms 或 64KB 批合并 | invoke 轮询、事件总线、本地 socket 侧车 | 原始字节可避免 JSON 数字数组通路的序列化放大（后者实测约 7.4MB/s）；端到端瓶颈在 xterm 解析与帧节奏，故另加 ack 闭环，吞吐以 SPIKE-A 实测为准、不设承诺值（7.1） | ADR-005 |
 | 字符编码与原文日志 | encoding_rs 增量解码 + 按行分块压缩的落盘 spill 文件 | 前端 TextDecoder、不保留原文 | 解码在核心层统一完成，切换编码时从 spill 文件重放；按行切块使重放与冷区回填可按块定位；落盘而非留内存，使内存与配置行数解耦；压缩参数留模块设计 | ADR-006 |
 | 配置持久化 | JSON 文件 + 临时文件改名原子写 + schema_version | SQLite、系统注册表、单一大文件 | 人可读、可导出、迁移成本低；1000 条连接全量读写仍在 200ms 预算内 | ADR-008 |
-| 配置目录解析 | `dirs` 取平台根 + 固定产品名 `terminal-tarui`，便携用程序目录标记目录 | Tauri `app_config_dir()`、家目录点目录（`~/.terminal-tarui`） | Tauri 解析为 `${configDir}/${bundleIdentifier}`，目录名是反写域名，不满足产品名归拢；便携判定本身也要自研 | ADR-014 |
+| 配置目录解析 | `dirs` 取平台根 + 固定产品名 `lithterm`，便携用程序目录标记目录 | Tauri `app_config_dir()`、家目录点目录（`~/.lithterm`） | Tauri 解析为 `${configDir}/${bundleIdentifier}`，目录名是反写域名，不满足产品名归拢；便携判定本身也要自研 | ADR-014 |
 | 凭据 | keyring 4.2（凭据管理器 / 钥匙串 / Secret Service） | 主密码加密库、明文存储 | 需求指定系统钥匙串；引用式存储使配置与导出文件不含密文 | ADR-009 |
 | 前端状态 | Zustand 5（布局与视图）+ 后端权威会话状态 | Redux、MobX、全量后端镜像 | 订阅粒度到字段，避免整树重渲染；与后端单向同步便于排查不一致 | ADR-010 |
 | 布局与分隔 | 自研可嵌套布局树 + react-resizable-panels 分隔条 | dockview、golden-layout、rc-dock | 需求要四向嵌套切分与三面板视图迁移，但仍不需要浮动面板与跨窗口停靠；自研树保持 schema 可控 | ADR-011 |
@@ -317,7 +317,7 @@ bundle identifier（如 `com.acme.terminal-tarui`）是 Tauri 打包时写入的
 
 - 配置外部化，集中在 CMP-011 与 CMP-014 读取并校验，代码内不散落魔法常量。
 - 配置键前缀互不包含，按域划分：`app.`（进程与目录）、`win.`（窗口）、`ui.`（界面外观）、`term.`（终端）、`key.`（快捷键）、`conn.`（连接默认值）、`tun.`（隧道默认值）、`file.`（文件面板）、`sec.`（安全）、`log.`（日志）。界面类偏好示例：`ui.show_tab_close` 控制标签关闭按钮是否显示，默认 `true`，关闭按钮只是冗余入口，隐藏后中键点击标签、`session.close-tab` 动作与标签右键菜单仍然可用（FR-012）。
-- 数据目录：按 ADR-014 解析——用户模式落平台配置根下的 `terminal-tarui/`，便携模式（仅免安装构建）落程序目录的 `portable-config/`；两种模式互斥且不混读，切换需重启（FR-053）。`app.config_dir` 与 `app.build_flavor` 只读，不能由配置文件覆盖。
+- 数据目录：按 ADR-014 解析——用户模式落平台配置根下的 `lithterm/`，便携模式（仅免安装构建）落程序目录的 `portable-config/`；两种模式互斥且不混读，切换需重启（FR-053）。`app.config_dir` 与 `app.build_flavor` 只读，不能由配置文件覆盖。
 - 环境差异：平台差异收敛在 CMP-013 的平台适配层，核心层只依赖注入进来的路径、凭据后端与主题源，不在核心层写平台分支。
 
 ### 7.4 日志、指标与追踪
@@ -347,7 +347,7 @@ bundle identifier（如 `com.acme.terminal-tarui`）是 Tauri 打包时写入的
 
 ### 7.6 数据与持久化
 
-配置文件按域拆分，全部位于 ADR-014 解析出的数据目录内（用户模式为 `<配置根>/terminal-tarui/`，便携模式为 `portable-config/`），不写到产品目录或家目录根部；单写者串行写入，写入协议为「写临时文件 → fsync → 改名替换」，失败不改动既有文件。
+配置文件按域拆分，全部位于 ADR-014 解析出的数据目录内（用户模式为 `<配置根>/lithterm/`，便携模式为 `portable-config/`），不写到产品目录或家目录根部；单写者串行写入，写入协议为「写临时文件 → fsync → 改名替换」，失败不改动既有文件。
 
 | 文件 | 内容 | 版本字段 | 损坏处理 |
 | --- | --- | --- | --- |
@@ -407,20 +407,20 @@ FR-045 允许 1 千至 100 万行，而 xterm 的缓冲按行线性占用（约 
 ### 8.1 仓库结构与工具链
 
 ```text
-terminal-tarui/
+lithterm/
 ├── Cargo.toml                  # workspace，成员为 crates/*
 ├── rust-toolchain.toml         # channel = "1.100.0"，components = rustfmt, clippy
 ├── crates/
-│   ├── core/                   # crate tarui-core：会话、SSH、隧道、SFTP、配置、凭据、偏好
-│   └── app/                    # crate tarui-app：Tauri 宿主（bin），依赖 tarui-core
+│   ├── core/                   # crate lithterm-core：会话、SSH、隧道、SFTP、配置、凭据、偏好
+│   └── app/                    # crate lithterm-app：Tauri 宿主（bin），依赖 lithterm-core
 ├── web/                        # React + TS + Vite，产物 dist/ 由宿主内嵌
 ├── scripts/                    # 打包、类型生成校验、基准与冒烟脚本
-├── docs/                       # 需求、架构、模块设计
+├── docs/                       # 需求、架构、实现设计
 └── .harness/                   # 流程资产
 ```
 
 - **版本钉死**：Rust `1.100.0`（`rust-toolchain.toml`，CI 用同一文件），edition 2021，`clippy -D warnings`；Node 26 LTS 与 pnpm 10 由 `package.json` 的 `engines`、`packageManager` 固定，`.nvmrc` 只写主版本。不跟随「最新稳定版」，升级走一次独立提交并记录。
-- **crate 命名**：`tarui-core`、`tarui-app`；`tarui-core` 的 `Cargo.toml` 不得出现 `tauri` 依赖，由 CI 检查（NFR-023）。
+- **命名与 crate**：产品全名 `Lithium Terminal`、简称 `LithTerm`、路径令牌 `lithterm` 的完整对照见 `03-implementation-design.md` 的「命名与标识」，本节不重复；crate 为 `lithterm-core`、`lithterm-app`，`lithterm-core` 的 `Cargo.toml` 不得出现 `tauri` 依赖，由 CI 检查（NFR-023）。
 - **模块目录**：按域名单数命名，`session`、`ssh`、`tunnel`、`sftp`、`config`、`credential`、`prefs`、`platform`、`error`、`ipc`；一个域一个目录，禁止按技术分层再切（不要 `handlers/`、`services/` 这类空壳目录）。
 - **文件命名**：Rust 用 snake_case；TS 组件用 PascalCase 文件、其余用 camelCase；测试文件与被测文件同名加 `_test.rs` / `.test.ts`。
 
@@ -484,12 +484,12 @@ terminal-tarui/
 | `E-PLAT-201` | 冷区文件不可写（磁盘满、只读介质、I/O 错误） | 降级为不分层并提示清理磁盘，会话不中断 |
 | `E-PLAT-202` | 冷区密钥初始化失败（CSPRNG 不可用） | 不落盘降级，明确提示分层档位不可用 |
 
-后续码表按模块设计补齐，新增码必须同时登记在本节，禁止临时拼字符串。
+完整码表（含本节首批码）以 `03-implementation-design.md` 的「错误码与配置」为唯一注册表，新增码先进该表再进代码，禁止临时拼字符串。
 
 ### 8.5 动作标识与配置键
 
 - **动作 ID**：`{域}.{动作}`，动作部分用 kebab-case，例：`session.new-tab`、`session.reconnect`、`term.copy`、`term.paste`、`view.toggle-sidebar`、`conn.quick-connect`、`sftp.upload`、`win.new-window`。ID 是持久化键，发布后只增不改；改语义时新增 ID 并给旧 ID 保留一年别名（见「演进与兼容」一章的动作标识行）。
-- **动作域名**：`app`、`win`、`session`、`term`、`view`、`conn`、`sftp`、`tun`、`pref`、`help`。与 IPC 命令词表的差异是有意为之：`view` 只存在于界面层，`term` 两边都存在但语义不同（命令走 IPC，动作走界面）。
+- **动作域名**：`app`、`win`、`session`、`term`、`view`、`split`、`conn`、`sftp`、`tun`、`pref`、`cfg`、`help`。与 IPC 命令词表的差异是有意为之：`view`、`split` 只存在于界面层，`term` 两边都存在但语义不同（命令走 IPC，动作走界面），`cfg` 只承载导入导出与迁移这类配置动作。完整动作清单见 `03-implementation-design.md` 的「接口契约」与「界面层」两章。
 - **配置键**：`<域>.<键>`，键名 snake_case，域固定十项 `app`、`win`、`ui`、`term`、`key`、`conn`、`tun`、`file`、`sec`、`log`（见 7.3）。键发布后不复用含义；弃用键保留一个版本并在启动时提示迁移。
 - **日志字段**：结构化字段名 snake_case，固定集合为 `session_id`、`conn_id`、`corr_id`、`batch_seq`、`bytes`、`phase`、`err_code`；新增字段先进本节再进代码。
 - **默认键位约束**：出厂绑定只使用 Ctrl+Shift、Ctrl+Alt 与 F1 至 F12，不使用 Ctrl+单键；裸 Ctrl 在终端聚焦时全部下发给远端，唯一例外是 Ctrl+C（有选区复制、无选区中断）。用户自定义绑定允许占用裸 Ctrl，冲突检测不把终端语义计入冲突，只在保存时提示该组合在 shell 中有既有含义（FR-032、FR-033）。
@@ -722,9 +722,9 @@ terminal-tarui/
 
 ### ADR-014：配置目录解析与便携模式判定
 
-- **背景**：需求要求默认使用用户配置目录、支持便携模式把数据放在程序目录、两种模式可切换（FR-053）；用户进一步要求按各系统标准目录存放、用产品名目录归拢、便携判定参考 VSCode 的「程序目录存在特定目录即便携」。Tauri 2 的 `app_config_dir()` 解析为 `${configDir}/${bundleIdentifier}`，目录名是 `com.acme.terminal-tarui` 这类反写域名。
-- **备选方案**：直接用 Tauri `app_config_dir()`；家目录点目录 `~/.terminal-tarui`；标准根 + 产品名子目录 + 便携标记目录；用注册表或环境变量记录路径。
-- **结论**：用 `dirs` 取平台根后拼固定产品名 `terminal-tarui`；便携判定为可执行文件同级（macOS 为 `.app` 同级）存在 `portable-config/`，且只在免安装构建（`BUILD_FLAVOR=portable`）中启用；优先级 `--config-dir` > 便携标记 > 用户目录；启动早期解析一次，切换只改标记并要求重启。解析结果同时是实例边界的判定依据（ADR-015）。
+- **背景**：需求要求默认使用用户配置目录、支持便携模式把数据放在程序目录、两种模式可切换（FR-053）；用户进一步要求按各系统标准目录存放、用产品名目录归拢、便携判定参考 VSCode 的「程序目录存在特定目录即便携」。Tauri 2 的 `app_config_dir()` 解析为 `${configDir}/${bundleIdentifier}`，目录名是 `com.lithterm.app` 这类反写域名。
+- **备选方案**：直接用 Tauri `app_config_dir()`；家目录点目录 `~/.lithterm`；标准根 + 产品名子目录 + 便携标记目录；用注册表或环境变量记录路径。
+- **结论**：用 `dirs` 取平台根后拼固定产品名 `lithterm`；便携判定为可执行文件同级（macOS 为 `.app` 同级）存在 `portable-config/`，且只在免安装构建（`BUILD_FLAVOR=portable`）中启用；优先级 `--config-dir` > 便携标记 > 用户目录；启动早期解析一次，切换只改标记并要求重启。解析结果同时是实例边界的判定依据（ADR-015）。
 - **理由**：目录名可预测，用户能找到、能备份、能整体拷走；配置与缓存分根符合三平台惯例，又不把文件散落到各根顶部；便携判定与 VSCode 一致，用户手工建目录即可生效，不需要安装器或配置项配合；按构建变体隔离判定，安装版不会因安装位置可写而意外进入便携模式，语义单一；解析逻辑集中在一处，测试可用 `--config-dir` 注入隔离目录。
 - **后果（正面 / 负面）**：正面是路径可预测、便携可携带、备份与排障简单、测试可隔离。负面是不能用 `app_config_dir()` 直接定名，需在 CMP-013 自研并分别回归三个平台；macOS 的标记目录必须在 `.app` 同级，用户误放进包内不生效且难以自查；发布链必须产出安装包与免安装包两种变体，且 `BUILD_FLAVOR` 注入错误会让便携包退化为用户模式，需在打包后加启动自检；免安装包放在只读介质时便携不可用，容易被误认为绿色版失效；卸载清理需按变体区分，便携包卸载不得删除用户数据；便携模式换机后钥匙串凭据不跟随（ADR-009），已由 OWNER 接受。
 
@@ -738,7 +738,7 @@ terminal-tarui/
   1. **全局单实例**：只要有任何窗口在跑，新启动一律被接管、使用正在运行那份配置。实现最省（官方插件几行代码），但绿色版与安装版不能同时用，也无法在同一台机器上用两份配置做 A/B。
   2. **按数据目录隔离**：不同数据目录 = 不同进程、各读各的配置；同一数据目录内仍是单实例、多窗口共享一份配置。要自己实现锁与转交。
 - **选型**：采用第 2 种。理由是它与业界成熟做法同构——Electron 的 `requestSingleInstanceLock()` 把「应用身份」定义为「应用名 + userData 目录」，所以 VS Code 用 `--user-data-dir` 就能开出多份互不干扰的实例（官方文档明确写明可用于运行多个隔离实例，各自的设置、扩展、UI 状态独立）；VS Code 的 Stable 与 Insiders 能并存，也是因为它们是不同应用身份。本设计把「应用名 + userData」里的 userData 换成「数据目录」，语义完全一致，用户心智也一样：**换目录就是换一套配置**，不需要理解 profile、也不需要版本管理。profile（同一份数据内再分组）属于需求没要求的复杂度，不做。
-- **结论**：单实例范围定义为「一个数据目录」：Windows 用命名互斥体 `Local\terminal-tarui.<数据目录 SHA-256 前 16 位>`，macOS 与 Linux 在数据目录内 `flock` `.instance.lock`；第二实例经命名管道或 `.ipc.sock` 把命令行参数交给已有实例后退出；WebView 用户数据目录显式指向 `<数据目录>/webview/`。
+- **结论**：单实例范围定义为「一个数据目录」：Windows 用命名互斥体 `Local\lithterm.<数据目录 SHA-256 前 16 位>`，macOS 与 Linux 在数据目录内 `flock` `.instance.lock`；第二实例经命名管道或 `.ipc.sock` 把命令行参数交给已有实例后退出；WebView 用户数据目录显式指向 `<数据目录>/webview/`。
 - **成本**：不是从零设计一套协议，而是把官方插件的三平台实现按「键从 identifier 换成数据目录哈希」改写——Windows 的互斥体与命名管道、Unix 的 `flock` 与 UDS 都是插件里已有的做法，照搬结构换键即可。估算约 300 行（含 CLI 参数转交与错误路径），加上三平台各回归一次并存与接管两个场景；相比多窗口、布局树这些真正的复杂项，这个量级不构成风险。若某平台实测出现锁语义问题（例如只读介质上无法建锁文件），该平台降级为「仅按 identifier 单实例」并在发布说明中标注该平台不支持并存，其余平台不受影响。
 - **后果（正面 / 负面）**：正面是便携与安装版可同机并存、互不干扰，WebView 缓存不打架，诊断信息能直接指出读的是哪份配置，且用户能用同一个心智模型（换目录换配置）理解全部行为。负面是不能直接用官方插件的默认行为，需自己维护锁与转交端点并分别回归三平台（Windows 的互斥体与管道语义、Unix 的 `flock` 与 socket 权限）；`--config-dir` 会让锁键随目录变化，测试多实例时必须显式指定不同目录；两套并存时钥匙串条目按连接标识共享（4.3），用户可能在一个窗口改了密码、另一个窗口用到旧值，需在保存失败时提示「另一实例可能已更新凭据」；若 WebView 用户数据目录设置失败（例如目录不可写），必须降级为只读配置并提示，而不能默默回落到 identifier 默认目录。
 
@@ -870,7 +870,7 @@ terminal-tarui/
 
 ## 17 完成度自检
 
-- [x] 每个组件都有 CMP ID，模块设计能一一对应
+- [x] 每个组件都有 CMP ID，并在实现设计中出现
 - [x] 每条 NFR 有设计决策与可执行的验证方式
 - [x] 每条 C 有应对方式，每条 A（假设/依赖）已处理或标记风险
 - [x] 每条 FR 在追溯表出现，无孤儿需求
@@ -896,6 +896,8 @@ terminal-tarui/
 | 1.1 | 2026-11-20 | 按需求 v1.2 与交互原型回写（G2 复议确认，OWNER 于 2026-11-20 确认，状态维持 confirmed）：①ADR-011 由单层布局树改为可嵌套布局树（`split`/`group` 两类节点、四向切分、空节点合并），技术选型表同步，`layout.json` 增布局树、面板视图归属与工具栏状态并标注 `layout_version` 不兼容回退；②CMP-001 职责改为三面板、可嵌套分屏、工具栏与状态栏，CMP-003 增子菜单、工具栏按钮与一动作多绑定，CMP-004 增高级覆盖页，CMP-005 改为六类面板视图；③ADR-010、ADR-012 与 4.4 的「边栏停靠、勾选集合」改为「面板视图归属、发送范围、工具栏停靠」，ADR-002 背景同步；④第 10 章新增 NFR-030 对话框固定尺寸，第 16 章 FR-012/013/017/023/024/026/032/034/035/037/038 说明更新并新增 FR-057 追溯；5 章、7.6、ADR 汇总表同步 | design-writer |
 | 1.2 | 2026-11-20 | 按需求 v1.3 补标签关闭入口（G2 复议确认，OWNER 于 2026-11-20 确认）：7.3 增界面偏好键 `ui.show_tab_close`（默认 `true`）并说明隐藏关闭叉后中键、动作与右键菜单三条入口仍可用；第 16 章 FR-012 补「中键派发 `session.close-tab`、关闭叉读偏好键」，FR-052 补外观类开关追溯 | design-writer |
 | 1.3 | 2026-11-20 | 按需求 v1.4 收窄默认键位（G2 复议确认，OWNER 于 2026-11-20 确认）：8.5 新增「默认键位约束」一条——出厂绑定只用 Ctrl+Shift、Ctrl+Alt 与 F1–F12，裸 Ctrl 全部下发给终端且仅 Ctrl+C 保留双语义，用户自定义占用裸 Ctrl 只提示不阻断；第 16 章 FR-032、FR-033 说明同步 | design-writer |
+| 1.4 | 2026-11-20 | 配合详细设计改为「一份实现设计」（随 DD-0001 一并提交 G2 复议，待 OWNER 确认）：①第 3 章组件表第 5 列由「对应模块设计」改为「主要实现位置」，指向 crate / 目录，组件与章节的映射移到 `03-implementation-design.md` 的阅读地图；②8.4 码表改为「实现设计为唯一注册表，本节保留格式与首批码」；③8.5 动作域名扩为 12 项（增 `split`、`cfg`），补完整清单的归属章节；④第 17 章自检项措辞同步 | design-writer |
+| 1.5 | 2026-11-20 | 项目定名 **Lithium Terminal**（简称 LithTerm），按此统一标识：①标题与部署视图的产品名改为 LithTerm；②数据目录、缓存目录、钥匙串服务名、命名互斥体前缀由 `terminal-tarui` 改为路径令牌 `lithterm`；③crate 改为 `lithterm-core`、`lithterm-app`，仓库根改为 `lithterm/`；④bundle identifier 改为 `com.lithterm.app`，macOS 包名改为 `LithTerm.app`；⑤8.1 增加一句指向 DD-0001「命名与标识」作为唯一命名来源 | OWNER |
 
 ## 19 模板变更记录
 

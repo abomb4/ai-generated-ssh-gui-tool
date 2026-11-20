@@ -11,7 +11,7 @@ status: draft               # draft → review → confirmed；结论为「通�
 stakeholder: OWNER          # 固定值，见 workflow/roles.md
 related_tasks: []           # 被评审任务，如 ["TASK-0001"]
 reviewed_scope: []          # 被评审文件 / 目录，如 ["src/main/java/...", "src/test/..."]
-based_on: []                # 依据的文档 doc_id，如 ["REQ-0001", "ARCH-0001", "MOD-0001-01"]
+based_on: []                # 依据的文档 doc_id，如 ["REQ-0001", "ARCH-0001", "DD-0001"]
 reviewer: ""                # 固定 code-reviewer；必须与实现不同会话
 version: 0.1                # 0.x 未确认草稿；确认时升 1.0 作基线，之后每次实质修改 +0.1
 updated: YYYY-MM-DD
@@ -52,7 +52,7 @@ updated: YYYY-MM-DD
 | G2 设计已确认 | 是/否 |  |
 | 代码标注 `Ref: TASK-xxxx/FR-xxx` | 是/否 |  |
 | 引用的需求 ID 真实存在 | 是/否 |  |
-| 实现与模块设计接口契约一致 | 是/否 |  |
+| 实现与实现设计的接口契约一致 | 是/否 |  |
 
 ## 3 问题清单
 

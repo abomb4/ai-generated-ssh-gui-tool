@@ -24,7 +24,7 @@
 | `tasks/archive/` | 已完成任务 | 协调员 | 仅在明确追溯时读取 |
 | `scripts/` | 技能链接、Markdown 编号、资产校验、正式文档合规校验 | 维护者 | 开发者 / 所有写文档的 AI |
 
-> 需求、架构、模块设计等**项目级正式文档不在本目录**，统一放仓库根的 `docs/`，命名与编号规则见 `docs/README.md`。本目录只放 AI 工作资产与任务留痕。
+> 需求、架构、实现设计等**项目级正式文档不在本目录**，统一放仓库根的 `docs/`，命名与编号规则见 `docs/README.md`。本目录只放 AI 工作资产与任务留痕。
 
 ## 3 标准工作流
 
@@ -67,7 +67,7 @@ bash .harness/scripts/link-skills.sh
 
 ## 6 模板编号
 
-- `1xx`：项目文档模板 —— `101-requirements.md`、`102-architecture-design.md`、`103-module-design.md`
+- `1xx`：项目文档模板 —— `101-requirements.md`、`102-architecture-design.md`、`103-implementation-design.md`
 - `2xx`：AI 工作流程模板 —— `201-task.md`（任务卡 + 分解合并）、`202-handoff-context.md`、`203-work-log.md`、`204-review.md`
 - 数字前缀只用于排序和分类；产出文件去掉前缀，保存为语义化文件名。
 - 每个模板内都有 HTML 注释形式的填写指令，AI 填模板前必须阅读并遵守，不得自由发挥。
@@ -97,7 +97,7 @@ python .harness/scripts/harness-check.py
 
 ## 9 文档合规校验
 
-`doc-lint.py` 校验**产出文档**（不是资产）：需求、架构、模块设计是否真的按模板写完了。设计取向是**模板即 schema**——章节清单与表格列直接从 `templates/10x-*.md` 推导，不另建第三份配置。
+`doc-lint.py` 校验**产出文档**（不是资产）：需求、架构、实现设计是否真的按模板写完了。设计取向是**模板即 schema**——章节清单与表格列直接从 `templates/10x-*.md` 推导，不另建第三份配置。
 
 ```bash
 python .harness/scripts/doc-lint.py                      # 检查 docs/ 下所有正式文档
@@ -131,7 +131,7 @@ python .harness/scripts/tests/doc_lint_selftest.py
 - 干系人：固定 `OWNER`，全仓不写真实姓名。
 - **规范分三层**：通用 `standards/_common.md`（语言无关：设计原则、依赖与状态、括号与魔法值、错误、资源归属、并发、安全、测试）+ 语言 `standards/<语言>.md`（只写「不可让渡的硬约束」与「通用条款的落地」两节，**只能收紧、不得放宽**）+ 流程 `workflow/coding.md`（S3 只此一份）。五个 `code-generator-*` 技能不复述流程与条款。
 - 新增语言时必须同时加 `standards/<语言>.md`（含两节）与 `code-generator-<语言>` 技能，`harness-check.py` 会校验两者的对应关系。
-- ID 格式：`TASK-0001`、`REQ-0001`、`ARCH-0001`、`MOD-0001-01`、`RV-0001`、`FR-001`、`NFR-001`、`SC-001`、`C-001`、`A-001`、`Q-001`、`CMP-001`、`IF-001`、`API-001`、`ADR-001`、`R-001`、`D-001`、`L-001`、`P-001`。
+- ID 格式：`TASK-0001`、`REQ-0001`、`ARCH-0001`、`DD-0001`、`RV-0001`、`FR-001`、`NFR-001`、`SC-001`、`C-001`、`A-001`、`Q-001`、`CMP-001`、`IF-001`、`API-001`、`ADR-001`、`R-001`、`D-001`、`L-001`、`P-001`。
 - 设计文档用独立 `doc_id` + `related_tasks` 列表，**不绑定单一 task_id**（多个任务可共同设计 / 调整 / 校验同一文档）。
 - 文档状态：`draft` → `review` → `confirmed` / `archived`。
 - 任务状态：`todo` → `in_progress` → `blocked` → `done` → `archived`。

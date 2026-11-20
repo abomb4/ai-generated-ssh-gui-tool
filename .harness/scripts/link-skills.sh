@@ -11,6 +11,17 @@ if [ ! -d "$SRC" ]; then
   exit 1
 fi
 
+# 先探测能力：Windows 未开开发者模式时普通用户无法建符号链接，
+# 若先删旧链接再失败，会让技能目录凭空消失。
+probe="$(mktemp -d)"
+if ! ln -s "$SRC" "$probe/probe" 2>/dev/null; then
+  rm -rf "$probe"
+  echo "当前环境不允许创建符号链接：现有链接未做任何改动。" >&2
+  echo "Windows 请改用：powershell -ExecutionPolicy Bypass -File .harness/scripts/link-skills.ps1（建目录联接，无需提权）" >&2
+  exit 1
+fi
+rm -rf "$probe"
+
 for rel in ".workbuddy/skills" ".claude/skills"; do
   link="$ROOT/$rel"
   mkdir -p "$(dirname "$link")"

@@ -1,0 +1,1126 @@
+---
+template_version: 2.0
+doc_id: DD-0001
+doc_type: design
+design_level: implementation
+stage: S2
+status: review
+stakeholder: OWNER
+related_tasks: ["TASK-0003"]
+owner: design-writer
+based_on: ["ARCH-0001", "REQ-0001"]
+scope: ["CMP-001", "CMP-002", "CMP-003", "CMP-004", "CMP-005", "CMP-006", "CMP-007", "CMP-008", "CMP-009", "CMP-010", "CMP-011", "CMP-012", "CMP-013", "CMP-014"]
+version: 0.2
+updated: 2026-11-20
+author: design-writer
+confirmed_by: ""
+confirmed_at: ""
+---
+
+# 实现设计：Lithium Terminal（LithTerm）—— 跨平台 SSH 终端客户端
+
+## 1 定位与阅读地图
+
+### 1.1 与需求、架构的分工
+
+三份文档各管一件事，不互相抄：
+
+| 文档 | 唯一负责 | 不负责 |
+| --- | --- | --- |
+| `REQ-0001` | 要做成什么样：功能、指标、边界与验收标准 | 实现方式 |
+| `ARCH-0001` | 全局结构与取舍：三层划分、技术选型、部署形态、关键机制、安全策略、ADR | 文件级结构、字段、函数、组件树 |
+| 本文 `DD-0001` | 从文档到代码：工程骨架、数据结构、状态迁移、接口签名、算法步骤、组件与样式规则、切片顺序 | 重新论证架构取舍、新功能 |
+
+架构已经定死的机制，本文只引用标题名，不再复述：并发与线程模型、背压与 ack 信用窗口、回滚分档与 spill 文件、编码转换、配置原子写、实例与数据目录、算法策略、安全威胁与数据分级。凡本文写「见 ARCH-0001 的某节」，实现时以架构为准。
+
+本文的写法有两条硬规则：
+
+1. **只有一份文档，章节按层与组件展开，交付顺序按切片**。组件是结构划分，切片是开发单位（第 8 章）；阅读地图按切片给入口，一个编码任务只需读 3 至 4 节，不必按组件顺序开发。
+2. **横切内容只写一次**。命令、事件、错误码、配置键、设计令牌各一张表，切片里只引 ID。
+
+### 1.2 阅读地图
+
+接一个编码任务时，只读对应行，不读全文。
+
+| 任务 / 切片 | 必读章节 | 产出 |
+| --- | --- | --- |
+| 建仓与空窗口（S1） | 工程骨架、共享模型、宿主层、外壳与状态 | 可编译、可启动、有一个空窗口 |
+| 连接库与配置读写（S2） | 领域模型、核心层配置、界面层编辑器、跨层命令、配置键表 | 连接增删改查与持久化 |
+| SSH 主链路（S3） | 会话状态机、会话引擎、SSH 传输、终端视图、跨层命令、事件 | 能连上远端并交互 |
+| 终端完善（S4） | 会话引擎的编码与回滚、终端视图、配置键表 | 搜索、编码切换、大输出不卡 |
+| 布局与多标签（S5） | 领域模型的布局节点、外壳、布局树 | 标签、嵌套分屏、布局恢复 |
+| 动作面（S6） | 动作注册表、按键解析、跨层命令 | 菜单、快捷键、命令面板、右键同源 |
+| 面板与工具栏（S7） | 面板与视图、前端存储 | 三面板、视图迁移、发送记录 |
+| 隧道与 SFTP（S8） | 隧道管理、SFTP 服务、面板与视图 | 三类转发与文件传输 |
+| 设置与发布（S9） | 偏好服务、样式与令牌、宿主层、构建与打包 | 主题、缩放、多窗口、六产物 |
+| 排查某个错误码 | 错误码表 + 触发它的切片 | 定位到触发条件与建议动作 |
+| 新增一个动作 | 动作注册表、切片表 | 四类入口同时生效 |
+| 新增一个配置项 | 配置键表、偏好服务 | 默认值、范围、生效时机齐全 |
+
+### 1.3 术语补充
+
+| 术语 | 定义 | 出处 |
+| --- | --- | --- |
+| 切片 | 一次可验收的纵向交付，跨组件但不跨阶段；编码任务以切片为单位 | 本文 |
+| 相位 | 会话内部的九个状态，与界面的四态是映射关系，不并存两套状态 | 本文 |
+| 热区 / 冷区 | xterm 内存中的最近 N 行 / spill 文件承载的更早输出 | 本文 |
+| 视图 | 面板内的一个可移动内容单元（连接清单、会话、文件、发送记录、传输、通知） | 本文 |
+| 窗口根 | 一个窗口独立持有的布局树、面板与工具栏状态 | 本文 |
+| 令牌 | 颜色、尺寸、字体的命名变量，具体值只存在于一个样式文件 | 本文 |
+| 作用域 | 动作与快捷键的生效范围：全局、窗口、终端聚焦、面板聚焦 | 本文 |
+
+## 2 工程骨架
+
+### 2.1 命名与标识
+
+产品对外叫 `Lithium Terminal`，对内一律用简称 `LithTerm`；凡是会落到文件系统、包管理器、注册表或钥匙串的地方，统一用全小写路径令牌 `lithterm`，不用空格、不用大小写混合（Linux 文件系统大小写敏感，`LithTerm` 与 `lithterm` 会变成两个目录）。下表是命名的唯一来源，其他文档与代码只引用不另起。
+
+| 用途 | 取值 | 说明 |
+| --- | --- | --- |
+| 产品全名 | `Lithium Terminal` | 「关于」对话框、安装包显示名、文档标题、README 首行 |
+| 简称 | `LithTerm` | 标题栏品牌区、窗口标题、日志前缀、发布说明 |
+| 路径令牌 | `lithterm` | 数据目录、缓存目录、便携标记目录的父名、钥匙串服务名、命名互斥体前缀 |
+| 仓库根目录 | `lithterm/` | 本地检出目录名与远端仓库名，不带产品后缀 |
+| crate 名 | `lithterm-core`、`lithterm-app` | 与路径令牌同源；`lithterm-core` 不含 `tauri` 依赖（NFR-023） |
+| 可执行文件 | `LithTerm.exe` / `LithTerm` / `LithTerm.app` | Tauri `productName` 取简称，安装后显示名取产品全名 |
+| 安装包文件名 | 原生安装器 `LithTerm_<版本>_<架构>_<语言>.<扩展名>`；压缩包与免安装包 `LithTerm-<版本>-<平台>-<架构>-<变体>.<扩展名>` | 前者沿用 Tauri bundler 规则（如 `LithTerm_0.1.0_x64_en-US.msi`、`LithTerm_0.1.0_aarch64.dmg`），后者由 `scripts/package.mjs` 生成（如 `LithTerm-0.1.0-windows-x64-portable.zip`） |
+| bundle identifier | `com.lithterm.app` | 打包元数据，仅用于系统标识与 WebView 数据目录派生，不参与实例判定（见 ARCH-0001 的 4.3） |
+| 窗口标题 | `LithTerm` + 当前会话名 | 无会话时只显示 `LithTerm`；便携模式追加「（便携）」 |
+| 日志文件名 | `lithterm-<YYYYMMDD>.log` | 落在 `<数据目录>/logs/` |
+
+命名禁止事项：文档与代码中不出现 `tarui`、`terminal-tarui` 等旧名；不出现 `LithiumTerminal`（中间无空格）这类只差大小写的变体；不新增第二套产品名缩写（如 `LT`、`Lith`）。品牌图形元素用首字母 `L`，与简称为同一套。
+
+### 2.2 目录结构
+
+架构给到 crate，这里给到文件。目录名用域名单数，不按技术分层再切（不出现 `handlers/`、`services/` 这类空壳目录）。
+
+```text
+lithterm/
+├── Cargo.toml                     # workspace，members = ["crates/*"]，resolver 2
+├── rust-toolchain.toml            # channel = "1.100.0"，components = rustfmt、clippy
+├── rustfmt.toml
+├── deny.toml                      # cargo-deny：许可证白名单与重复版本检查
+├── .gitattributes
+├── crates/
+│   ├── core/                      # crate lithterm-core，不依赖 tauri
+│   │   ├── Cargo.toml
+│   │   └── src/
+│   │       ├── lib.rs             # 只做模块声明与公开导出
+│   │       ├── error.rs           # AppError、类别、稳定性约定
+│   │       ├── ids.rs             # 各类标识的新建与解析
+│   │       ├── event.rs           # EventSink trait 与事件枚举
+│   │       ├── session/
+│   │       │   ├── mod.rs
+│   │       │   ├── actor.rs       # 每会话一个任务与邮箱
+│   │       │   ├── phase.rs       # 相位枚举与迁移表
+│   │       │   ├── batcher.rs     # 输出批次聚合与信用窗口
+│   │       │   ├── keepalive.rs
+│   │       │   ├── encoding.rs    # 增量解码与切换重放
+│   │       │   └── spill.rs       # 落盘分块、加密、索引、回填
+│   │       ├── ssh/
+│   │       │   ├── mod.rs
+│   │       │   ├── handler.rs     # russh 客户端回调
+│   │       │   ├── auth.rs        # 密码、私钥、质询
+│   │       │   ├── algorithms.rs  # 三级算法清单与白名单转换
+│   │       │   └── known_hosts.rs # OpenSSH 行语义匹配
+│   │       ├── tunnel/
+│   │       │   ├── mod.rs
+│   │       │   ├── manager.rs     # 按会话持有规则任务
+│   │       │   ├── local.rs
+│   │       │   ├── remote.rs
+│   │       │   └── socks5.rs
+│   │       ├── sftp/
+│   │       │   ├── mod.rs
+│   │       │   ├── browse.rs
+│   │       │   ├── transfer.rs    # 分块、续传、进度节流
+│   │       │   └── ops.rs
+│   │       ├── config/
+│   │       │   ├── mod.rs
+│   │       │   ├── model.rs       # 连接、分组、隧道规则、快捷键
+│   │       │   ├── store.rs       # 单写者队列与原子写
+│   │       │   ├── migrate.rs
+│   │       │   ├── validate.rs
+│   │       │   └── transfer.rs    # 导出导入白名单
+│   │       ├── credential/
+│   │       │   ├── mod.rs
+│   │       │   ├── vault.rs       # keyring 绑定
+│   │       │   └── fallback.rs    # 钥匙串不可用时的会话内记忆
+│   │       └── prefs/
+│   │           ├── mod.rs
+│   │           ├── resolve.rs     # 全局值 + 连接覆盖求有效值
+│   │           ├── theme.rs
+│   │           └── font.rs
+│   └── app/                       # crate lithterm-app，bin
+│       ├── Cargo.toml
+│       ├── build.rs               # tauri-build
+│       ├── tauri.conf.json
+│       ├── capabilities/default.json
+│       └── src/
+│           ├── main.rs            # 入口：参数、目录、单实例、运行时、窗口
+│           ├── lib.rs
+│           ├── single_instance.rs # 互斥体 / flock + 参数转交
+│           ├── window.rs
+│           ├── menu.rs            # macOS 系统应用菜单三项
+│           ├── ipc/
+│           │   ├── mod.rs         # 命令注册与错误序列化
+│           │   ├── app.rs
+│           │   ├── win.rs
+│           │   ├── conn.rs
+│           │   ├── session.rs
+│           │   ├── term.rs
+│           │   ├── tun.rs
+│           │   ├── sftp.rs
+│           │   ├── cfg.rs
+│           │   ├── pref.rs
+│           │   ├── cred.rs
+│           │   └── diag.rs
+│           ├── platform/
+│           │   ├── mod.rs         # 平台能力实现并注入核心层
+│           │   ├── paths.rs
+│           │   ├── fonts.rs
+│           │   ├── theme.rs
+│           │   ├── clipboard.rs
+│           │   └── memory_lock.rs # 冷区密钥的页锁定，尽力而为
+│           └── diag.rs            # 日志、指标、诊断包
+├── web/
+│   ├── package.json
+│   ├── vite.config.ts
+│   ├── tsconfig.json
+│   ├── index.html
+│   └── src/
+│       ├── main.tsx
+│       ├── App.tsx                # 组合外壳，不写业务
+│       ├── shell/
+│       │   ├── Shell.tsx          # 菜单栏、面板、窗格区、工具栏、状态栏的骨架
+│       │   ├── MenuBar.tsx
+│       │   ├── StatusBar.tsx
+│       │   └── ToolbarHost.tsx
+│       ├── layout/
+│       │   ├── tree.ts            # 切分、关闭、迁移、归一化
+│       │   ├── drop.ts            # 拖拽命中区与落点计算
+│       │   ├── LayoutView.tsx
+│       │   ├── SlotView.tsx
+│       │   ├── TabStrip.tsx
+│       │   └── Resizer.tsx
+│       ├── terminal/
+│       │   ├── TerminalView.tsx
+│       │   ├── instance.ts        # xterm 实例与插件装配
+│       │   ├── fit.ts
+│       │   ├── channel.ts         # 帧解析、rAF 消费、ack
+│       │   ├── input.ts           # 按键归属与输入法处理
+│       │   ├── clipboard.ts
+│       │   └── search.ts
+│       ├── actions/
+│       │   ├── registry.ts        # 动作清单
+│       │   ├── keys.ts            # 组合键解析与冲突检测
+│       │   ├── resolve.ts         # 作用域与优先级
+│       │   ├── menu.ts            # 由注册表生成菜单模型
+│       │   └── context.ts         # 右键菜单模型
+│       ├── palette/
+│       │   ├── Palette.tsx
+│       │   └── search.ts          # 模糊匹配与排序
+│       ├── panels/
+│       │   ├── PanelHost.tsx
+│       │   ├── PanelTabs.tsx
+│       │   └── views/
+│       │       ├── Connections.tsx
+│       │       ├── Sessions.tsx
+│       │       ├── Files.tsx
+│       │       ├── SendLog.tsx
+│       │       ├── Transfers.tsx
+│       │       └── Notices.tsx
+│       ├── editors/
+│       │   ├── ConnectionEditor.tsx
+│       │   ├── SettingsDialog.tsx
+│       │   ├── QuickConnect.tsx
+│       │   ├── QuickCommandEditor.tsx
+│       │   ├── KeybindingEditor.tsx
+│       │   └── ThemeEditor.tsx
+│       ├── stores/
+│       │   ├── layout.ts
+│       │   ├── panels.ts
+│       │   ├── sessions.ts
+│       │   ├── prefs.ts
+│       │   └── ui.ts
+│       ├── ipc/
+│       │   ├── gateway.ts         # 命令封装与错误对象
+│       │   └── errors.ts          # 错误类别到提示组件
+│       ├── styles/
+│       │   ├── tokens.css         # 唯一允许出现具体视觉值的地方
+│       │   ├── base.css
+│       │   └── shell.css
+│       ├── locales/
+│       │   └── zh-CN.json
+│       └── types/
+│           └── generated/         # ts-rs 产物，禁止手改
+├── scripts/
+│   ├── gen-types.mjs              # 生成 TS 类型并比对
+│   ├── check-size.mjs             # 首屏产物与安装包体积
+│   ├── smoke.mjs                  # 启动与关键路径冒烟
+│   └── package.mjs                # 六产物打包
+├── docs/
+└── .harness/
+```
+
+### 2.3 依赖与版本
+
+版本只在一处声明，升级走独立提交。表中「锁文件」表示不在此处写版本，由 `Cargo.lock` / `pnpm-lock.yaml` 决定。
+
+| 依赖 | 版本 | 用途 | 约束 |
+| --- | --- | --- | --- |
+| Rust 工具链 | 1.100.0 | 编译 | `rust-toolchain.toml` 钉死，CI 用同一文件 |
+| Node / pnpm | 26 LTS / 10 | 前端构建 | `engines` 与 `packageManager` 双钉 |
+| tauri | 2.12 | 宿主、窗口、IPC | 只用显式命令与五个官方插件能力 |
+| russh | 0.65.2 | SSH 传输 | 0.x 无 semver 保证，锁小版本，API 只经 `ssh/` 封装 |
+| russh-sftp | 锁文件 | SFTP v3 | 同上，只经 `sftp/` 封装 |
+| keyring | 4.2 | 系统钥匙串 | 不可用时降级路径必须可测 |
+| encoding_rs | 锁文件 | 增量解码 | 只支持 UTF-8 与 GBK 两种编码 |
+| chacha20poly1305 | 锁文件 | spill 分块加密 | 只用 AEAD 接口，不自实现密码学 |
+| zstd | 锁文件 | spill 块压缩 | 单块独立压缩，级别 3，逐块可解 |
+| tokio | 1 | 异步运行时 | 工作线程数取 `min(4, CPU 核数)` |
+| tracing / tracing-appender | 锁文件 | 结构化日志 | 字段白名单见架构 |
+| serde / serde_json | 1 | 配置序列化 | 字段顺序固定，未知字段保留 |
+| ts-rs | 锁文件 | 由 Rust 生成 TS 类型 | 生成物进仓库并在 CI 比对 |
+| dirs | 6 | 平台目录根 | 只取根，产品子目录自行拼接 |
+| @xterm/xterm | 6.0 | 终端引擎 | 不替换，不自研 VT 解析 |
+| @xterm/addon-fit / search / unicode11 / webgl | 与 xterm 6.0 配套 | 尺寸、搜索、字宽、渲染 | 版本随 xterm 主版本对齐 |
+| react | 19 | 界面 | 组件不直接调 IPC，只经 store 与 gateway |
+| zustand | 5 | 状态 | 按字段订阅，不整树订阅 |
+| @tanstack/react-virtual | 锁文件 | 长列表 | 连接清单、会话列表、传输列表共用 |
+| @dnd-kit/core | 锁文件 | 拖拽 | 标签排序、标签入分屏、视图迁移 |
+| react-resizable-panels | 锁文件 | 分隔条 | 只提供拖动交互，布局树由自己维护 |
+| vite / typescript | 6 / 5 | 构建与类型 | `strict` 开启，禁止 `any` |
+
+许可证白名单与 `cargo-deny` 配置见架构的约束落实；本文不重复。
+
+### 2.4 构建与打包
+
+- **构建变体**：编译期常量 `BUILD_FLAVOR` 取 `installer` 或 `portable`，由 `scripts/package.mjs` 通过 `TAURI_CONFIG` 注入；运行期只读，用于便携判定与设置页展示。
+- **资源内嵌**：`web/dist` 全部打进可执行文件，运行期不读外部前端资源；`tauri.conf.json` 的 `frontendDist` 指向 `../web/dist`，`devUrl` 指向 `http://localhost:1420`。
+- **能力最小化**：`capabilities/default.json` 只放窗口、菜单（macOS 系统项）、剪贴板、对话框、单实例五类；不启用通用 shell、通用文件系统、任意 URL 打开、窗口状态。
+- **首屏预算**：路由级代码分割后首屏产物不超过 500KB gzip；xterm 与 SFTP 面板按需加载，不进首屏 chunk。
+- **六产物**：三平台 × 两变体，命名规则见「命名与标识」——原生安装器 `LithTerm_<版本>_<架构>_<语言>.<扩展名>`，压缩包与免安装包 `LithTerm-<版本>-<平台>-<架构>-<变体>.<扩展名>`；`tauri.conf.json` 的 `productName` 固定为 `LithTerm`，`version` 与 workspace 同源。Windows 优先静态链接 CRT，失败则按架构的发布约定写 `README.txt`。
+- **打包后自检**：每个产物启动一次，校验 `BUILD_FLAVOR` 与解析出的数据目录，两者写入诊断包首行。
+
+### 2.5 生成物与校验门
+
+| 生成物 / 校验 | 命令 | 失败后果 |
+| --- | --- | --- |
+| TS 类型 `web/src/types/generated/` | `pnpm gen:types --check` | CI 失败，禁止合并 |
+| Rust 格式与静态检查 | `cargo fmt --check`、`cargo clippy -D warnings` | CI 失败 |
+| 核心层不依赖 Tauri | `cargo tree -p lithterm-core` 输出中无 tauri | CI 失败 |
+| 依赖许可证 | `cargo deny check`、`pnpm licenses list` | CI 失败 |
+| 前端类型与规范 | `pnpm tsc --noEmit`、`pnpm lint` | CI 失败 |
+| 单元与集成测试 | `cargo test --workspace`、`pnpm test` | CI 失败 |
+| 首屏与安装包体积 | `pnpm check:size` | 超过预算阻断发布，不阻断开发 |
+| 三平台冒烟 | `pnpm smoke` | 任一项失败视为未完成 |
+
+### 2.6 开发命令
+
+```bash
+pnpm install                                   # 前端依赖
+pnpm gen:types                                 # 生成 TS 类型
+pnpm dev                                       # 前端开发服务器（1420）
+cargo run -p lithterm-app -- --config-dir .devdata # 宿主 + 前端，隔离数据目录
+cargo test -p lithterm-core -- --nocapture         # 核心层测试，无 GUI 环境可跑
+pnpm test                                       # 前端组件与逻辑测试
+pnpm package -- --flavor portable               # 打免安装包
+```
+
+`--config-dir` 是测试与多实例调试的唯一入口；所有测试数据落在 `.devdata/`，不进用户目录。
+
+## 3 共享模型
+
+### 3.1 领域模型
+
+字段列只写语义与类型，不抄 Rust 语法；生成的 TS 类型以 Rust 为唯一来源（`ARCH-0001` 的类型契约）。
+
+| 模型 | 字段 | 约束 / 不变量 | 持久化 |
+| --- | --- | --- | --- |
+| `Connection` | `id`、`name`、`host`、`port`、`user`、`auth`、`group_id`、`color`、`note`、`tunnels`、`overrides`、`created_at`、`updated_at`、`last_used_at` | `port` 取 1 至 65535；`name` 非空且同一分组内不重名；`host` 非空；删除连接时同事务删除其凭据引用 | `connections.json` |
+| `Group` | `id`、`name`、`parent_id`、`order`、`collapsed` | 父子关系不成环；层级不限；删除分组时子分组与连接上移到父级，不级联删除 | `connections.json` |
+| `TunnelRule` | `id`、`kind`、`bind_addr`、`bind_port`、`target_host`、`target_port`、`enabled` | `kind` 取 local、remote、dynamic；`bind_addr` 默认 `127.0.0.1`；同一连接内三元组 `kind + bind_addr + bind_port` 唯一 | `connections.json` |
+| `AuthConfig` | `kind`、`password_ref`、`key_path`、`passphrase_ref`、`remember` | `kind` 取 password、publickey；`remember=false` 时引用为空；配置里不出现密文 | `connections.json` |
+| `ConnectionOverrides` | 十三个可选项：连接超时、保活间隔、保活次数、断线行为、私钥路径、质询等待上限、主机密钥策略、密码保存、编码、`TERM`、回滚行数、登录后命令、监听地址 | 每项为 `Option`，`None` 表示继承全局；序列化时省略 `None`，不写默认值 | `connections.json` |
+| `QuickCommand` | `id`、`name`、`content`、`group`、`order`、`danger` | `content` 保留换行与制表符；`danger` 在保存时按模式表计算，不由用户输入 | `snippets.json` |
+| `Keybinding` | `action_id`、`combos`、`scope` | `combos` 上限 4；同一动作内不重复；跨动作在相同作用域内不重复 | `keybindings.json` |
+| `TerminalTheme` | `id`、`name`、`builtin`、`bg`、`fg`、`cursor`、`selection`、`ansi` | `ansi` 恰 16 项且顺序固定；`builtin=true` 不可删除，可复制 | `themes.json` |
+| `UiPrefs` | 主题模式、界面缩放、默认回滚行数、默认编码、字体族、字号、行高、字重、连字、标签关闭叉、粘贴确认、选中即复制 | 缩放取 80 至 150；回滚行数取 1000 至 1000000；回滚内容不落盘开关关闭时分层档位不可用 | `config.json` |
+| `SessionInfo` | `id`、`conn_id`、`title`、`phase`、`state`、`since`、`error`、`tunnels`、`rtt_ms`、`encoding`、`cols`、`rows` | `state` 由 `phase` 推导，不单独存储；`cols`、`rows` 不小于 1；`tunnels` 只含已绑定的规则 | 不持久化 |
+| `TunnelState` | `rule_id`、`status`、`bound_addr`、`error` | `status` 取 pending、active、failed、released；`bound_addr` 仅在 active 时有值 | 不持久化 |
+| `TransferTask` | `id`、`session_id`、`direction`、`local_path`、`remote_path`、`size`、`transferred`、`status`、`speed`、`error` | `transferred` 不超过 `size`；`size` 未知时记 `-1`；续传以远端 `stat` 的当前大小为准 | 不持久化 |
+| `WindowLayout` | `window_id`、`geometry`、`root`、`panels`、`toolbars`、`active_panel` | 一个窗口一个根节点；`geometry` 只在正常退出写一次 | `layout.json` |
+| `LayoutNode` | `kind`、`direction`、`children`、`ratios`、`group_id`、`tabs`、`active` | `split` 至少 2 个子且 `ratios` 和为 1；`group` 为空即删除；根节点可为 `group` | `layout.json` |
+| `Tab` | `id`、`session_id`、`title`、`activity` | 一个标签恰好一个会话；`session_id` 为空表示未连接；`activity` 仅在非激活标签收到输出时置真 | `layout.json` |
+| `PanelState` | `visible`、`views`、`active`、`size` | `views` 为空时 `visible` 必须为假；`active` 必在 `views` 内；宽度取 200 至 600，高度取 120 至 600 | `layout.json` |
+| `ToolbarState` | `send`、`quick`、`dock`、`order`、`locked` | `order` 恰含两条工具栏且不重复；`dock` 取 top 或 bottom | `layout.json` |
+| `ActionDescriptor` | `id`、`title_key`、`group`、`default_combos`、`enabled_when`、`checked_when`、`scope` | `id` 发布后只增不改；`title_key` 必须存在于文案表 | 代码内注册表 |
+| `AppError` | `code`、`category`、`message`、`hint`、`hint_ref`、`retryable`、`detail` | `code` 必须在错误码表内；`detail` 只进日志，不进界面 | 不持久化 |
+
+### 3.2 会话状态机
+
+相位是唯一真相，界面四态由它推导。
+
+```mermaid
+stateDiagram-v2
+  [*] --> resolving
+  resolving --> tcp: 名称解析成功
+  resolving --> failed: 名称解析失败
+  tcp --> handshake: TCP 已连接
+  tcp --> failed: 拒绝或超时
+  handshake --> auth: 握手与算法协商完成
+  handshake --> failed: 算法不兼容或主机密钥阻断
+  auth --> pty: 认证通过
+  auth --> failed: 认证失败或取消
+  pty --> ready: PTY 与 shell 就绪
+  pty --> failed: PTY 申请失败
+  ready --> closing: 用户关闭或窗口关闭
+  ready --> closed: 远端 EOF 或保活超时
+  closing --> closed: 通道释放完成
+  failed --> closing: 用户关闭标签
+  closed --> closing: 用户关闭标签
+  closing --> [*]
+```
+
+| 当前状态 | 事件 | 下一状态 | 动作 / 副作用 |
+| --- | --- | --- | --- |
+| `resolving` | 解析成功 | `tcp` | 发起 TCP 连接，启动 10s 超时 |
+| `resolving` | 解析失败 | `failed` | 报 `E-NET-003`，不建窗格 |
+| `tcp` | 连接建立 | `handshake` | 构造 russh 客户端，加载算法白名单 |
+| `tcp` | 拒绝或超时 | `failed` | 报 `E-NET-001` 或 `E-NET-002` |
+| `handshake` | 协商完成且主机密钥通过 | `auth` | 进入认证，按认证方式发起 |
+| `handshake` | 主机密钥未知 | `handshake` | 发 `session:hostkey-prompt`，等待 `session_hostkey_reply` |
+| `handshake` | 主机密钥变更或已吊销 | `failed` | 报 `E-HOST-002` 或 `E-HOST-003`，不建立会话 |
+| `handshake` | 无共同算法 | `failed` | 报 `E-NET-301`，附被禁用的算法名 |
+| `auth` | 认证成功 | `pty` | 申请 PTY，下发列行数与 `TERM` |
+| `auth` | 需要质询 | `auth` | 发 `session:auth-prompt`，按轮提交应答 |
+| `auth` | 认证失败 | `failed` | 报 `E-AUTH-001` 或 `E-AUTH-002`，不写凭据 |
+| `auth` | 用户取消 | `failed` | 报 `E-AUTH-202`，不重试 |
+| `pty` | PTY 就绪 | `ready` | 打开输出读取，启动保活与隧道绑定 |
+| `pty` | 申请失败 | `failed` | 报 `E-NET-101`，界面提示该主机不支持交互式会话 |
+| `ready` | 用户关闭 | `closing` | 停止读取，取消隧道与传输，flush spill |
+| `ready` | 远端 EOF、通道关闭、保活连续失败 | `closed` | 保留缓冲，置重连入口，不自动重连 |
+| `closing` | 资源释放完成 | `closed` | 发 `session:exit`，销毁缓冲区密钥 |
+| `closed` | 用户重连 | `resolving` | 复用连接参数新建会话，原标签保留 |
+
+界面四态映射：`resolving` 至 `pty` 为「连接中」，`ready` 为「已连接」，`closed` 为「已断开」，`failed` 为「失败」。映射只在前端一处实现，标签、会话列表、状态栏读同一份 `SessionInfo`。
+
+### 3.3 隧道与传输状态机
+
+| 对象 | 当前状态 | 事件 | 下一状态 | 动作 / 副作用 |
+| --- | --- | --- | --- | --- |
+| 隧道规则 | `pending` | 会话就绪 | `binding` | 创建监听或发起远端转发请求 |
+| 隧道规则 | `binding` | 绑定成功 | `active` | 记录实际绑定地址，状态栏计数加一 |
+| 隧道规则 | `binding` | 端口占用或拒绝 | `failed` | 报 `E-TUN-001` 至 `E-TUN-003`，只影响本条规则 |
+| 隧道规则 | `active` | 会话关闭 | `releasing` | 关闭监听、取消远端转发 |
+| 隧道规则 | `releasing` | 释放完成 | `released` | 从状态栏计数移除 |
+| 隧道规则 | `failed` | 会话关闭 | `released` | 无需释放动作，只更新状态 |
+| 传输任务 | `queued` | 用户开始 | `preparing` | 打开 SFTP 子系统，`stat` 远端文件 |
+| 传输任务 | `preparing` | 就绪 | `transferring` | 按 256KB 分块传输，进度按 100ms 节流 |
+| 传输任务 | `transferring` | 全部完成 | `verifying` | 校验字节数，与源文件比对大小 |
+| 传输任务 | `verifying` | 校验通过 | `done` | 进度置 100%，从活动队列移除 |
+| 传输任务 | `transferring` | 网络或磁盘错误 | `failed` | 记录已传字节，保留续传入口 |
+| 传输任务 | `transferring` | 用户取消或会话关闭 | `cancelled` | 停止分块，关闭远端句柄 |
+| 传输任务 | `failed` | 用户续传 | `preparing` | 从 `transferred` 偏移继续，不重传 |
+| 传输任务 | `cancelled` | 用户重新开始 | `queued` | 清空已传字节，从 0 开始 |
+
+### 3.4 标识与不变量
+
+| 项 | 规则 | 违反后果 |
+| --- | --- | --- |
+| 持久化标识 | 连接、分组、快捷命令、主题使用 UUIDv4 字符串；由创建方生成，导入时保留原值 | 导入合并无法判重，出现重复条目 |
+| 运行时标识 | 会话 `s-0001` 起递增，窗口 `w-1` 起递增，传输 `t-0001` 起递增；进程内唯一，不落盘 | 事件归错会话，日志无法关联 |
+| 时间 | 一律 UTC 毫秒整数；界面按本地时区渲染；只有「最近使用」排序读取系统时间 | 配置比对出现跨时区漂移 |
+| 集合顺序 | 连接按 `order` 再按 `name`，会话按创建序，视图按 `views` 数组序；不依赖哈希或插入顺序 | 重启后列表顺序跳动 |
+| 字节序 | IPC 帧头小端；文本统一 UTF-8；`known_hosts` 按 OpenSSH 行语义读写 | 前端解析错位，帧长读错 |
+| 标签与会话 | 一个标签恰好一个会话；一个会话至多属于一个标签 | 关闭标签后会话泄漏，或一个会话被两处渲染 |
+| 分屏树 | `split` 至少两个孩子；`group` 无标签即删除；单孩子 `split` 用孩子替换自身 | 出现空分屏或零宽窗格 |
+| 面板视图 | 一个视图同一时刻只属于一块面板；面板无视图即隐藏 | 同一视图在两块面板重复渲染 |
+| 动作标识 | 发布后只增不改；改语义时新增 ID 并给旧 ID 保留别名 | 用户快捷键绑定失效 |
+| 配置写入 | 单写者串行；写临时文件后改名；失败保留旧文件 | 配置文件被截断 |
+| 密钥生命周期 | 一个缓冲区一把密钥；创建于缓冲区创建，销毁于缓冲区销毁；不落盘、不进日志 | 冷区残留可被解密 |
+| 错误对象 | 只有一份 `AppError`；界面只读前六项，`detail` 只进日志 | 内部细节泄露到界面 |
+
+## 4 实现设计
+
+核心层与宿主层按组件写，每个组件固定三段：文件与职责、关键流程（编号步骤）、边界与错误；有自定义数据结构的组件补一段「数据结构」。界面层按组件区域写，写清结构、交互步骤与边界。流程写确定性步骤，实现时按步骤落地，不自行增删分支。
+
+### 4.1 核心层
+
+#### 4.1.1 会话引擎（CMP-007）
+
+**文件与职责**：`session/actor.rs` 持有每会话一个任务与命令邮箱；`phase.rs` 定义相位与合法迁移；`batcher.rs` 负责输出批次与信用窗口；`keepalive.rs` 负责保活与往返时延；`encoding.rs` 负责增量解码与切换重放；`spill.rs` 负责落盘分块、加密、索引与回填。本切片不直接碰 russh，只通过 `SshTransport` 接口取数据与写数据。
+
+**数据结构**：
+
+- `SessionHandle`：会话标识、命令发送端、只读状态快照（`Arc<RwLock<SessionInfo>>`）、取消令牌。
+- `SessionCommand`：打开、写入、改尺寸、切换编码、重连、关闭六种，全部投递到邮箱，由同一任务串行处理，会话内不需要锁。
+- `OutputCredit`：`queued_bytes`（待发，上限 4MB）、`inflight`（已发未确认，按批次序号记录字节数，上限 2MB）、`acked_seq`（累计确认位点）。
+- `SpillIndex`：块序号、首行号、末行号、文件偏移、压缩后长度；100 万行约 2000 块，常驻内存。
+
+**关键流程**：
+
+1. 打开：生成会话标识 → 创建缓冲区与 256 位密钥 → 建 spill 文件（`cache/spill/<会话标识>`，权限 `0600`）→ 建邮箱并 spawn 任务 → 按相位推进连接 → 就绪后启动输出泵。
+2. 输出泵：`select` 等待四件事——SSH 通道读到数据、邮箱来命令、ack 通知、16ms 定时。读到数据先进聚合器；满足「累计 64KB」或「距上批 16ms」即冲刷，单批上限 256KB，超出部分留在聚合器等下一批。
+3. 发送闸门：仅当「在途 + 本批 ≤ 2MB 且待发队列非空」才发送；发送后该批记入在途，额度不立即释放。
+4. 确认结算：收到 `term_ack` 后，把序号不大于确认位点的批次从在途移除并按字节数释放额度；额度释放后若队列有货，立即恢复读取。
+5. 输入：`term_input` 直接写 SSH 通道，不参与批合并；写失败按 `E-NET-302` 处理并置会话为已断开。
+6. 保活：按会话有效值（全局默认 60s）发送；连续 3 次无响应转入 `closed`；往返时延取最近一次保活往返时间。
+7. 编码切换：停读 → 丢弃旧解码器 → 用新编码从 spill 最早可读块重放 → 重放完成恢复读取。重放期间发 `session:state` 的 `replaying` 子状态给界面显示进度。
+8. 关闭：置取消令牌 → 停止读取与保活 → 取消隧道与传输 → 以 500ms 上限 flush spill → `zeroize` 密钥 → 发 `session:exit` → 从会话表移除。
+
+**边界与错误**：ack 超过 3s 未到，停止读取并在状态栏标「输出暂停」（`E-IPC-002`）；超过 30s 结束读取任务但保留缓冲。spill 不可写时按 `E-PLAT-201` 降级为不分层，会话继续。密钥初始化失败按 `E-PLAT-202` 关闭落盘，分层档位不可用，不允许写明文。热区行数按有效值取 10 万、30 万或 100 万档，超过 30 万时只保留最近 30 万行在 xterm。
+
+#### 4.1.2 SSH 传输与认证（CMP-008）
+
+**文件与职责**：`handler.rs` 实现 russh 客户端回调；`auth.rs` 处理三类认证；`algorithms.rs` 把三级算法清单转换成 russh 的偏好列表；`known_hosts.rs` 按 OpenSSH 行语义匹配与写入。对上只暴露 `SshTransport` 的六个方法，russh 的类型不出本目录。
+
+**关键流程**：
+
+1. 建立：按连接有效值取超时，`TcpStream::connect` 成功后构造客户端配置，算法列表按用户顺序去重后传入。
+2. 主机密钥：握手阶段拿到服务端密钥，先算 SHA256 指纹，再按顺序匹配——先 `[host]:port` 精确，再裸主机名，再通配符，再哈希主机名；命中 `@revoked` 直接阻断。未命中时发确认请求并等待应答，确认后追加标准行写入文件。
+3. 认证：密码与私钥口令从 `CredentialStore` 取引用；私钥在读取前检查权限（Unix 检查组与其他位，Windows 查 ACL）；服务端发起质询时把提示文本原样交给界面，按轮提交应答，等待用户应答的时长不计入认证超时。
+4. 通道：认证通过后开一个 session 通道，`request_pty` 传 `TERM` 与列行数，`request_shell` 启动登录 shell；尺寸变化用 `window_change`，列行数下界为 1。
+5. 释放：断开时先关通道再关连接；释放顺序固定，避免 russh 在 drop 时补发关闭包造成二次错误。
+
+**边界与错误**：TCP 拒绝 `E-NET-001`，超时 `E-NET-002`，名称解析失败 `E-NET-003`，握手失败 `E-NET-101`，无共同算法 `E-NET-301`，服务端主动关闭 `E-NET-302`。认证失败 `E-AUTH-001`，私钥不可用 `E-AUTH-002`，口令错误 `E-AUTH-003`，认证方式不支持 `E-AUTH-004`，超时 `E-AUTH-201`。主机密钥首次确认 `E-HOST-001`，变更 `E-HOST-002`，吊销 `E-HOST-003`，写入失败 `E-HOST-004` 但本次连接继续。
+
+#### 4.1.3 隧道管理（CMP-009）
+
+**文件与职责**：`manager.rs` 按会话持有规则任务集合，负责批量建立与释放；`local.rs` 本地转发；`remote.rs` 远程转发；`socks5.rs` 动态转发。
+
+**关键流程**：
+
+1. 会话进入 `ready` 后，管理器取出该连接启用的规则，为每条规则 spawn 一个任务，互不等待。
+2. 本地转发：绑定 `bind_addr:bind_port`；接受连接后开 `direct-tcpip` 通道指向目标，双向拷贝，单连接空闲 10 分钟关闭。
+3. 远程转发：向服务端发 `tcpip_forward`；服务端回调 `server_channel_open_forwarded_tcpip` 时连接本地目标并拷贝；释放时先 `cancel_tcpip_forward` 再关本地连接。
+4. 动态转发：本地监听后按 SOCKS5 处理——只接受无认证、只支持 CONNECT、地址类型支持 IPv4、域名、IPv6；握手失败按协议回错误码后关闭，不影响其它连接。
+5. 释放：会话关闭时并行取消全部规则任务，等待最多 2s，超时记为释放失败并写 warn 日志。
+
+**边界与错误**：端口占用 `E-TUN-001`，绑定被拒 `E-TUN-002`，远端拒绝 `E-TUN-003`，SOCKS5 协商失败 `E-TUN-004`。单条规则失败只把该规则置 `failed`，主会话与其它规则不受影响，状态栏计数只统计 `active`。
+
+#### 4.1.4 SFTP 服务（CMP-010）
+
+**文件与职责**：`browse.rs` 列目录与路径跳转；`transfer.rs` 分块传输、续传与进度；`ops.rs` 新建目录、重命名、删除、改权限与属主。
+
+**关键流程**：
+
+1. 打开：向所属会话申请新通道并打开 `sftp` 子系统；会话未就绪时不建立，界面显示不可用原因。
+2. 列目录：一次 `read_dir`，目录在前、文件在后，同类按名称升序；默认隐藏以点开头的条目，开关状态按面板记忆。
+3. 传输：本地读 256KB 一块，写入远端后确认，最多 4 块在途；进度按 100ms 节流上报，速度取最近 3s 的滑动平均。
+4. 续传：开始前 `stat` 远端目标；远端大小小于源大小时从该偏移继续；大于源大小时按覆盖处理并要求确认。
+5. 释放：任务结束关闭句柄；会话关闭时所有任务转 `cancelled` 并保留已传字节。
+
+**边界与错误**：无权限 `E-FILE-001`，空间不足 `E-FILE-002`，路径不存在 `E-FILE-003`，目标是目录 `E-FILE-004`，IO 错误 `E-FILE-005`，子系统不可用 `E-FILE-007`。单文件失败只影响该项，队列其余项继续。
+
+#### 4.1.5 配置仓储（CMP-011）
+
+**文件与职责**：`model.rs` 定义连接、分组、隧道规则、快捷键的数据结构；`store.rs` 单写者队列与原子写；`migrate.rs` 版本迁移链；`validate.rs` 校验；`transfer.rs` 导出导入。
+
+**关键流程**：
+
+1. 启动加载：数据目录由宿主注入 → 文件不存在则写默认值 → 读 `schema_version` → 逐版本迁移并在迁移前备份 `.bak` → 结构校验 → 建内存索引。
+2. 写入：所有修改转成写命令投递到单写者队列；写临时文件 → `fsync` → 改名替换 → Unix 下 `fsync` 目录；失败保留旧文件并报 `E-CFG-003`。
+3. 校验：端口范围、同组重名、隧道三元组唯一、算法清单非空、回滚行数范围；任一项失败拒绝整份写入并返回字段级错误。
+4. 删除连接：先删配置条目并落盘，再删凭据；凭据删除失败时写入补偿队列，下次启动重试并写 warn 日志。
+5. 导出：按字段白名单序列化连接、分组、快捷命令、快捷键、终端主题；凭据字段不参与序列化。导入：逐条校验，跳过项按原因汇总返回，不整批回滚。
+
+**边界与错误**：迁移失败 `E-CFG-001`（保留旧文件，用默认配置启动），文件损坏 `E-CFG-002`（备份后回退），写入失败 `E-CFG-003`，导入条目无效 `E-CFG-004`。
+
+#### 4.1.6 凭据服务（CMP-012）
+
+**文件与职责**：`vault.rs` 封装 keyring，条目键为「服务名 + 连接标识 + 凭据类型」；`fallback.rs` 在钥匙串不可用时提供进程内记忆。
+
+**关键流程**：
+
+1. 保存：写入系统钥匙串成功后再更新配置中的引用；配置写失败时回删钥匙串条目。
+2. 读取：按引用取密文，单次超时 5s，失败重试一次；仍失败则转手工输入并置 `E-CRED-001`。
+3. 删除：连接删除时成对删除；条目不存在视为成功（`E-CRED-002` 只在读取路径出现）。
+4. 降级：钥匙串不可用时，密码只保存在进程内存，界面提示「本次运行有效，退出即忘」，禁止写任何文件。
+
+#### 4.1.7 偏好与主题服务（CMP-014）
+
+**文件与职责**：`resolve.rs` 把全局值与连接覆盖合成有效值；`theme.rs` 解析界面主题与终端配色；`font.rs` 枚举等宽字体并给出回退链。
+
+**关键流程**：
+
+1. 有效值：逐项取「连接覆盖值 → 全局值 → 内置默认」的第一个非空项；未改动项在编辑器中显示继承值，不写入连接配置。
+2. 界面主题：`auto` 时订阅系统主题事件，事件到达后 200ms 内切换；切换只改变根节点属性，不重建组件树。
+3. 终端配色：把主题的 16 色与前背景写入 xterm 的 `theme` 选项；已存在的终端实例即时更新，不重建。
+4. 字体：启动时枚举一次系统等宽字体并缓存；选择不含目标字形的字体时，按回退链追加系统等宽字体，保证列宽不塌陷。
+5. 缩放：界面缩放只改根字号与间距令牌，终端字号独立计算；终端列行数按 CSS 像素重新计算后再下发。
+
+**边界与错误**：字体枚举失败 `E-PLAT-203`（按系统等宽回退并提示），主题读取失败按亮色处理，配置值越界时夹到边界并写 warn 日志。
+
+### 4.2 宿主层
+
+#### 4.2.1 启动与退出（CMP-013）
+
+**启动顺序**（与架构的启动预算对齐，任一步失败都要有明确出口）：
+
+1. 解析命令行：`--config-dir <路径>` 优先；未知参数忽略并记 debug 日志。
+2. 解析数据目录：按 `ARCH-0001` 的目录解析规则，安装版忽略便携标记；解析结果写入只读诊断项。
+3. 单实例判定：Windows 用命名互斥体，macOS 与 Linux 在数据目录加 `flock`；已有实例则经命名管道或本地 socket 转交参数后退出。
+4. 初始化日志：滚动 5 个文件、每个 2MB、总量 10MB；先写一条启动记录，含版本、变体、数据目录。
+5. 建 tokio 运行时：工作线程数取 `min(4, CPU 核数)`。
+6. 加载配置与偏好：与窗口创建并行；配置读取失败时按 `E-CFG-002` 备份并回退默认值，不阻断启动。
+7. 创建主窗口：窗口不可见时先建，前端首帧完成后再显示，避免白屏。
+8. 注册 IPC 命令：按域注册，注册表与前端 `gateway.ts` 的命令名一一对应，启动时比对一次，缺项写 error 日志。
+9. 恢复布局：读 `layout.json`，校验失败回退默认单窗口；恢复出的标签一律置为未连接。
+
+**退出**：收到退出请求 → 停止接受新会话 → 关闭全部会话（释放隧道与传输、flush spill）→ 写一次 `layout.json` → 清理 `cache/spill` 中本次会话的文件 → 退出。异常退出不写布局，残留 spill 由下次启动按 24 小时清理。
+
+#### 4.2.2 窗口、菜单与平台能力（CMP-013）
+
+- **窗口**：每个窗口一个窗口根；新窗口复用同一份配置与会话表，只新增布局根。几何在退出时统一写一次，恢复时与当前显示器集合求交，完全在屏幕外则移到主屏居中，超出可用区域按比例收窄。
+- **菜单**：业务菜单由前端注册表生成并在 WebView 内渲染，保证四类入口同源；macOS 的系统应用菜单只保留「关于」「服务」「退出」三项，由宿主固定创建，不进入动作注册表。这是对 `ARCH-0001` 的 ADR-012 中平台条款的收敛：系统级动作不属于业务动作，其余全部动作仍由注册表生成。
+- **平台能力**：以 trait 注入核心层——路径解析、字体枚举、系统主题事件、剪贴板、页锁定。核心层不写平台分支；宿主按平台提供实现，缺失能力时返回 `E-PLAT` 类错误而不是 panic。
+- **单实例转交**：命令行参数只支持「打开连接」与「新建窗口」两种，未知参数忽略。
+- **诊断包**：版本、平台、变体、数据目录、脱敏配置摘要、最近 2MB 日志、进程与内存快照；导出为单个压缩文件，导出前提示内容范围。
+
+#### 4.2.3 IPC 注册与错误序列化（CMP-013）
+
+- 每个命令一个函数，签名与「接口契约」表一致；参数用生成类型反序列化，校验失败返回 `E-IPC-001`。
+- 命令返回 `Result<T, AppError>`；序列化为 `{code, category, message, hint, hint_ref, retryable, detail}`，`detail` 只在日志级别为 debug 时填充。
+- 输出通道按会话建 `Channel`，只发原始字节；帧由核心层的批次直接写入，宿主不做二次缓冲。
+- 事件按域分频道名，一次事件只带变化字段，前端按会话标识合并。
+
+### 4.3 界面层
+
+#### 4.3.1 应用外壳与状态切片（CMP-001、CMP-006）
+
+**组件树**：
+
+```text
+App
+├── Shell
+│   ├── MenuBar            # 由动作注册表生成，二级菜单浮层
+│   ├── ToolbarHost        # 命令发送、快捷命令两条，可停靠顶部或底部
+│   ├── PanelHost left     # 面板容器
+│   ├── LayoutView         # 递归渲染布局树
+│   │   └── SlotView       # 一个分屏：标签条 + 终端区
+│   │       ├── TabStrip
+│   │       └── TerminalView
+│   ├── PanelHost right
+│   ├── PanelHost bottom
+│   └── StatusBar
+├── Palette                 # 命令面板，浮层
+├── Dialogs                 # 连接编辑器、设置、快捷键、主题、快速连接
+└── Toasts                  # 通知，右下角堆叠
+```
+
+**状态切片**（`CMP-006`，前端权威）：
+
+| 切片 | 持有 | 写入方 | 读取方 |
+| --- | --- | --- | --- |
+| `layout` | 窗口根、布局树、焦点分屏、标签与会话标识 | 布局操作、标签操作 | `LayoutView`、`TabStrip`、状态栏 |
+| `panels` | 三块面板的可见性、视图列表、激活视图、尺寸、工具栏状态 | 面板与视图操作 | `PanelHost`、菜单勾选态 |
+| `sessions` | 后端会话快照的只读副本，按标识索引 | 事件 `session:state`、`session:exit` | 标签、会话视图、状态栏 |
+| `prefs` | 偏好快照与有效值 | `pref_snapshot`、`prefs:changed` | 全界面 |
+| `ui` | 命令面板、查找条、对话框、通知、拖拽预览 | 交互 | 对应浮层 |
+
+规则：会话状态只有一个来源，前端不回写；布局状态只在前端，按需落盘；两个切片之间不互相引用，跨切片读取走选择器。
+
+#### 4.3.2 布局树（CMP-001）
+
+**数据结构**：`split` 与 `group` 两类节点。`group` 持有标签标识数组与激活标签；`split` 持有方向（行或列）、子节点、比例数组。比例是相对权重，渲染时归一化为百分比。
+
+**操作与不变量**：
+
+1. 切分：在目标 `group` 的位置插入一个 `split`，新 `group` 按方向放在前或后；若父节点方向与本次相同，直接把新 `group` 插入父节点的相邻位置，不再多套一层。
+2. 关闭分屏：删除叶子；父节点只剩一个孩子时用该孩子替换父节点；根被删空时创建一个空 `group`，界面显示「拖入标签或新建会话」。
+3. 移动标签：从原分屏标签数组移除，插入目标分屏的指定位置；原分屏变空即按上一条关闭。
+4. 比例归一：每个比例夹在 0.1 至 0.9，再按总和归一；拖动分隔条只改相邻两个比例。
+5. 焦点循环：按深度优先顺序遍历 `group`，焦点在最后一个时回到第一个。
+6. 拖拽落点：目标分屏内缘 22% 为切分区，按落点在左、右、上、下生成对应方向；中间区域为并入标签条，按横向位置计算插入序号；拖拽期间只画预览，不修改树。
+7. 恢复：遍历用显式栈，不用递归，避免深层嵌套导致栈溢出；节点结构非法（`split` 少于两个孩子、比例数量不匹配、标签引用不存在）时整份回退默认布局，并写一条 warn 日志。
+
+**渲染**：节点按树递归渲染组件，节点级记忆化，只有比例或子节点变化的分支重渲染。标签切换只改可见性，不销毁终端实例。
+
+#### 4.3.3 终端视图（CMP-002）
+
+**生命周期**：标签首次激活时创建 xterm 实例与插件；切换标签只切可见性；关闭标签销毁实例并通知后端关会话。终端实例创建不早于会话进入 `pty` 相位，避免空实例占用内存。
+
+**装配**：
+
+- 选项：字体族、字号、行高、字重、连字、光标闪烁来自偏好有效值；`scrollback` 等于当前热区行数；主题取终端配色。
+- 插件：`fit` 负责尺寸，`search` 负责查找，`unicode11` 负责字宽；渲染器在 Windows 与 macOS 用 WebGL，Linux 用 DOM，上下文丢失时回退 DOM 并提示一次。
+- 尺寸：`ResizeObserver` 触发 → `fit` 计算列行 → 80ms 去抖 → `session_resize`；列行下界为 1。
+
+**输出消费**：Channel 帧按 10 字节帧头解析，校验版本与序号；每帧从待写队列取不超过 128KB 写入终端，写完在下一帧 `requestAnimationFrame` 里发累计 `term_ack`；待写队列超过 1MB 时停止 ack，把压力回传后端。
+
+**输入**：`onData` 直接发 `term_input`，不合并。输入法组合期间（`compositionstart` 至 `compositionend`）不拦截按键，全部交给终端；`Ctrl+C` 有选区时复制并清除选区，无选区时下发中断。
+
+**其它交互**：查找条用 `search` 插件高亮全部命中并逐个跳转；滚轮按行滚动，`Shift+PageUp` 与 `Shift+PageDown` 翻页，`Ctrl+Home` 到顶；滚到底部恢复跟随，向上滚动即停止跟随；粘贴多行时按偏好决定是否确认，确认框显示行数；编码切换时先清屏再等后端重放，重放期间显示进度条。
+
+#### 4.3.4 动作、按键与菜单（CMP-003）
+
+**注册表**：每个动作一条描述，字段见领域模型。动作标识按「域名.动作名」命名，域取 `app`、`win`、`session`、`term`、`view`、`split`、`conn`、`sftp`、`tun`、`pref`、`cfg`、`help`。注册表在模块加载时构建一次，导出为只读数组，运行时不再增删；连接与快捷命令这类动态条目在命令面板里按数据生成，不进入注册表。
+
+**按键解析顺序**（从高到低，命中即停）：
+
+1. 输入法组合中：不处理，按键交给终端。
+2. 终端聚焦且按下裸 `Ctrl` 组合：除 `Ctrl+C` 外全部下发远端；用户显式绑定覆盖时按用户绑定执行。
+3. 用户自定义绑定：按作用域匹配（全局、窗口、终端聚焦、面板聚焦），同作用域内取第一条命中的组合。
+4. 出厂绑定：同一套解析，只是来源不同。
+5. 都未命中：交给浏览器默认行为。
+
+**冲突检测**：同一动作内重复组合直接拒绝；跨动作在相同作用域内重复拒绝并指出占用者；占用裸 `Ctrl` 时只提示「终端内该组合通常有 shell 语义，绑定后应用优先接收」，不阻断保存。
+
+**菜单与右键**：菜单模型由注册表按分组生成，二级子菜单在悬停时浮出，移开收起；`enabled_when` 为假的项置灰但不隐藏，便于用户发现能力；勾选项读 `checked_when`。右键菜单按目标类型生成——标签、会话节点、终端选区、文件列表、面板页签、工具栏、分屏——条目同样引用动作标识，不另写回调。
+
+**命令面板**：数据源四类（动作、连接、快捷命令、设置项），输入做子序列模糊匹配，排序按「前缀命中 → 词边界命中 → 子序列命中 → 最近使用」；上下键移动、回车执行、`Esc` 关闭；每项右侧显示首个快捷键。
+
+#### 4.3.5 面板、视图与工具栏（CMP-001、CMP-005）
+
+**面板**：三块容器，各自持有视图数组与激活项。视图在同一时刻只属于一块面板；移动视图时先从原面板移除，原面板为空则隐藏；面板无视图时自动隐藏，重新显示时恢复上次尺寸。面板头部提供视图切换、移动、关闭与隐藏四项操作，全部走动作标识。
+
+**六类视图**：
+
+- 连接清单：两級以上分组树，支持搜索、折叠、拖拽移动、右键菜单；单击连接即发起会话；空状态给出「新建连接」与「快速连接」两个入口。
+- 会话：全局会话列表，显示连接名、用户、状态色与隧道数；点击定位到对应标签，不做多选。
+- 文件：SFTP 面板，跟随聚焦会话；取消跟随后用下拉框固定会话；路径栏可编辑跳转。
+- 发送记录：每次发送一条，含时间、范围、命令首行、结果标记；范围选全部时按一条汇总，失败项逐条列出会话名与原因。
+- 传输：活动与历史两段，显示进度、速度、剩余时间与取消按钮；失败项提供续传。
+- 通知：应用级提示，按时间倒序，可清空；错误类通知带错误码与建议动作。
+
+**工具栏**：两条占满整行的工具栏，顺序与停靠由布局状态持有；锁定时隐藏握柄，解锁后可拖动排序；快捷命令过多时在工具栏内横向滚动，不压缩终端区域；停靠顶部时位于菜单栏下方，停靠底部时位于状态栏上方。
+
+**状态栏**：从左到右固定为——连接状态、编码、终端尺寸、往返时延、隧道计数（已绑定数与规则总数）、分屏序号与总数、当前分屏标签数、终端主题、便携标记、数据目录。字段无值时显示占位符而不是隐藏，避免宽度跳动。
+
+#### 4.3.6 编辑器与对话框（CMP-004）
+
+- **连接编辑器**：固定外框尺寸，三个页签——基本、隧道、高级。基本页六个字段（名称、主机、端口、用户名、认证方式、分组），备注与颜色放基本页底部；隧道页是可增删的规则表，按类型显示不同字段；高级页四组（连接、认证、终端、转发）共十三项，未改动项显示「继承（全局值）」并随设置变化。切换页签只换内容容器，外框尺寸不变，内容区内部滚动。
+- **设置**：六类（外观、终端、快捷键、连接、安全、高级），左侧分类、右侧条目，顶部搜索框；搜索命中定位到分类并把条目滚到可视区并高亮 2s。
+- **快速连接**：解析 `user@host:port`，端口缺省 22，用户缺省取偏好；校验失败就地提示，不关对话框；成功后建临时连接，不写入连接库。
+- **快捷命令编辑器**：名称、内容、分组、排序；保存时按危险模式表计算标记，命中时弹二次确认；发送时不确认。
+- **快捷键编辑器**：每行一个动作，右侧是组合键标签，点击进入录制态；`＋` 追加至上限 4 个，`×` 删除；冲突就地标红并拒绝保存；提供重置默认与导入导出。
+- **主题编辑器**：前景、背景、光标、选区与 16 色，取色器与十六进制输入双向同步；保存为自定义主题，内置主题只读。具体色值不在本文写死，取令牌文件与主题数据。
+
+#### 4.3.7 样式与令牌
+
+**唯一来源**：`web/src/styles/tokens.css` 是唯一允许出现具体视觉值的文件；组件样式只引用变量，不写十六进制色值、不写像素字号、不写圆角数值。
+
+**令牌分类**：
+
+| 类别 | 变量名 | 说明 |
+| --- | --- | --- |
+| 背景层级 | `--bg-0` 至 `--bg-4` | 由外到内逐层变化；暗色与亮色各一套 |
+| 文本 | `--fg`、`--fg-2`、`--fg-3` | 主文本、次要文本、弱化文本 |
+| 边框 | `--bd`、`--bd-2` | 分隔线、控件边框 |
+| 强调与语义 | `--ac`、`--ok`、`--warn`、`--err` 及各自的柔和变体 | 选中、成功、警告、错误 |
+| 形状 | `--r`、`--shadow` | 圆角与浮层阴影 |
+| 字体 | `--font`、`--mono` | 界面字体与等宽字体 |
+| 密度 | `--tab-h`、`--bar-h`、`--status-h` | 标签、工具栏、状态栏高度 |
+| 终端 | `--t-bg`、`--t-fg`、`--t-cursor`、`--t-sel`、`--c0` 至 `--c15` | 终端配色，由主题服务覆盖 |
+
+**取用规则**：
+
+1. 具体值以 `docs/prototype/ui-prototype.html` 的 `:root` 为基线，迁移进 `tokens.css` 时一次定稿，之后只改这一个文件。
+2. 原型里存在未被使用的旧样式与两套标签高度（分屏内 26px、其它位置 28px），实现以「分屏内标签取 26px、其余标签取 28px」为准，其余未使用样式不迁移。
+3. 主题切换只改根节点 `data-theme` 属性，两套变量在同一文件内定义，组件不感知主题。
+4. 界面缩放改 `tokens.css` 中密度与字号变量的基准倍率，不改组件内部写死的数值；终端字号独立，不随界面缩放。
+5. 新增视觉值必须先加变量再使用；评审时以「组件样式里是否有字面量」为检查项。
+
+#### 4.3.8 原型映射
+
+| 原型区块 | 实现组件 | 关联章节 |
+| --- | --- | --- |
+| 菜单栏与二级浮层 | `MenuBar` | 动作、按键与菜单 |
+| 左侧、右侧、底部面板与页签 | `PanelHost`、`PanelTabs` | 面板、视图与工具栏 |
+| 分屏容器、分屏标签条、分屏关闭按钮 | `LayoutView`、`SlotView`、`TabStrip` | 布局树 |
+| 终端区、连接中与断线覆盖层、查找条 | `TerminalView` | 终端视图 |
+| 命令发送与快捷命令两条工具栏 | `ToolbarHost` | 面板、视图与工具栏 |
+| 状态栏 | `StatusBar` | 面板、视图与工具栏 |
+| 命令面板 | `Palette` | 动作、按键与菜单 |
+| 连接编辑器、设置、快捷键、主题、快速连接 | `editors/*` | 编辑器与对话框 |
+| 通知浮层 | `Toasts` | 应用外壳与状态切片 |
+| 右键菜单与子菜单 | `actions/context.ts` | 动作、按键与菜单 |
+
+原型是交互与视觉的权威来源；本文与原型冲突时，交互以原型为准，数据结构与错误语义以本文为准，冲突需在变更记录中登记。
+
+## 5 接口契约
+
+命令名、参数字段、事件字段全部 snake_case；ID 在全章连续编号，前端 `gateway.ts` 与宿主注册表按同一份清单生成，启动时比对。
+
+### 5.1 跨层命令
+
+| ID | 命令 | 入参 | 出参 | 错误码 | 幂等 | 说明 |
+| --- | --- | --- | --- | --- | --- | --- |
+| API-001 | app_info | 无 | 版本、变体、配置目录、数据目录、平台、架构 | 无 | 是 | 只读诊断信息 |
+| API-002 | app_quit | 无 | 空 | 无 | 否 | 走正常退出流程，先落布局 |
+| API-003 | win_list | 无 | 窗口标识与标题数组 | 无 | 是 | 多窗口共享同一份会话表 |
+| API-004 | win_create | 连接标识、可选布局选项 | 窗口标识 | E-CFG-002 | 否 | 新窗口新建布局根，不复制会话 |
+| API-005 | win_close | 窗口标识 | 空 | E-IPC-001 | 是 | 只销毁该窗口的布局根与其中会话 |
+| API-006 | win_focus | 窗口标识 | 空 | E-IPC-001 | 是 | 由第二实例转交参数时调用 |
+| API-007 | conn_list | 分组标识、查询串 | 连接视图数组 | 无 | 是 | 过滤在内存索引完成 |
+| API-008 | conn_get | 连接标识 | 连接完整结构 | E-CFG-002 | 是 | 用于编辑器回填 |
+| API-009 | conn_save | 连接结构、是否新建 | 连接标识 | E-CFG-003、E-CFG-004 | 否 | 校验失败返回字段级错误 |
+| API-010 | conn_delete | 连接标识、是否同时删凭据 | 空 | E-CFG-003、E-CRED-003 | 否 | 先删配置再删凭据 |
+| API-011 | conn_move | 连接标识、目标分组、插入位置 | 空 | E-CFG-003 | 否 | 跨组拖拽与排序共用 |
+| API-012 | conn_duplicate | 连接标识 | 新连接标识 | E-CFG-003 | 否 | 名称追加「副本」，凭据不复制 |
+| API-013 | conn_recent | 条数上限 | 连接视图数组 | 无 | 是 | 按最近使用时间倒序 |
+| API-014 | conn_quick | `user@host:port` 文本、可选覆盖项 | 会话标识 | E-NET-003、E-IPC-001 | 否 | 不写入连接库 |
+| API-015 | session_open | 连接标识或临时目标、窗口标识、分屏标识 | 会话标识 | E-NET-001、E-NET-002、E-NET-003、E-NET-101、E-NET-301、E-NET-302、E-AUTH-001、E-AUTH-201、E-AUTH-202、E-HOST-001、E-HOST-002、E-HOST-003、E-HOST-004 | 否 | 异步推进，立即返回会话标识 |
+| API-016 | session_close | 会话标识 | 空 | E-IPC-001 | 是 | 幂等：已关闭视为成功 |
+| API-017 | session_reconnect | 会话标识 | 新会话标识 | E-NET-001、E-NET-002、E-NET-101、E-AUTH-001、E-HOST-002 | 否 | 同标签内重建，缓冲保留 |
+| API-018 | session_list | 无 | 会话快照数组 | 无 | 是 | 后端权威状态 |
+| API-019 | session_send_text | 会话标识、文本、是否追加换行 | 空 | E-NET-302 | 否 | 命令发送与快捷命令共用 |
+| API-020 | session_resize | 会话标识、列、行 | 空 | E-IPC-001 | 是 | 列行不小于 1 |
+| API-021 | session_set_encoding | 会话标识、编码 | 空 | E-IPC-001 | 否 | 触发重放，重放完成发事件 |
+| API-022 | session_auth_reply | 会话标识、质询标识、应答数组 | 空 | E-AUTH-201 | 否 | 按轮提交，顺序敏感 |
+| API-023 | session_hostkey_reply | 会话标识、质询标识、是否接受、是否记住 | 空 | E-HOST-004 | 否 | 拒绝则连接终止 |
+| API-024 | session_cancel | 会话标识 | 空 | 无 | 是 | 中止未完成的连接流程 |
+| API-025 | term_input | 会话标识、字节串 | 空 | E-NET-302 | 否 | 不参与批合并 |
+| API-026 | term_ack | 会话标识、序号、字节数 | 空 | 无 | 是 | 累计确认，用于释放额度 |
+| API-027 | tun_apply | 会话标识 | 规则状态数组 | E-TUN-001、E-TUN-002、E-TUN-003、E-TUN-004 | 否 | 会话就绪后由宿主调用 |
+| API-028 | tun_list | 会话标识 | 规则状态数组 | 无 | 是 | 状态栏计数来源 |
+| API-029 | sftp_list | 会话标识、路径、是否显示隐藏项 | 目录项数组 | E-FILE-001、E-FILE-003、E-FILE-007 | 是 | 目录在前，同类按名称升序 |
+| API-030 | sftp_mkdir | 会话标识、路径 | 空 | E-FILE-001、E-FILE-003 | 否 | 已存在时报路径冲突 |
+| API-031 | sftp_rename | 会话标识、原路径、新路径 | 空 | E-FILE-001、E-FILE-003 | 否 | 同目录内改名与跨目录移动共用 |
+| API-032 | sftp_delete | 会话标识、路径、是否递归 | 空 | E-FILE-001、E-FILE-003、E-FILE-005 | 否 | 非空目录未递归时拒绝 |
+| API-033 | sftp_chmod | 会话标识、路径、权限位 | 空 | E-FILE-001、E-FILE-003 | 是 | 八进制权限 |
+| API-034 | sftp_chown | 会话标识、路径、用户、组 | 空 | E-FILE-001、E-FILE-003 | 是 | 无权限由服务端拒绝 |
+| API-035 | sftp_transfer_start | 会话标识、方向、本地路径、远端路径、是否续传 | 传输标识 | E-FILE-001、E-FILE-002、E-FILE-007 | 否 | 立即返回，进度走事件 |
+| API-036 | sftp_transfer_cancel | 传输标识 | 空 | E-IPC-001 | 是 | 已结束视为成功 |
+| API-037 | sftp_transfer_list | 可选会话标识 | 传输任务数组 | 无 | 是 | 含历史与活动 |
+| API-038 | cfg_read | 无 | 配置快照 | E-CFG-002 | 是 | 启动后前端拉一次 |
+| API-039 | cfg_write | 局部补丁 | 配置快照 | E-CFG-003、E-CFG-004 | 否 | 按域合并，未知字段保留 |
+| API-040 | cfg_export | 目标路径 | 空 | E-CFG-003 | 否 | 字段白名单，不含凭据 |
+| API-041 | cfg_import | 源路径、合并模式 | 导入报告 | E-CFG-004 | 否 | 逐条校验，跳过项带原因 |
+| API-042 | pref_snapshot | 无 | 偏好快照与有效值 | 无 | 是 | 首次渲染前必须返回 |
+| API-043 | pref_update | 局部补丁 | 新快照 | E-CFG-003 | 否 | 部分键需重启生效 |
+| API-044 | pref_reset | 键数组 | 新快照 | E-CFG-003 | 是 | 空数组表示全部重置 |
+| API-045 | cred_store | 连接标识、凭据类型、密文 | 空 | E-CRED-001、E-CRED-004 | 否 | 明文只在内存与钥匙串之间传递 |
+| API-046 | cred_delete | 连接标识、凭据类型 | 空 | E-CRED-001、E-CRED-003 | 是 | 条目不存在视为成功 |
+| API-047 | cred_exists | 连接标识、凭据类型 | 布尔 | E-CRED-001 | 是 | 只查存在性，不读密文 |
+| API-048 | diag_export | 目标路径 | 空 | E-CFG-003 | 否 | 导出前提示内容范围 |
+| API-049 | diag_set_log_level | 级别 | 空 | E-IPC-001 | 是 | 运行期生效 |
+
+### 5.2 事件
+
+| ID | 事件 | 载荷 | 触发 | 说明 |
+| --- | --- | --- | --- | --- |
+| API-050 | session:state | 会话标识、相位、界面态、错误对象 | 相位迁移 | 标签、会话视图、状态栏同源 |
+| API-051 | session:exit | 会话标识、结束原因 | 会话进入已关闭 | 前端保留标签与缓冲 |
+| API-052 | session:auth-prompt | 会话标识、质询标识、名称、说明、提示项数组 | 服务端发起质询 | 应答走 `session_auth_reply` |
+| API-053 | session:hostkey-prompt | 会话标识、质询标识、主机、端口、算法、指纹、是否变更 | 未知主机或指纹变化 | 应答走 `session_hostkey_reply` |
+| API-054 | tunnel:state | 会话标识、规则标识、状态、绑定地址、错误对象 | 规则状态迁移 | 只影响该规则 |
+| API-055 | transfer:progress | 传输标识、已传字节、总字节、速度 | 每 100ms 节流 | 总字节未知时为 -1 |
+| API-056 | transfer:state | 传输标识、状态、错误对象 | 任务状态迁移 | 失败保留续传入口 |
+| API-057 | conn:changed | 变更类型、受影响标识数组 | 连接与分组增删改 | 前端刷新列表与菜单动态项 |
+| API-058 | prefs:changed | 偏好快照 | 偏好更新或系统主题变化 | 主题切换即时生效 |
+| API-059 | app:notice | 级别、文案、错误码、建议引用 | 需要用户知晓的事件 | 通知视图与浮层共用 |
+| API-060 | term:replay | 会话标识、已完成行数、总行数 | 编码切换重放 | 完成后前端清进度条 |
+
+### 5.3 核心层接口
+
+| ID | 签名 | 入参 | 出参 | 错误码 | 不变量 |
+| --- | --- | --- | --- | --- | --- |
+| API-061 | `SessionEngine::open` | 连接参数、偏好有效值 | 会话句柄 | E-NET-001、E-NET-002、E-NET-003、E-NET-101、E-NET-301、E-NET-302、E-AUTH-001、E-AUTH-201 | 返回即已建邮箱与缓冲区，连接异步推进 |
+| API-062 | `SessionEngine::close` | 会话标识 | 空 | E-IPC-001 | 幂等；返回前释放隧道并 flush spill |
+| API-063 | `SessionEngine::send_input` | 会话标识、字节串 | 空 | E-NET-302 | 不缓冲，不会重排输入 |
+| API-064 | `SessionEngine::resize` | 会话标识、列、行 | 空 | E-IPC-001 | 列行不小于 1，超界夹到边界 |
+| API-065 | `SessionEngine::set_encoding` | 会话标识、编码 | 空 | E-IPC-001 | 重放期间不接收新输入 |
+| API-066 | `SessionEngine::reconnect` | 会话标识 | 新会话标识 | E-NET-001、E-NET-002、E-AUTH-001 | 原会话先关闭再新建，标签不变 |
+| API-067 | `SessionEngine::snapshot` | 无 | 会话快照数组 | 无 | 返回按创建序排列 |
+| API-068 | `SshTransport::connect` | 主机、端口、算法策略、超时 | 连接句柄 | E-NET-001、E-NET-002、E-NET-003、E-NET-101、E-NET-301 | 主机密钥未通过时抛错且不返回句柄 |
+| API-069 | `SshTransport::authenticate` | 连接句柄、认证配置、凭据提供者 | 认证结果 | E-AUTH-001、E-AUTH-002、E-AUTH-003、E-AUTH-004、E-AUTH-201、E-AUTH-202、E-HOST-002、E-HOST-003 | 失败不写凭据 |
+| API-070 | `SshTransport::open_pty` | 连接句柄、`TERM`、列、行 | 通道句柄 | E-NET-101 | 通道打开失败时连接仍可关闭 |
+| API-071 | `SshTransport::write` | 通道句柄、字节串 | 空 | E-NET-302 | 写入长度等于返回，部分写由上层重试 |
+| API-072 | `SshTransport::resize` | 通道句柄、列、行 | 空 | E-NET-302 | 列行不小于 1 |
+| API-073 | `TunnelManager::apply` | 会话标识、规则数组 | 规则状态数组 | E-TUN-001、E-TUN-002、E-TUN-003、E-TUN-004 | 单条失败不影响其它规则 |
+| API-074 | `TunnelManager::release_all` | 会话标识 | 空 | 无 | 幂等；2s 上限等待 |
+| API-075 | `FileService::list` | 会话标识、路径、是否隐藏项 | 目录项数组 | E-FILE-001、E-FILE-003、E-FILE-007 | 结果有序，目录在前 |
+| API-076 | `FileService::start_transfer` | 会话标识、方向、路径对、是否续传 | 传输标识 | E-FILE-001、E-FILE-002、E-FILE-007 | 同一路径对不并发两个任务 |
+| API-077 | `FileService::cancel_transfer` | 传输标识 | 空 | E-IPC-001 | 已结束视为成功 |
+| API-078 | `ConfigStore::load` | 数据目录 | 配置快照 | E-CFG-001、E-CFG-002 | 失败返回默认值并保留损坏文件 |
+| API-079 | `ConfigStore::save` | 域标识、载荷 | 配置快照 | E-CFG-003、E-CFG-004 | 串行写入，失败不动旧文件 |
+| API-080 | `ConfigStore::export` | 目标路径、范围 | 空 | E-CFG-003 | 输出不含凭据字段 |
+| API-081 | `CredentialStore::store` | 连接标识、类型、密文 | 空 | E-CRED-001、E-CRED-004 | 成功后配置引用才可写 |
+| API-082 | `CredentialStore::delete` | 连接标识、类型 | 空 | E-CRED-001、E-CRED-003 | 条目不存在视为成功 |
+| API-083 | `PrefsService::snapshot` | 无 | 全局值与有效值 | 无 | 返回不可变快照 |
+| API-084 | `PrefsService::update` | 补丁 | 新快照 | E-CFG-003、E-CFG-004 | 越界值夹到边界并记日志 |
+| API-085 | `SpillStore::append` | 会话标识、文本行 | 空 | E-PLAT-201 | 块内独立压缩与加密 |
+| API-086 | `SpillStore::read_block` | 会话标识、行号 | 文本块 | E-PLAT-201 | 返回块不跨会话 |
+
+### 5.4 前端存储与接口
+
+| ID | 名称 | 持有状态 | 读写方 | 持久化 |
+| --- | --- | --- | --- | --- |
+| API-087 | `useLayoutStore` | 窗口根、布局树、焦点、标签 | 布局与标签操作写；视图与状态栏读 | 经 `layout.json` 落盘 |
+| API-088 | `useSessionStore` | 会话快照只读副本 | 事件写；标签、会话视图、状态栏读 | 不持久化 |
+| API-089 | `usePanelStore` | 三面板可见性、视图、尺寸、工具栏 | 面板与视图操作写；菜单勾选读 | 经 `layout.json` 落盘 |
+| API-090 | `usePrefsStore` | 偏好快照与有效值 | `pref_snapshot` 与 `prefs:changed` 写；全界面读 | 由后端持久化 |
+| API-091 | `useUiStore` | 命令面板、查找条、对话框、通知、拖拽预览 | 交互写；浮层读 | 不持久化 |
+| API-092 | `ipcGateway` | 命令封装、错误归一、超时 | 全界面调用 | 不持久化 |
+| API-093 | `termChannel` | 每会话的帧解析、待写队列、ack 位点 | 终端视图读写 | 不持久化 |
+
+## 6 错误码与配置
+
+### 6.1 错误码表
+
+格式 `E-<类别>-<三位序号>`，类别与分段沿用 `ARCH-0001`。本表是唯一注册表：代码里出现的每个码都在此，新增码先进本表再进代码。
+
+| 码 | 含义 | 触发条件 | 界面映射 | 可恢复 |
+| --- | --- | --- | --- | --- |
+| E-CFG-001 | 配置迁移失败 | `schema_version` 超出支持范围或迁移步骤抛错 | 启动提示 + 保留旧文件说明 | 否 |
+| E-CFG-002 | 配置文件损坏 | JSON 解析失败或结构校验失败 | 通知条 + 已回退默认值 | 是 |
+| E-CFG-003 | 配置写入失败 | 磁盘满、只读、改名失败 | 表单底部错误条 | 是 |
+| E-CFG-004 | 配置条目无效 | 端口越界、重名、隧道冲突 | 字段级错误 + 拒绝保存 | 是 |
+| E-CRED-001 | 钥匙串不可用 | 无 Secret Service、凭据管理器拒绝 | 提示本次手工输入 | 是 |
+| E-CRED-002 | 凭据条目不存在 | 读取时条目已被删除 | 提示重新输入密码 | 是 |
+| E-CRED-003 | 凭据删除失败 | 钥匙串拒绝删除 | 通知条 + 下次启动补偿 | 是 |
+| E-CRED-004 | 凭据写入失败 | 钥匙串拒绝写入 | 表单底部错误条 | 是 |
+| E-NET-001 | 连接被拒绝 | 目标端口无监听 | 连接失败卡片 + 检查服务 | 是 |
+| E-NET-002 | 连接超时 | TCP 10s 未建立 | 连接失败卡片 + 检查网络 | 是 |
+| E-NET-003 | 名称解析失败 | 主机名无解析结果 | 连接失败卡片 + 检查主机名 | 是 |
+| E-NET-101 | 握手或 PTY 失败 | 协议错误、服务端拒绝开通道 | 连接失败卡片 + 原因 | 是 |
+| E-NET-301 | 无可接受的算法 | 服务端只提供已禁用算法 | 跳转算法设置并高亮 | 是 |
+| E-NET-302 | 连接已断开 | 写入时通道已关闭、服务端 EOF | 窗格覆盖层 + 重连按钮 | 是 |
+| E-AUTH-001 | 认证失败 | 密码或口令错误 | 登录卡片 + 重试 | 是 |
+| E-AUTH-002 | 私钥不可用 | 文件不存在、格式错误、权限过宽 | 登录卡片 + 指向私钥路径 | 是 |
+| E-AUTH-003 | 私钥口令错误 | 解密失败 | 登录卡片 + 重新输入 | 是 |
+| E-AUTH-004 | 认证方式不支持 | 服务端未提供所选方式 | 登录卡片 + 方式建议 | 是 |
+| E-AUTH-201 | 认证超时 | 60s 内未完成认证 | 登录卡片 + 重试 | 是 |
+| E-AUTH-202 | 认证已取消 | 用户关闭登录卡片 | 静默置为失败 | 是 |
+| E-HOST-001 | 需确认主机指纹 | 主机不在已知列表 | 指纹确认对话框，阻断 | 是 |
+| E-HOST-002 | 主机密钥已变更 | 指纹与记录不一致 | 阻断对话框 + 移除入口 | 否 |
+| E-HOST-003 | 主机已被吊销 | 命中 `@revoked` | 阻断对话框，无继续入口 | 否 |
+| E-HOST-004 | 主机记录写入失败 | 文件只读、权限不足 | 通知条，本次连接继续 | 是 |
+| E-TUN-001 | 本地端口被占用 | 绑定返回地址占用 | 状态栏隧道项 + 会话内提示 | 是 |
+| E-TUN-002 | 本地绑定被拒 | 地址不可用、权限不足 | 状态栏隧道项 + 会话内提示 | 是 |
+| E-TUN-003 | 远端转发被拒 | 服务端拒绝 `tcpip_forward` | 状态栏隧道项 + 会话内提示 | 是 |
+| E-TUN-004 | 动态转发协商失败 | SOCKS5 版本或命令不支持 | 通知条，仅该连接失败 | 是 |
+| E-FILE-001 | 远端无权限 | 服务端返回权限错误 | 文件面板错误条 | 是 |
+| E-FILE-002 | 磁盘空间不足 | 写入返回空间不足 | 传输项标红 + 续传入口 | 是 |
+| E-FILE-003 | 路径不存在 | 目标被删除或拼写错误 | 文件面板错误条 | 是 |
+| E-FILE-004 | 目标是目录 | 删除或覆盖目标是目录 | 确认框说明后继续或取消 | 是 |
+| E-FILE-005 | 文件 IO 错误 | 本地或远端读写异常 | 传输项标红 + 续传入口 | 是 |
+| E-FILE-007 | SFTP 子系统不可用 | 服务端未启用子系统 | 文件面板整体不可用 + 原因 | 否 |
+| E-IPC-001 | 命令参数校验失败 | 反序列化失败、字段越界 | 通知条 + 记日志 | 是 |
+| E-IPC-002 | 前端消费停滞 | ack 3s 未到 | 状态栏「输出暂停」 | 是 |
+| E-IPC-003 | 命令超时 | 普通命令 5s、连接类 30s 未返回 | 通知条 + 重试入口 | 是 |
+| E-IPC-004 | 通道已关闭 | 窗口销毁或会话结束时调用 | 静默忽略 | 是 |
+| E-PLAT-001 | 缺少 WebView2 运行时 | 启动检测失败 | 阻断对话框 + `README.txt` 小节 | 否 |
+| E-PLAT-002 | 数据目录不可写 | 解析后可写性检查失败 | 回退用户模式 + 显示实际路径 | 是 |
+| E-PLAT-201 | 冷区文件不可写 | 磁盘满、只读介质、IO 错误 | 通知条 + 降级为不分层 | 是 |
+| E-PLAT-202 | 冷区密钥初始化失败 | CSPRNG 不可用、AEAD 初始化失败 | 通知条 + 关闭落盘 | 是 |
+| E-PLAT-203 | 字体枚举失败 | 系统接口异常 | 通知条 + 回退系统等宽 | 是 |
+| E-PLAT-204 | 剪贴板不可用 | 读取或写入被拒 | 通知条，不改选区 | 是 |
+| E-INTL-001 | 内部不变量被破坏 | 布局树结构非法、状态迁移非法 | 通知条 + 记 error 日志 | 是 |
+| E-INTL-002 | 会话任务异常终止 | 任务 panic 被看门狗捕获 | 该会话置失败，其余不受影响 | 是 |
+
+### 6.2 配置键表
+
+配置键按域划分，前缀不互相包含；键发布后不复用含义。
+
+| 配置键 | 类型 | 默认值 | 取值范围 | 生效时机 | 归属 |
+| --- | --- | --- | --- | --- | --- |
+| `app.build_flavor` | 字符串 | 构建注入 | `installer`、`portable` | 启动，只读 | CMP-013 |
+| `app.config_dir` | 路径 | 解析结果 | 只读诊断项 | 启动，只读 | CMP-013 |
+| `win.restore_layout` | 布尔 | `true` | 真、假 | 启动 | CMP-013 |
+| `win.confirm_on_close` | 布尔 | `true` | 真、假 | 即时 | CMP-001 |
+| `ui.theme` | 字符串 | `auto` | `light`、`dark`、`auto` | 即时 | CMP-014 |
+| `ui.zoom` | 整数 | `100` | 80 至 150 | 即时 | CMP-014 |
+| `ui.show_tab_close` | 布尔 | `true` | 真、假 | 即时 | CMP-001 |
+| `ui.language` | 字符串 | `zh-CN` | `zh-CN` | 启动 | CMP-013 |
+| `term.theme` | 字符串 | `graphite` | 内置标识或自定义标识 | 即时 | CMP-014 |
+| `term.font_family` | 字符串 | 系统等宽 | 枚举值或自定义族名 | 即时 | CMP-014 |
+| `term.font_size` | 整数 | `13` | 8 至 32 | 即时 | CMP-014 |
+| `term.line_height` | 浮点 | `1.2` | 1.0 至 2.0 | 即时 | CMP-014 |
+| `term.font_weight` | 整数 | `400` | 300、400、500、600 | 即时 | CMP-014 |
+| `term.ligatures` | 布尔 | `false` | 真、假 | 即时 | CMP-014 |
+| `term.scrollback` | 整数 | `100000` | 1000 至 1000000 | 新会话 | CMP-002 |
+| `term.encoding` | 字符串 | `UTF-8` | `UTF-8`、`GBK` | 新会话 | CMP-007 |
+| `term.copy_on_select` | 布尔 | `false` | 真、假 | 即时 | CMP-002 |
+| `term.confirm_multiline_paste` | 布尔 | `true` | 真、假 | 即时 | CMP-002 |
+| `term.term_type` | 字符串 | `xterm-256color` | 非空字符串 | 新会话 | CMP-007 |
+| `term.spill_enabled` | 布尔 | `true` | 真、假 | 新会话 | CMP-007 |
+| `key.preset` | 字符串 | `default` | `default`、`custom` | 即时 | CMP-003 |
+| `conn.default_port` | 整数 | `22` | 1 至 65535 | 新建连接 | CMP-011 |
+| `conn.timeout_s` | 整数 | `10` | 3 至 120 | 新会话 | CMP-008 |
+| `conn.keepalive_s` | 整数 | `60` | 0 至 600，0 为关闭 | 新会话 | CMP-007 |
+| `conn.keepalive_max` | 整数 | `3` | 1 至 10 | 新会话 | CMP-007 |
+| `conn.login_command` | 字符串 | 空 | 任意文本 | 新会话 | CMP-007 |
+| `conn.save_password_default` | 布尔 | `true` | 真、假 | 新建连接 | CMP-011 |
+| `tun.listen_addr` | 字符串 | `127.0.0.1` | IPv4、IPv6、主机名 | 新会话 | CMP-009 |
+| `tun.allow_non_loopback` | 布尔 | `false` | 真、假 | 新会话 | CMP-009 |
+| `tun.idle_timeout_s` | 整数 | `600` | 30 至 3600 | 新会话 | CMP-009 |
+| `file.show_hidden` | 布尔 | `false` | 真、假 | 即时 | CMP-010 |
+| `file.transfer_chunk_kb` | 整数 | `256` | 64 至 1024 | 新传输 | CMP-010 |
+| `file.confirm_recursive_delete` | 布尔 | `true` | 真、假 | 即时 | CMP-010 |
+| `sec.kex_algorithms` | 字符串数组 | 架构默认清单 | 非空有序清单 | 新会话 | CMP-008 |
+| `sec.host_key_algorithms` | 字符串数组 | 架构默认清单 | 非空有序清单 | 新会话 | CMP-008 |
+| `sec.ciphers` | 字符串数组 | 架构默认清单 | 非空有序清单 | 新会话 | CMP-008 |
+| `sec.macs` | 字符串数组 | 架构默认清单 | 非空有序清单 | 新会话 | CMP-008 |
+| `log.level` | 字符串 | `info` | `error`、`warn`、`info`、`debug` | 即时 | CMP-013 |
+| `log.max_total_mb` | 整数 | `10` | 5 至 50 | 重启 | CMP-013 |
+
+### 6.3 本地化文案键
+
+界面文案集中在 `web/src/locales/zh-CN.json`，组件内不写中文字面量。后端 `AppError.message` 只作兜底：前端一律按 `code` 查文案表渲染，文案缺失时才显示 `message` 并写一条 warn 日志。
+
+| 键 | 中文 | 用途 |
+| --- | --- | --- |
+| `action.session.new-tab` | 新建标签 | 动作标题 |
+| `action.session.close-tab` | 关闭标签 | 动作标题 |
+| `action.split.right` | 向右分屏 | 动作标题 |
+| `action.view.layout-left` | 左侧面板 | 动作标题 |
+| `action.pref.open` | 设置 | 动作标题 |
+| `error.E-AUTH-001.message` | 密码或口令错误 | 错误主文案 |
+| `error.E-AUTH-001.hint` | 重新输入密码，本次不会保存 | 建议动作 |
+| `error.E-HOST-002.message` | 主机密钥已变更，连接被阻断 | 错误主文案 |
+| `error.E-TUN-001.message` | 本地端口已被占用 | 错误主文案 |
+| `state.connecting` | 连接中 | 会话状态 |
+| `state.connected` | 已连接 | 会话状态 |
+| `state.disconnected` | 已断开 | 会话状态 |
+| `state.failed` | 失败 | 会话状态 |
+| `dialog.connection.title` | 编辑连接 | 对话框标题 |
+| `dialog.settings.title` | 设置 | 对话框标题 |
+| `panel.connections.empty` | 还没有连接，先新建一条 | 空状态 |
+
+## 7 测试与联调
+
+### 7.1 测试替身与夹具
+
+| 替身 | 替代对象 | 行为 | 用途 |
+| --- | --- | --- | --- |
+| 内存凭据仓库 | 系统钥匙串 | 进程内映射，退出即丢，支持注入失败 | 核心层测试与 CI |
+| 假 SSH 服务端 | 真实 sshd | 用 russh 的服务端能力，支持密码、私钥、多轮质询、本地与远端转发、SFTP 子系统 | 集成测试与离线联调 |
+| 临时数据目录 | 用户配置目录 | 每个用例一个临时目录，结束后删除 | 配置、布局、spill 测试 |
+| 可暂停时钟 | 系统时间 | 用 `tokio::time::pause` 快进 | 超时、保活、节流测试 |
+| 假输出通道 | Tauri Channel | 内存帧队列，ack 由测试用例手动触发或延迟 | 背压、停滞、丢帧检测 |
+| 假平台能力 | WebView、字体、剪贴板、主题 | 固定返回值与可触发事件 | 宿主层与主题跟随测试 |
+| 假 SFTP 目录 | 远端文件系统 | 临时目录映射为远端根 | 传输、续传、递归删除测试 |
+
+### 7.2 测试层级
+
+| 层级 | 范围 | 工具 | 通过判据 |
+| --- | --- | --- | --- |
+| 单元 | 批次聚合与信用窗口、known_hosts 匹配、布局树操作、按键解析、配置校验与迁移、SOCKS5 握手 | `cargo test`、`vitest` | 覆盖率不低于 60%，关键分支全覆盖 |
+| 集成 | 连接、认证、质询、PTY、三类转发、SFTP 传输、spill 写入与回填 | `cargo test --test` + 假 SSH 服务端 | 全链路用例通过，错误码与预期一致 |
+| 组件 | 布局渲染与拖拽命中、面板迁移、编辑器校验、命令面板排序 | `vitest` + testing-library | 交互断言通过，无未处理异常 |
+| 端到端 | 启动、连接、断线、重连、导出诊断包 | WebDriver 驱动或脚本化手工 | 关键路径可重复执行 |
+| 手工 | 内存、吞吐、打包、三平台界面 | 按架构的验证计划 | SPIKE 出口判据全部满足 |
+
+### 7.3 联调顺序
+
+1. 核心层单元测试在无 GUI 环境跑通，确认 `crates/core` 不依赖 Tauri。
+2. 接假 SSH 服务端跑集成测试，跑通连接、认证、PTY 与输出回放。
+3. 打通 IPC：前端调用真实后端，连接数据用假服务端，确认命令、事件、错误对象三处一致。
+4. 接真实 sshd（本机或容器）验证交互式登录、`stty size`、中文输出与编码切换。
+5. 按 SPIKE-A 至 SPIKE-D 依次验证吞吐与内存、冷区、russh 能力边界、六产物打包。
+6. 三平台冒烟，Windows 结果作为里程碑依据，macOS 与 Linux 同版本记录。
+
+## 8 交付切片与顺序
+
+### 8.1 切片表
+
+| 切片 | 范围（CMP / FR） | 产出 | 依赖 | 完成判据 |
+| --- | --- | --- | --- | --- |
+| S1 骨架 | CMP-013、CMP-001、CMP-006 / 无 | 可启动窗口、菜单栏与状态栏空壳、令牌文件、IPC 回声命令 | 无 | 冷启动窗口可见；IPC 回声往返成功；首屏产物不超 500KB gzip |
+| S2 连接库 | CMP-011、CMP-012、CMP-004、CMP-005 / FR-001 至 FR-006 | 连接与分组增删改查、搜索、凭据引用、连接清单视图 | S1 | 重启后数据保留；删除连接后凭据条目消失；搜索 1000 条在 200ms 内 |
+| S3 SSH 主链路 | CMP-007、CMP-008、CMP-002、CMP-006、CMP-013 / FR-007 至 FR-011、FR-014、FR-015、FR-018 | 连接、三类认证、PTY、输入输出、四态展示、断线重连入口 | S2 | 连上真实 sshd 并交互；`stty size` 与窗格一致；断线不自动重连 |
+| S4 终端完善 | CMP-002、CMP-007 / FR-043 至 FR-047 | 搜索、编码切换、回滚分档、spill 落盘与回填 | S3 | SPIKE-A 与 SPIKE-B 出口判据满足；强杀后残留文件不可解 |
+| S5 布局 | CMP-001、CMP-006 / FR-012、FR-013、FR-017 | 多标签、可嵌套分屏、拖拽切分、布局恢复 | S3 | 四向切分与空分屏回收正确；重启恢复结构与比例 |
+| S6 动作面 | CMP-003 / FR-028 至 FR-034、FR-038 | 注册表、菜单与子菜单、快捷键、命令面板、右键菜单 | S5 | 四类入口动作集合一致；冲突检测与裸 Ctrl 提示正确 |
+| S7 面板与工具栏 | CMP-001、CMP-005、CMP-006 / FR-023 至 FR-026、FR-035 至 FR-037 | 三面板、六视图、视图迁移、两条工具栏、状态栏 | S5 | 视图迁移后重启保持；面板清空自动隐藏；发送记录汇总正确 |
+| S8 隧道与 SFTP | CMP-009、CMP-010、CMP-005 / FR-019 至 FR-022、FR-048 至 FR-051 | 本地、远程、动态转发，文件浏览与传输 | S7 | 三类转发可用；单条规则失败不影响会话；断点续传字节连续 |
+| S9 设置与发布 | CMP-014、CMP-004、CMP-013 / FR-039 至 FR-042、FR-052 至 FR-054 | 设置六类、主题与字体、缩放、多窗口、六产物 | S7 | 主题跟随系统 2s 内生效；SPIKE-D 六产物全部启动 |
+
+### 8.2 切片完成判据
+
+每个切片关单前逐条确认，缺一项视为未完成：
+
+- 编译无警告，`cargo clippy -D warnings` 与 `pnpm lint` 通过。
+- 新增公开行为有对应测试，集成用例覆盖至少一条失败路径。
+- 新增错误码、配置键、文案键已登记在对应注册表。
+- 组件样式无字面量视觉值，新增令牌先进 `tokens.css`。
+- 手工验收按切片对应的 FR 验收标准逐条走通，结果写进工作日志。
+- 设计与实现不一致处已回写本文，并在变更记录登记。
+
+## 9 需求追溯
+
+| FR ID | 承接章节 | 关键实现点 |
+| --- | --- | --- |
+| FR-001 | 配置仓储、编辑器与对话框 | 六字段表单校验，写入串行队列 |
+| FR-002 | 领域模型、配置仓储、面板与视图 | 分组树存储，拖拽移动与顺序字段 |
+| FR-003 | 配置仓储、面板与视图 | 内存索引过滤，200ms 内返回 |
+| FR-004 | 编辑器与对话框、跨层命令 | `user@host:port` 解析，不写连接库 |
+| FR-005 | 配置仓储、跨层命令 | 复制生成新标识，凭据不复制 |
+| FR-006 | 领域模型、跨层命令 | 最近使用时间戳与倒序查询 |
+| FR-007 | SSH 传输与认证、凭据服务 | 密码取引用，未勾选则每次询问 |
+| FR-008 | SSH 传输与认证 | 私钥发现、权限检查、路径引用 |
+| FR-009 | 凭据服务、SSH 传输与认证 | 口令存钥匙串，解密失败分类报错 |
+| FR-010 | SSH 传输与认证、会话状态机 | 指纹确认与 known_hosts 全语义匹配 |
+| FR-011 | 错误码与配置、SSH 传输与认证 | 失败按七类映射，带建议动作 |
+| FR-012 | 布局树、面板与视图 | 标签操作、活动标记、关闭叉开关 |
+| FR-013 | 布局树 | 四向切分、边缘拖拽、空分屏回收、焦点循环 |
+| FR-014 | 会话状态机、应用外壳 | 相位到四态的单一映射 |
+| FR-015 | 会话状态机、终端视图 | 断开保留缓冲，手动重连入口 |
+| FR-016 | 宿主层、应用外壳 | 同进程多窗口，共用配置与会话表 |
+| FR-017 | 布局树 | 结构与比例序列化，恢复前校验 |
+| FR-018 | 终端视图 | 尺寸变化去抖后下发列行 |
+| FR-019 | 隧道管理 | 本地监听与直连通道 |
+| FR-020 | 隧道管理 | 远端转发与取消请求 |
+| FR-021 | 隧道管理 | SOCKS5 无认证 CONNECT |
+| FR-022 | 隧道管理、隧道状态机 | 随会话释放，规则级隔离 |
+| FR-023 | 面板与视图 | 命令发送栏与范围二选一 |
+| FR-024 | 面板与视图 | 发送记录汇总与失败明细 |
+| FR-025 | 领域模型、配置仓储、编辑器 | 快捷命令持久化与排序 |
+| FR-026 | 面板与视图 | 两条工具栏、停靠、锁定与横向滚动 |
+| FR-027 | 编辑器与对话框 | 保存时危险模式确认，发送不确认 |
+| FR-028 | 动作、按键与菜单 | 注册表生成命令面板，模糊搜索 |
+| FR-029 | 动作、按键与菜单 | 连接作为面板条目直达 |
+| FR-030 | 动作、按键与菜单 | 快捷命令作为面板条目 |
+| FR-031 | 动作、按键与菜单、编辑器 | 设置项索引与定位高亮 |
+| FR-032 | 动作、按键与菜单、领域模型 | 一动作多绑定，冲突检测，裸 Ctrl 提示 |
+| FR-033 | 动作、按键与菜单 | 按键解析顺序，Ctrl+C 双语义 |
+| FR-034 | 动作、按键与菜单 | 六个菜单与二级浮层，条目同源 |
+| FR-035 | 面板与视图 | 三面板、视图迁移、尺寸持久化 |
+| FR-036 | 应用外壳、面板与视图 | 标签与会话列表读同一状态 |
+| FR-037 | 面板与视图 | 状态栏字段顺序与占位规则 |
+| FR-038 | 动作、按键与菜单 | 四类入口，右键按目标生成 |
+| FR-039 | 偏好与主题、样式与令牌 | 三态主题与系统事件跟随 |
+| FR-040 | 偏好与主题、样式与令牌 | 界面缩放与终端字号独立 |
+| FR-041 | 领域模型、偏好与主题、编辑器 | 六套内置与自定义 16 色 |
+| FR-042 | 偏好与主题 | 字体枚举、回退链、列宽保持 |
+| FR-043 | 终端视图 | 搜索插件高亮与跳转 |
+| FR-044 | 会话引擎、终端视图 | 增量解码，切换时从 spill 重放 |
+| FR-045 | 会话引擎、领域模型 | 分档策略、预估内存、内存守卫 |
+| FR-046 | 终端视图 | 选中即复制开关，多行粘贴确认 |
+| FR-047 | 终端视图 | 滚动、翻页、跟随与停止跟随 |
+| FR-048 | 面板与视图、SFTP 服务 | 跟随焦点与手动指定会话 |
+| FR-049 | SFTP 服务、传输状态机 | 分块、进度、取消、续传 |
+| FR-050 | SFTP 服务 | 新建、改名、递归删除、权限与属主 |
+| FR-051 | SFTP 服务 | 复用会话通道与主机密钥策略 |
+| FR-052 | 编辑器与对话框 | 六类设置与搜索定位 |
+| FR-053 | 宿主层 | 数据目录解析、便携判定、切换需重启 |
+| FR-054 | 配置仓储、跨层命令 | 导出白名单，导入逐条校验 |
+| FR-055 | SSH 传输与认证、跨层命令 | 多轮质询，按轮应答，原样展示提示 |
+| FR-056 | 会话引擎 | 保活间隔与连续失败判定 |
+| FR-057 | 领域模型、偏好与主题、编辑器 | 覆盖项继承显示，未改动不落库 |
+
+## 10 完成度自检
+
+- [x] 架构中的每个 CMP 都在本文出现，且无多余组件
+- [x] 每条对外命令与事件都有契约表行，错误码已登记
+- [x] 每个配置键都有默认值与取值范围，敏感项不写默认值
+- [x] 每条 FR 都能追溯到承接章节
+- [x] 每个切片都有可执行的完成判据，且依赖无环
+- [x] 视觉值的取用规则唯一，未在本文写死具体色值
+
+## 11 变更记录
+
+| 版本 | 日期 | 变更内容 | 作者 |
+| --- | --- | --- | --- |
+| 0.2 | 2026-11-20 | 项目定名：新增 2.1「命名与标识」，给出产品全名、简称、路径令牌、crate、可执行文件、安装包、bundle identifier、窗口标题与日志文件名的唯一对照表，并写明禁止出现的旧名与变体；原 2.1 目录结构起顺延为 2.2，依赖、打包、校验门、开发命令依次改为 2.3 至 2.6；全文旧名 `terminal-tarui` / `tarui-core` / `tarui-app` 替换为 `lithterm` / `lithterm-core` / `lithterm-app` | OWNER |
+| 0.1 | 2026-11-20 | 初稿（基于模板 v2.0）：工程骨架到文件、19 个领域模型、三张状态机、49 条命令、11 条事件、33 条核心与前端接口、46 个错误码、39 个配置键、9 个交付切片、57 条 FR 追溯 | design-writer |
+
+## 12 模板变更记录
+
+| 模板版本 | 日期 | 变更内容 |
+| --- | --- | --- |
+| 2.0 | 2026-11-20 | 由「一模块一份」改为「一份实现设计」：按开发切片组织，新增定位与阅读地图、工程骨架、共享模型、交付切片；错误码与配置改为全局注册表；拆分阈值写入指令 |
+

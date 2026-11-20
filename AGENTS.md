@@ -4,7 +4,7 @@ AI 在本仓库工作的**唯一入口**。规范优先于习惯；与用户当�
 
 ## 1 项目用途
 
-本仓库用于开发 `terminal-tarui`：一款跨平台桌面 SSH 终端客户端，目标是替代 Xshell / WindTerm 等工具，具备连接管理、隧道、SFTP、多标签分屏、命令面板、明暗主题等能力，且内存与启动开销显著低于 Electron 方案。当前处于需求阶段，工程文档在 `docs/`，AI 工程资产在 `.harness/`。
+本仓库用于开发 **Lithium Terminal**（简称 **LithTerm**）：一款跨平台桌面 SSH 终端客户端，目标是替代 Xshell / WindTerm 等工具，具备连接管理、隧道、SFTP、多标签分屏、命令面板、明暗主题等能力，且内存与启动开销显著低于 Electron 方案。当前处于需求阶段，工程文档在 `docs/`，AI 工程资产在 `.harness/`。
 
 ## 2 干系人与角色
 

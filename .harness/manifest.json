@@ -1,9 +1,11 @@
 {
   "schema_version": "1.0",
   "project": {
-    "id": "terminal-tarui",
+    "id": "lithterm",
+    "name": "Lithium Terminal",
+    "short_name": "LithTerm",
     "purpose": "跨平台桌面 SSH 终端客户端：连接管理、隧道、SFTP、多标签分屏、命令面板、主题定制，内存与启动开销显著低于 Electron 方案",
-    "stage": "s1-requirements",
+    "stage": "s2-design",
     "languages": [
       "java",
       "cpp",
@@ -81,7 +83,7 @@
       ],
       "output": [
         "docs/02-architecture-design.md",
-        "docs/03-module-design-<模块>.md"
+        "docs/03-implementation-design.md"
       ],
       "gate": {
         "id": "G2",
@@ -96,7 +98,7 @@
       "skill": "code-generator-*",
       "input": [
         "architecture-design.md",
-        "module-design.md",
+        "implementation-design.md",
         "standards/",
         "workflow/coding.md"
       ],
@@ -241,10 +243,10 @@
     "naming_rule": "模板文件名带数字前缀仅用于排序；产出文件去掉前缀，保存为语义化文件名",
     "template_version_rule": "模板带 template_version 与模板变更记录；产出文档继承版本号后不再变更，模板升级不回改已有文档",
     "heading_number_rule": "标题禁止手写编号；写完正文后运行 scripts/markdown-number-fix.py 统一编号（AI 不得自己数编号）",
-    "module_design_rule": "一个模块一份文档，doc_id 与架构设计的 component_id 一一对应，不合并",
+    "implementation_design_rule": "默认一份实现设计，按开发切片组织；单个切片超过 350 行且自带协议或算法、或全文超过 2600 行时，才拆成 DD-000x 并在原处留指针；组件是索引不是文档边界",
     "requirements": ".harness/templates/101-requirements.md",
     "architecture_design": ".harness/templates/102-architecture-design.md",
-    "module_design": ".harness/templates/103-module-design.md",
+    "implementation_design": ".harness/templates/103-implementation-design.md",
     "task": ".harness/templates/201-task.md",
     "handoff_context": ".harness/templates/202-handoff-context.md",
     "work_log": ".harness/templates/203-work-log.md",
@@ -260,7 +262,7 @@
       "mandatory_for": [
         "101-requirements.md",
         "102-architecture-design.md",
-        "103-module-design.md",
+        "103-implementation-design.md",
         "201-task.md",
         "202-handoff-context.md",
         "203-work-log.md",
@@ -301,7 +303,7 @@
     "task": "TASK-0001",
     "requirements_doc": "REQ-0001",
     "architecture_doc": "ARCH-0001",
-    "module_doc": "MOD-0001-01",
+    "implementation_doc": "DD-0001",
     "review_doc": "RV-0001",
     "functional_requirement": "FR-001",
     "nonfunctional_requirement": "NFR-001",
@@ -357,7 +359,7 @@
     "numbering": {
       "01": "需求",
       "02": "架构设计",
-      "03": "模块设计（一模块一份，用组件 ID 后缀区分）"
+      "03": "实现设计（默认一份；超大切片按语义后缀拆分）"
     },
     "rules": [
       "编号由阶段决定，新增文档取当前阶段编号，同阶段多份用语义后缀区分",

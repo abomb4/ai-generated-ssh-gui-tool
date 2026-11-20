@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>terminal-tarui · 界面原型</title>
+<title>Lithium Terminal · 界面原型</title>
 <style>
 /* ============================================================
    设计令牌（原型自拟，非文档规定 —— 需 OWNER 定版）
@@ -604,7 +604,7 @@ select.mini{padding:3px 6px;font-size:12px}
 
   <!-- 菜单栏 -->
   <div class="menubar" id="menubar">
-    <div class="brand"><span class="brand-logo">T</span><span>terminal-tarui</span></div>
+    <div class="brand"><span class="brand-logo">L</span><span>LithTerm</span></div>
     <div class="menu-right" style="order:9">
       <button class="icon-btn" id="layLeft" title="左侧面板 Ctrl+Alt+1">▤</button>
       <button class="icon-btn" id="layBottom" title="底部面板 Ctrl+Alt+2">▬</button>
@@ -1586,13 +1586,13 @@ function renderStatus() {
     <div class="st-spacer"></div>
     <div class="st" title="便携模式会在标题栏追加标记（4.3）"><span class="portable-tag">便携</span></div>
     <div class="st-sep"></div>
-    <div class="st click" id="stPath" title="数据目录（ADR-014）"><span class="mono">D:\\tarui-portable\\portable-config</span></div>
+    <div class="st click" id="stPath" title="数据目录（ADR-014）"><span class="mono">D:\\lithterm-portable\\portable-config</span></div>
     <div class="st-sep"></div>
     <div class="st"><span class="mono">v0.1.0-prototype</span></div>`;
   const enc = $("#stEnc"); if (enc) enc.onclick = () => switchEncoding(p);
   const tun = $("#stTun"); if (tun) tun.onclick = () => showTunnels(p);
   const th = $("#stTheme"); if (th) th.onclick = () => openSettings("terminal");
-  const sp = $("#stPath"); if (sp) sp.onclick = () => notify("数据目录为只读诊断项：D:\\tarui-portable\\portable-config（便携模式）", "info");
+  const sp = $("#stPath"); if (sp) sp.onclick = () => notify("数据目录为只读诊断项：D:\\lithterm-portable\\portable-config（便携模式）", "info");
 }
 
 function switchEncoding(p) {
@@ -2666,7 +2666,7 @@ function renderSettingsPane(cat, flashTitle) {
           失败判定 <select class="mini"><option>3 次</option><option>5 次</option></select></div></div>
       <div class="set-sec">数据</div>
       <div class="set-item" id="si-data"><div class="si-t">数据位置</div>
-        <div class="si-d">当前：<code style="font-family:var(--mono);font-size:11px">D:\\tarui-portable\\portable-config</code>（便携模式，免安装包）。切换后需重启生效（FR-053）。</div>
+        <div class="si-d">当前：<code style="font-family:var(--mono);font-size:11px">D:\\lithterm-portable\\portable-config</code>（便携模式，免安装包）。切换后需重启生效（FR-053）。</div>
         <div class="si-c"><button class="btn" onclick="notify('切换数据位置需二次确认并列出将迁移的文件（4.1）','info')">切换到用户目录…</button>
           <span style="font-size:11.5px;color:var(--fg-3)">安装版不提供便携模式</span></div></div>
       <div class="set-item"><div class="si-t">配置导入导出</div>
@@ -2910,7 +2910,7 @@ function openProto() {
 
 function openAbout() {
   openModal({
-    title: "关于 terminal-tarui",
+    title: "关于 Lithium Terminal",
     sub: "界面原型 · 非可运行实现",
     width: 440,
     body: `<div class="doc"><div class="kv">
