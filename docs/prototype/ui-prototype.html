@@ -1,0 +1,3656 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>terminal-tarui · 界面原型</title>
+<style>
+/* ============================================================
+   设计令牌（原型自拟，非文档规定 —— 需 OWNER 定版）
+   ============================================================ */
+:root{
+  --bg-0:#14161a; --bg-1:#1a1d23; --bg-2:#20242b; --bg-3:#282e37; --bg-4:#333a45;
+  --bd:#2b313a; --bd-2:#3a424e;
+  --fg:#d8dde4; --fg-2:#98a2ae; --fg-3:#68737f;
+  --ac:#4c9aff; --ac-soft:rgba(76,154,255,.14); --ac-drop:rgba(76,154,255,.24);
+  --ok:#43b581; --warn:#e0b341; --err:#e5534b;
+  --shadow:0 14px 40px rgba(0,0,0,.5);
+  --r:6px;
+  --tab-h:34px; --bar-h:34px; --status-h:26px;
+  --font:-apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei","PingFang SC",sans-serif;
+  --mono:"JetBrains Mono","Cascadia Mono",Consolas,"Sarasa Mono SC","Microsoft YaHei",monospace;
+  /* 终端配色由 setTermTheme 覆盖 */
+  --t-bg:#17191d; --t-fg:#c9d1d9; --t-cursor:#7ec7ff; --t-sel:rgba(76,154,255,.28);
+  --c0:#3b4048; --c1:#e5534b; --c2:#4caf6d; --c3:#d6a542; --c4:#4c9aff; --c5:#b07ce8;
+  --c6:#39b7b7; --c7:#c9d1d9; --c8:#6b7683; --c9:#ff7b72; --c10:#7ee787;
+  --c11:#f2cc60; --c12:#79c0ff; --c13:#d2a8ff; --c14:#56d4dd; --c15:#ffffff;
+}
+html[data-theme="light"]{
+  --bg-0:#f4f5f7; --bg-1:#ffffff; --bg-2:#fafbfc; --bg-3:#eef1f5; --bg-4:#e3e8ef;
+  --bd:#dfe4ea; --bd-2:#cbd3dd;
+  --fg:#1e2430; --fg-2:#5e6a78; --fg-3:#8a95a3;
+  --ac:#2f6fed; --ac-soft:rgba(47,111,237,.1); --ac-drop:rgba(47,111,237,.16);
+  --ok:#1f9d63; --warn:#b3801a; --err:#cf3b34;
+  --shadow:0 14px 40px rgba(20,30,50,.18);
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{
+  font-family:var(--font); font-size:13px; color:var(--fg);
+  background:var(--bg-0); overflow:hidden;
+  -webkit-font-smoothing:antialiased;
+}
+button{font-family:inherit;font-size:inherit;color:inherit;background:none;border:0;cursor:pointer}
+input,select,textarea{font-family:inherit;font-size:inherit;color:var(--fg);background:var(--bg-2);border:1px solid var(--bd-2);border-radius:var(--r);padding:5px 8px;outline:none}
+input:focus,select:focus,textarea:focus{border-color:var(--ac);box-shadow:0 0 0 3px var(--ac-soft)}
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-thumb{background:var(--bd-2);border-radius:6px;border:2px solid transparent;background-clip:content-box}
+::-webkit-scrollbar-thumb:hover{background:var(--fg-3);background-clip:content-box}
+::-webkit-scrollbar-track{background:transparent}
+
+/* ============================================================ 布局骨架 */
+#app{display:flex;flex-direction:column;height:100%;position:relative;z-index:0}
+.workbench{display:flex;flex:1;min-height:0}
+.main{display:flex;flex-direction:column;flex:1;min-width:0;background:var(--bg-0)}
+
+/* ============================================================ 菜单栏 */
+.menubar{height:30px;display:flex;align-items:center;gap:2px;padding:0 6px;
+  background:var(--bg-1);border-bottom:1px solid var(--bd);user-select:none;flex:none}
+.menubar .brand{display:flex;align-items:center;gap:7px;padding:0 10px 0 4px;color:var(--fg-2);font-size:12px}
+.brand-logo{width:14px;height:14px;border-radius:3px;background:linear-gradient(135deg,#4c9aff,#39b7b7);
+  display:grid;place-items:center;color:#fff;font-size:9px;font-weight:700}
+.menu-item{position:relative;padding:4px 9px;border-radius:4px;color:var(--fg-2);cursor:default;font-size:12.5px}
+.menu-item:hover,.menu-item.open{background:var(--bg-3);color:var(--fg)}
+.menu-right{margin-left:auto;display:flex;align-items:center;gap:8px;padding-right:4px}
+.palette-hint{display:flex;align-items:center;gap:6px;color:var(--fg-3);font-size:11.5px;
+  border:1px solid var(--bd);border-radius:20px;padding:2px 9px 2px 8px;cursor:pointer}
+.palette-hint:hover{color:var(--fg-2);border-color:var(--bd-2)}
+
+.dropdown{position:fixed;z-index:900;min-width:212px;background:var(--bg-1);border:1px solid var(--bd-2);
+  border-radius:8px;box-shadow:var(--shadow);padding:5px;display:none}
+.dropdown.show{display:block}
+.dd-row{display:flex;align-items:center;gap:10px;padding:6px 9px;border-radius:5px;cursor:default;white-space:nowrap}
+.dd-row:hover{background:var(--ac);color:#fff}
+.dd-row:hover .dd-key{color:rgba(255,255,255,.85)}
+.dd-row.disabled{opacity:.4}
+.dd-row .dd-title{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.dd-key{color:var(--fg-3);font-size:11px;font-family:var(--mono);letter-spacing:-.2px;flex:none;margin-left:auto}
+.dd-check{width:12px;color:var(--ac);font-size:11px}
+.dd-row:hover .dd-check{color:#fff}
+.dd-sep{height:1px;background:var(--bd);margin:5px 7px}
+
+/* 二级菜单：独立浮层向右展开，主菜单保持不动（不再把整块内容替换掉） */
+.submenu{position:fixed;z-index:910;min-width:196px;max-width:min(380px,92vw);background:var(--bg-1);
+  border:1px solid var(--bd-2);border-radius:8px;box-shadow:var(--shadow);padding:5px;display:none}
+.submenu.show{display:block}
+.dd-row.has-sub .dd-title{flex:1}
+.dd-row .dd-arrow{font-size:10px;color:var(--fg-3);flex:none;margin-left:6px;opacity:.8}
+.dd-row.has-sub.open,.dd-row.has-sub:hover{background:var(--ac);color:#fff}
+.dd-row.has-sub.open .dd-arrow,.dd-row.has-sub:hover .dd-arrow{color:rgba(255,255,255,.9)}
+
+/* ============================================================ 边栏 */
+.sidebar{width:260px;flex:none;display:flex;flex-direction:column;background:var(--bg-1);
+  border-right:1px solid var(--bd);min-width:0}
+.sidebar.dock-right{border-right:0;border-left:1px solid var(--bd);order:2}
+.sidebar.hidden{display:none}
+.sb-head{display:flex;align-items:center;gap:2px;padding:5px 6px 0;flex:none}
+.sb-tab{padding:5px 9px;border-radius:5px 5px 0 0;color:var(--fg-3);font-size:12px;position:relative}
+.sb-tab:hover{color:var(--fg-2)}
+.sb-tab.active{color:var(--fg);background:var(--bg-0)}
+.sb-tab.active::after{content:"";position:absolute;left:8px;right:8px;bottom:-1px;height:2px;background:var(--ac);border-radius:2px}
+.sb-actions{margin-left:auto;display:flex;gap:2px;padding-bottom:4px}
+.icon-btn{width:24px;height:24px;border-radius:5px;display:grid;place-items:center;color:var(--fg-3);font-size:13px}
+.icon-btn:hover{background:var(--bg-3);color:var(--fg)}
+/* 面板右上角：这条横线是「最小化（隐藏）」，真正的关闭才用 ✕ */
+.min-btn:hover{background:var(--bg-3);color:var(--fg)}
+.min-btn .dash{display:block;width:10px;height:1.5px;border-radius:2px;background:currentColor}
+.sb-body{flex:1;min-height:0;display:flex;flex-direction:column;background:var(--bg-0)}
+.sb-search{padding:7px 8px;flex:none;position:relative}
+.sb-search input{width:100%;padding:5px 8px 5px 26px;font-size:12px;background:var(--bg-1)}
+.sb-search .mag{position:absolute;left:16px;top:50%;transform:translateY(-50%);color:var(--fg-3);font-size:11px}
+
+.tree{flex:1;overflow:auto;padding:2px 6px 12px}
+.tree-group{display:flex;align-items:center;gap:5px;padding:4px 6px;border-radius:5px;color:var(--fg-2);
+  font-size:12px;cursor:default;user-select:none}
+.tree-group:hover{background:var(--bg-3)}
+.tree-group .caret{width:10px;font-size:9px;color:var(--fg-3);transition:transform .12s}
+.tree-group.closed .caret{transform:rotate(-90deg)}
+.tree-group .gname{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tree-group .gcount{font-size:10.5px;color:var(--fg-3)}
+.tree-children.closed{display:none}
+.conn{display:flex;align-items:center;gap:7px;padding:4px 6px 4px 20px;border-radius:5px;cursor:default;
+  font-size:12.5px;color:var(--fg)}
+.conn:hover{background:var(--bg-3)}
+.conn.active{background:var(--ac-soft)}
+.conn .dot{width:7px;height:7px;border-radius:50%;flex:none;box-shadow:0 0 0 3px rgba(255,255,255,.04)}
+.conn .cname{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.conn .chost{color:var(--fg-3);font-size:11px;font-family:var(--mono)}
+.conn .live{width:6px;height:6px;border-radius:50%;background:var(--ok);flex:none}
+.tree-new{padding:4px 20px;color:var(--fg-3);font-size:12px;border-radius:5px}
+.tree-new:hover{background:var(--bg-3);color:var(--fg-2)}
+
+/* 会话列表 */
+.sess{display:flex;align-items:center;gap:7px;padding:5px 7px;border-radius:5px;cursor:default;font-size:12.5px}
+.sess:hover{background:var(--bg-3)}
+.sess.active{background:var(--ac-soft)}
+.sess input[type=checkbox]{width:13px;height:13px;accent-color:var(--ac);margin:0;flex:none;cursor:pointer}
+.sess .sdot{width:7px;height:7px;border-radius:50%;flex:none}
+.sess .sname{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sess .stag{font-size:10.5px;color:var(--fg-3);font-family:var(--mono)}
+.sess .sx{color:var(--fg-3);font-size:12px;opacity:0;padding:0 2px}
+.sess:hover .sx{opacity:1}
+
+/* SFTP */
+.sftp-path{display:flex;align-items:center;gap:6px;padding:6px 8px;border-bottom:1px solid var(--bd);flex:none}
+.sftp-path .crumb{flex:1;min-width:0;font-family:var(--mono);font-size:11.5px;color:var(--fg-2);
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.filelist{flex:1;overflow:auto;padding:2px 4px}
+.frow{display:grid;grid-template-columns:16px 1fr 62px;gap:6px;align-items:center;padding:4px 6px;
+  border-radius:4px;font-size:12px;cursor:default}
+.frow:hover{background:var(--bg-3)}
+.frow .ficon{font-size:11px;color:var(--fg-3)}
+.frow .fname{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.frow .fsize{text-align:right;color:var(--fg-3);font-family:var(--mono);font-size:10.5px}
+.frow.dir .fname{color:var(--c12)}
+.transfers{border-top:1px solid var(--bd);flex:none;max-height:132px;overflow:auto;padding:4px 6px}
+.tr-head{display:flex;align-items:center;gap:6px;font-size:11px;color:var(--fg-3);padding:2px 2px 5px}
+.tr-head .tcount{background:var(--bg-3);border-radius:9px;padding:0 6px;font-family:var(--mono);font-size:10px}
+.tr{padding:4px 2px}
+.tr .tr-top{display:flex;align-items:center;gap:6px;font-size:11px;color:var(--fg-2)}
+.tr .tr-name{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-family:var(--mono);font-size:10.5px}
+.tr .bar{height:3px;background:var(--bg-4);border-radius:2px;margin-top:4px;overflow:hidden}
+.tr .bar i{display:block;height:100%;background:var(--ac);border-radius:2px;transition:width .4s linear}
+.tr.done .bar i{background:var(--ok)}
+
+/* 折叠后的边栏把手 */
+.side-rail{width:12px;flex:none;background:var(--bg-1);border-right:1px solid var(--bd);position:relative;display:none}
+.side-rail.show{display:block}
+.side-rail button{position:absolute;top:50%;left:-1px;transform:translateY(-50%);width:13px;height:46px;
+  background:var(--bg-3);border:1px solid var(--bd-2);border-left:0;border-radius:0 4px 4px 0;color:var(--fg-3);font-size:9px}
+
+.resizer{width:4px;flex:none;cursor:col-resize;background:transparent;position:relative;z-index:5}
+.resizer:hover{background:var(--ac-soft)}
+.resizer.drag{background:var(--ac)}
+
+/* ============================================================ 标签条 */
+.tabbar{height:var(--tab-h);display:flex;align-items:flex-end;gap:2px;padding:0 6px;
+  background:var(--bg-1);border-bottom:1px solid var(--bd);flex:none;overflow-x:auto;overflow-y:hidden}
+.tabbar::-webkit-scrollbar{height:0}
+.tab{display:flex;align-items:center;gap:7px;height:28px;padding:0 8px 0 10px;border-radius:6px 6px 0 0;
+  color:var(--fg-2);font-size:12.5px;cursor:default;position:relative;max-width:210px;flex:none;
+  border:1px solid transparent;border-bottom:0;margin-bottom:-1px}
+.tab:hover{background:var(--bg-2);color:var(--fg)}
+.tab.active{background:var(--bg-0);color:var(--fg);border-color:var(--bd);border-bottom:1px solid var(--bg-0)}
+.tab.active::before{content:"";position:absolute;left:0;right:0;top:0;height:2px;background:var(--ac);border-radius:2px 2px 0 0}
+.tab .tdot{width:7px;height:7px;border-radius:50%;flex:none;position:relative}
+/* 有新输出的提示点：叠在连接状态点右下角，绝对定位，不参与布局、不改标签宽度 */
+.tab .tdot.act::after{content:"";position:absolute;right:-3.5px;bottom:-3.5px;width:5px;height:5px;border-radius:50%;
+  background:var(--ac);box-shadow:0 0 0 1.5px var(--bg-0);animation:pulse 1.6s infinite}
+.tab:hover .tdot.act::after{box-shadow:0 0 0 1.5px var(--bg-2)}
+.tab .tname{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.25}}
+.tab .tx{width:16px;height:16px;border-radius:4px;display:grid;place-items:center;font-size:12px;color:var(--fg-3);opacity:0}
+.tab:hover .tx,.tab.active .tx{opacity:1}
+.tab .tx:hover{background:var(--bg-4);color:var(--fg)}
+.tab-add{width:26px;height:26px;border-radius:5px;display:grid;place-items:center;color:var(--fg-3);font-size:15px;flex:none;margin-bottom:2px}
+.tab-add:hover{background:var(--bg-3);color:var(--fg)}
+.tab.dragover{border-left:2px solid var(--ac)}
+.slot.drag-over{outline:2px dashed var(--ac);outline-offset:-2px}
+/* 把标签拖到分屏的四条边 → 就地切分（等价 VSCode 的 Split Left / Right / Up / Down） */
+.dz-hint{position:absolute;display:none;z-index:6;pointer-events:none;
+  border:2px dashed var(--ac);background:var(--ac-drop);border-radius:3px;
+  align-items:center;justify-content:center}
+.slot[data-dropzone] .dz-hint{display:flex}
+.slot[data-dropzone="left"] .dz-hint{left:0;top:0;bottom:0;width:50%}
+.slot[data-dropzone="right"] .dz-hint{right:0;top:0;bottom:0;width:50%}
+.slot[data-dropzone="up"] .dz-hint{left:0;right:0;top:0;height:50%}
+.slot[data-dropzone="down"] .dz-hint{left:0;right:0;bottom:0;height:50%}
+.dz-pill{font-size:11.5px;font-weight:600;letter-spacing:.6px;color:#fff;
+  background:var(--ac);border-radius:999px;padding:3px 10px;white-space:nowrap;
+  box-shadow:0 2px 10px rgba(0,0,0,.35)}
+.slot[data-dropzone="left"] .dz-pill::after{content:"向左分屏  ←"}
+.slot[data-dropzone="right"] .dz-pill::after{content:"向右分屏  →"}
+.slot[data-dropzone="up"] .dz-pill::after{content:"向上分屏  ↑"}
+.slot[data-dropzone="down"] .dz-pill::after{content:"向下分屏  ↓"}
+
+/* ============================================================ 窗格与终端 */
+.panes{flex:1;min-height:0;display:grid;gap:1px;background:var(--bd);padding:1px;position:relative}
+.panes[data-count="1"]{grid-template-columns:1fr}
+.panes[data-count="2"][data-split="row"]{grid-template-columns:1fr 1fr}
+.panes[data-count="2"][data-split="col"]{grid-template-rows:1fr 1fr}
+.panes[data-count="3"]{grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr}
+.panes[data-count="3"] .pane:nth-child(3){grid-column:1/-1}
+.panes[data-count="4"]{grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr}
+.pane{display:flex;flex-direction:column;min-width:0;min-height:0;background:var(--t-bg);position:relative;
+  outline:1px solid transparent;outline-offset:-1px}
+.pane.focused{outline-color:var(--ac)}
+.pane-head{height:24px;display:flex;align-items:center;gap:6px;padding:0 8px;flex:none;
+  background:color-mix(in srgb,var(--t-bg) 88%,#fff 12%);border-bottom:1px solid rgba(128,128,128,.16);
+  font-size:11px;color:var(--t-fg);opacity:.62}
+.pane.focused .pane-head{opacity:.95}
+.pane-head .pdot{width:6px;height:6px;border-radius:50%}
+.pane-head .pname{font-family:var(--mono);font-size:10.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pane-head .pidx{margin-left:auto;font-family:var(--mono);font-size:10px;opacity:.7}
+.term{flex:1;min-height:0;overflow:auto;padding:6px 10px 10px;font-family:var(--mono);
+  font-size:13px;line-height:1.36;white-space:pre;cursor:text;color:var(--t-fg)}
+.term .ln{min-height:1.36em}
+.term ::selection{background:var(--t-sel)}
+.cursor{display:inline-block;width:7.5px;height:1.05em;background:var(--t-cursor);vertical-align:-2px;
+  animation:blink 1.1s steps(1) infinite;opacity:.85}
+@keyframes blink{0%,49%{opacity:.85}50%,100%{opacity:0}}
+.t-red{color:var(--c1)} .t-green{color:var(--c2)} .t-yellow{color:var(--c3)} .t-blue{color:var(--c4)}
+.t-mag{color:var(--c5)} .t-cyan{color:var(--c6)} .t-dim{color:var(--c8)} .t-bright{color:var(--c15)}
+.t-bold{font-weight:600} .t-under{text-decoration:underline}
+mark.find{background:rgba(224,179,65,.42);color:inherit;border-radius:2px}
+mark.find.current{background:var(--ac);color:#fff}
+
+.pane-overlay{position:absolute;inset:0;display:grid;place-items:center;
+  background:color-mix(in srgb,var(--t-bg) 74%,transparent);backdrop-filter:blur(2px);z-index:3}
+.ov-card{background:var(--bg-1);border:1px solid var(--bd-2);border-radius:10px;padding:18px 22px;
+  box-shadow:var(--shadow);text-align:center;max-width:340px}
+.ov-card .ov-title{font-size:13px;font-weight:600;margin-bottom:6px;color:var(--fg)}
+.ov-card .ov-desc{font-size:12px;color:var(--fg-2);line-height:1.6;margin-bottom:14px}
+.ov-card .ov-code{font-family:var(--mono);font-size:11px;color:var(--fg-3);margin-top:8px}
+.spin{width:22px;height:22px;border:2px solid var(--bd-2);border-top-color:var(--ac);border-radius:50%;
+  margin:0 auto 12px;animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.btn{display:inline-flex;align-items:center;gap:6px;padding:6px 13px;border-radius:var(--r);
+  border:1px solid var(--bd-2);background:var(--bg-2);color:var(--fg);font-size:12.5px}
+.btn:hover{background:var(--bg-3);border-color:var(--fg-3)}
+.btn.primary{background:var(--ac);border-color:var(--ac);color:#fff}
+.btn.primary:hover{filter:brightness(1.1);background:var(--ac)}
+.btn.danger{background:transparent;border-color:var(--err);color:var(--err)}
+.btn.danger:hover{background:rgba(229,83,75,.12)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+
+/* 查找条 */
+.findbar{position:absolute;top:30px;right:14px;z-index:8;display:none;align-items:center;gap:5px;
+  background:var(--bg-1);border:1px solid var(--bd-2);border-radius:8px;padding:5px 6px;box-shadow:var(--shadow)}
+.findbar.show{display:flex}
+.findbar input{width:170px;padding:3px 7px;font-size:12px;background:var(--bg-2)}
+.findbar .fcount{font-size:11px;color:var(--fg-3);font-family:var(--mono);min-width:44px;text-align:center}
+.findbar .icon-btn{width:22px;height:22px;font-size:11px}
+.findbar .case{font-size:10.5px;padding:2px 5px;border-radius:4px;border:1px solid var(--bd-2);color:var(--fg-3)}
+.findbar .case.on{background:var(--ac-soft);border-color:var(--ac);color:var(--ac)}
+
+/* ============================================================ 快捷命令胶囊（快捷命令工具栏内使用） */
+.tb-scroll{display:flex;gap:6px;overflow-x:auto;overflow-y:hidden;flex:1;scrollbar-width:none}
+.tb-scroll::-webkit-scrollbar{height:0}
+.qcmd{display:inline-flex;align-items:center;gap:5px;white-space:nowrap;padding:4px 10px;border-radius:14px;
+  border:1px solid var(--bd-2);background:var(--bg-2);font-size:12px;color:var(--fg-2)}
+.qcmd:hover{background:var(--bg-3);color:var(--fg);border-color:var(--fg-3)}
+.qcmd.danger{border-color:rgba(229,83,75,.45)}
+.qcmd .warn-i{color:var(--err);font-size:10px}
+
+/* ============================================================ 状态栏 */
+.statusbar{height:var(--status-h);display:flex;align-items:center;gap:0;padding:0 4px;
+  background:var(--bg-1);border-top:1px solid var(--bd);font-size:11.5px;color:var(--fg-2);flex:none;overflow:hidden}
+.st{display:flex;align-items:center;gap:5px;padding:0 9px;height:100%;white-space:nowrap;position:relative}
+.st.click{cursor:pointer}
+.st.click:hover{background:var(--bg-3);color:var(--fg)}
+.st .dot{width:7px;height:7px;border-radius:50%}
+.st-sep{width:1px;height:12px;background:var(--bd-2);flex:none}
+.st-spacer{flex:1}
+.st b{color:var(--fg);font-weight:500}
+.st .mono{font-family:var(--mono);font-size:10.5px;color:var(--fg-2)}
+.portable-tag{background:var(--warn);color:#231a00;border-radius:3px;padding:0 4px;font-size:10px;font-weight:600}
+
+/* ============================================================ 浮层：命令面板 */
+.scrim{position:fixed;inset:0;background:rgba(8,10,14,.5);z-index:800;display:none}
+.scrim.show{display:block}
+.palette{position:fixed;left:50%;top:14%;transform:translateX(-50%);width:min(640px,88vw);z-index:950;
+  background:var(--bg-1);border:1px solid var(--bd-2);border-radius:10px;box-shadow:var(--shadow);
+  display:none;overflow:hidden}
+.palette.show{display:block}
+.pal-input{display:flex;align-items:center;gap:9px;padding:11px 14px;border-bottom:1px solid var(--bd)}
+.pal-input input{flex:1;border:0;background:transparent;font-size:14px;padding:0}
+.pal-input input:focus{box-shadow:none}
+.pal-input .picon{color:var(--fg-3);font-size:13px}
+.pal-list{max-height:392px;overflow:auto;padding:5px}
+.pal-group{font-size:10.5px;color:var(--fg-3);padding:7px 10px 4px;letter-spacing:.4px}
+.pal-row{display:flex;align-items:center;gap:10px;padding:7px 10px;border-radius:6px;cursor:default}
+.pal-row.sel{background:var(--ac);color:#fff}
+.pal-row.sel .pk,.pal-row.sel .pmeta{color:rgba(255,255,255,.82)}
+.pal-row .picon{width:16px;text-align:center;color:var(--fg-3);font-size:12px}
+.pal-row.sel .picon{color:#fff}
+.pal-row .pt{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pal-row .pmeta{font-size:11px;color:var(--fg-3);font-family:var(--mono)}
+.pal-row .pk{font-size:10.5px;font-family:var(--mono);color:var(--fg-3);border:1px solid currentColor;
+  border-radius:4px;padding:0 5px;opacity:.75}
+.pal-foot{display:flex;gap:14px;padding:7px 12px;border-top:1px solid var(--bd);font-size:11px;color:var(--fg-3)}
+.pal-foot kbd{font-family:var(--mono);font-size:10px;border:1px solid var(--bd-2);border-radius:3px;padding:0 4px}
+
+/* ============================================================ 弹窗 */
+.modal{position:fixed;z-index:960;left:50%;top:50%;transform:translate(-50%,-50%);background:var(--bg-1);
+  border:1px solid var(--bd-2);border-radius:10px;box-shadow:var(--shadow);display:none;flex-direction:column;
+  max-height:86vh;overflow:hidden}
+.modal.show{display:flex}
+.m-head{display:flex;align-items:center;gap:10px;padding:13px 16px;border-bottom:1px solid var(--bd);flex:none}
+.m-title{font-size:13.5px;font-weight:600}
+.m-sub{font-size:11.5px;color:var(--fg-3);font-weight:400}
+.m-x{margin-left:auto;color:var(--fg-3);font-size:15px;width:24px;height:24px;border-radius:5px;display:grid;place-items:center}
+.m-x:hover{background:var(--bg-3);color:var(--fg)}
+.m-body{padding:16px;overflow:auto;flex:1}
+/* 固定高度的弹窗（编辑连接等）：内容区自己滚动，窗口边界不随页签变化 */
+.modal.fixed-h .m-body{display:flex;flex-direction:column;overflow:hidden}
+/* 页签下方的面板容器：吃掉剩余高度，由面板自己去滚动 */
+.e-panes{display:flex;flex-direction:column;flex:1;min-height:0}
+.modal.fixed-h .e-panes > [data-epane]{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden}
+/* 基本页：备注框吃掉剩余高度，底部不留一块空 */
+.modal.fixed-h .e-panes > [data-epane="basic"]{display:flex;flex-direction:column}
+.modal.fixed-h .e-panes > [data-epane="basic"] > .field:last-child{flex:1;display:flex;flex-direction:column;min-height:54px;margin-bottom:0}
+.modal.fixed-h .e-panes > [data-epane="basic"] > .field:last-child textarea{flex:1;resize:none;min-height:44px}
+/* 高级页：分类框撑满，只有右侧属性行滚动 */
+.modal.fixed-h .e-panes > [data-epane="advanced"]{display:flex;flex-direction:column;overflow:hidden}
+.modal.fixed-h .e-panes > [data-epane="advanced"] .adv-wrap{flex:1;min-height:0}
+.modal.fixed-h .e-panes > [data-epane="advanced"] .adv-body{overflow-y:auto;overflow-x:hidden}
+/* 隧道页：规则表撑满，说明文字压在底部，不留一块悬空空白 */
+.modal.fixed-h .e-panes > [data-epane="tunnel"]{display:flex;flex-direction:column;overflow:hidden}
+.modal.fixed-h .e-panes > [data-epane="tunnel"] > p{flex:none}
+.modal.fixed-h .e-panes > [data-epane="tunnel"] .rules{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden}
+.modal.fixed-h .e-panes > [data-epane="tunnel"] .rules + .hint{flex:none;margin-top:10px}
+.m-foot{display:flex;justify-content:flex-end;gap:8px;padding:11px 16px;border-top:1px solid var(--bd);flex:none;background:var(--bg-2)}
+
+.field{margin-bottom:13px}
+.field label{display:block;font-size:12px;color:var(--fg-2);margin-bottom:5px}
+.field label .req{color:var(--err);margin-left:2px}
+.field input,.field select,.field textarea{width:100%}
+.field .err-msg{display:none;font-size:11px;color:var(--err);margin-top:4px}
+.field.invalid input,.field.invalid select{border-color:var(--err);box-shadow:0 0 0 3px rgba(229,83,75,.12)}
+.field.invalid .err-msg{display:block}
+.field .hint{font-size:11px;color:var(--fg-3);margin-top:4px;line-height:1.5}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}
+.seg{display:flex;border:1px solid var(--bd-2);border-radius:6px;overflow:hidden}
+.seg button{flex:1;padding:5px 9px;font-size:12px;color:var(--fg-2);background:var(--bg-2);white-space:nowrap}
+.seg button.on{background:var(--ac);color:#fff}
+.tabs-line{display:flex;gap:16px;border-bottom:1px solid var(--bd);margin-bottom:16px}
+.tabs-line button{padding:7px 1px 8px;font-size:12.5px;color:var(--fg-3);position:relative}
+.tabs-line button.on{color:var(--fg)}
+.tabs-line button.on::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:2px;background:var(--ac)}
+.check{display:flex;align-items:flex-start;gap:8px;font-size:12px;color:var(--fg-2);line-height:1.55;cursor:pointer}
+.check input{margin-top:2px;accent-color:var(--ac)}
+.rules{border:1px solid var(--bd);border-radius:6px;overflow:hidden}
+.rules .rh,.rules .rr{display:grid;grid-template-columns:1fr 1fr 1fr 1fr 26px;gap:8px;align-items:center;padding:6px 9px;font-size:11.5px}
+.rules .rh{background:var(--bg-2);color:var(--fg-3);border-bottom:1px solid var(--bd)}
+.rules .rr{border-bottom:1px solid var(--bd)}
+.rules .rr:last-child{border-bottom:0}
+.rules .rr span{font-family:var(--mono);font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.rules .add{padding:7px 9px;font-size:11.5px;color:var(--ac)}
+
+/* 设置 */
+.settings{width:min(880px,94vw);height:min(600px,84vh)}
+.modal.settings .m-body{padding:0;display:flex;flex-direction:column;overflow:hidden}
+.set-body{display:flex;flex:1;min-height:0}
+.set-nav{width:150px;flex:none;border-right:1px solid var(--bd);padding:8px;background:var(--bg-2)}
+.set-nav button{display:flex;width:100%;padding:6px 9px;border-radius:5px;font-size:12.5px;color:var(--fg-2);margin-bottom:2px}
+.set-nav button:hover{background:var(--bg-3)}
+.set-nav button.on{background:var(--ac-soft);color:var(--ac)}
+.set-pane{flex:1;overflow:auto;padding:16px 20px}
+.set-item{padding:11px 0;border-bottom:1px solid var(--bd)}
+.set-item:last-child{border-bottom:0}
+.set-item.flash{background:var(--ac-soft);border-radius:5px;padding-left:8px;margin-left:-8px;transition:background .4s}
+.set-item .si-t{font-size:12.5px;color:var(--fg);margin-bottom:3px;display:flex;align-items:center;gap:7px}
+.set-item .si-d{font-size:11.5px;color:var(--fg-3);line-height:1.6;margin-bottom:7px}
+.set-item .si-c{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.set-item .si-c .val{font-size:12px;color:var(--fg-2);font-family:var(--mono);min-width:44px}
+.set-sec{font-size:11px;color:var(--fg-3);letter-spacing:.5px;margin:18px 0 2px}
+.set-sec:first-child{margin-top:0}
+.swatches{display:flex;gap:7px;flex-wrap:wrap}
+.sw{width:26px;height:26px;border-radius:6px;border:2px solid transparent;cursor:pointer;position:relative}
+.sw.on{border-color:var(--ac);box-shadow:0 0 0 3px var(--ac-soft)}
+.sw span{position:absolute;inset:0;border-radius:4px}
+select.mini{padding:3px 6px;font-size:12px}
+
+/* 快捷键表 */
+.kb-table{width:100%;border-collapse:collapse;font-size:12px}
+.kb-table th{text-align:left;font-weight:400;color:var(--fg-3);font-size:11px;padding:0 8px 7px;border-bottom:1px solid var(--bd)}
+.kb-table td{padding:6px 8px;border-bottom:1px solid var(--bd)}
+.kb-table td:first-child{color:var(--fg)}
+.kb-table td:last-child{text-align:right}
+.kbd-chip{display:inline-flex;gap:4px;align-items:center;font-family:var(--mono);font-size:10.5px;
+  border:1px solid var(--bd-2);border-radius:4px;padding:2px 6px;color:var(--fg-2);cursor:pointer;background:var(--bg-2)}
+.kbd-chip:hover{border-color:var(--ac);color:var(--ac)}
+.kbd-chip.rec{background:var(--ac-soft);border-color:var(--ac);color:var(--ac);min-width:78px;justify-content:center}
+.kbd-chip.none{color:var(--fg-3);border-style:dashed}
+.kbd-chip.add{color:var(--fg-3);border-style:dashed;background:transparent;padding:2px 7px}
+.kbd-chip.add:hover{color:var(--ac);border-color:var(--ac);background:var(--ac-soft)}
+.kbd-chip .kx{font-style:normal;font-size:10px;line-height:1;padding:1px 2px;border-radius:3px;color:var(--fg-3);opacity:.85}
+.kbd-chip .kx:hover{color:var(--err);background:rgba(229,83,75,.14)}
+.kb-cell{display:flex;flex-wrap:wrap;gap:5px;justify-content:flex-end;align-items:center}
+.kb-hint{font-size:11px;color:var(--fg-3);margin-top:8px;line-height:1.6}
+
+/* 连接编辑器：高级项按类别分栏（不做 PuTTY 那种多层树） */
+.adv-wrap{display:flex;border:1px solid var(--bd);border-radius:6px;overflow:hidden;min-height:250px}
+.adv-cats{width:126px;flex:none;background:var(--bg-2);border-right:1px solid var(--bd);padding:6px}
+.adv-cats button{display:block;width:100%;text-align:left;padding:6px 9px;border-radius:5px;
+  font-size:12px;color:var(--fg-2);margin-bottom:2px}
+.adv-cats button:hover{background:var(--bg-3)}
+.adv-cats button.on{background:var(--ac-soft);color:var(--ac)}
+.adv-body{flex:1;min-width:0;padding:10px 14px 12px}
+.adv-note{font-size:11.5px;color:var(--fg-3);line-height:1.6;margin:0 0 8px}
+.adv-row{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:8px 0;border-bottom:1px dashed var(--bd)}
+.adv-row:last-child{border-bottom:0}
+.adv-row .ar-l{min-width:0}
+.adv-row .ar-t{font-size:12px;color:var(--fg)}
+.adv-row .ar-d{font-size:11px;color:var(--fg-3);line-height:1.5;margin-top:2px}
+.adv-row .ar-c{flex:none;display:flex;align-items:center;gap:6px}
+.adv-row .ar-c select,.adv-row .ar-c input[type=text]{width:158px}
+.adv-row .ar-c input[type=text]{padding:4px 7px;font-size:11.5px}
+.adv-row .ar-c input[type=checkbox]{width:14px;height:14px;accent-color:var(--ac);margin:0;cursor:pointer}
+.adv-lock{font-size:11px;color:var(--fg-3);border:1px dashed var(--bd-2);border-radius:4px;padding:2px 8px}
+.adv-inherit{display:flex;align-items:center;gap:7px;font-size:11.5px;color:var(--fg-3);margin-bottom:2px}
+
+/* 说明文档 */
+.doc h3{font-size:12.5px;margin:18px 0 7px;color:var(--fg)}
+.doc h3:first-child{margin-top:0}
+.doc p{font-size:12px;color:var(--fg-2);line-height:1.7;margin:0 0 8px}
+.doc ul{margin:0 0 10px;padding-left:18px;font-size:12px;color:var(--fg-2);line-height:1.75}
+.doc code{font-family:var(--mono);font-size:11px;background:var(--bg-3);padding:1px 4px;border-radius:3px;color:var(--fg)}
+.doc .kv{display:grid;grid-template-columns:96px 1fr;gap:5px 10px;font-size:12px;color:var(--fg-2);margin-bottom:10px}
+.doc .kv b{color:var(--fg-3);font-weight:400}
+
+/* 右键 / toast */
+.ctx{position:fixed;z-index:980;min-width:220px;max-width:min(380px,92vw);background:var(--bg-1);border:1px solid var(--bd-2);
+  border-radius:7px;box-shadow:var(--shadow);padding:4px;display:none}
+.ctx.show{display:block}
+.ctx .dd-row{padding:5px 9px;font-size:12.5px}
+.toasts{position:fixed;right:14px;top:42px;z-index:990;display:flex;flex-direction:column;gap:8px;align-items:flex-end}
+.toast{display:flex;gap:9px;align-items:flex-start;min-width:250px;max-width:400px;background:var(--bg-1);
+  border:1px solid var(--bd-2);border-left:3px solid var(--ac);border-radius:7px;padding:9px 12px;
+  box-shadow:var(--shadow);animation:slideIn .18s ease-out}
+.toast.ok{border-left-color:var(--ok)}
+.toast.err{border-left-color:var(--err)}
+.toast .ti{font-size:12px;flex:1;line-height:1.55}
+.toast .ti b{display:block;font-size:12px;margin-bottom:2px}
+.toast .ti small{color:var(--fg-3);font-size:11px;display:block;line-height:1.5}
+.toast .tcode{font-family:var(--mono);font-size:10px;color:var(--fg-3);margin-top:3px;display:block}
+@keyframes slideIn{from{opacity:0;transform:translateX(14px)}to{opacity:1;transform:none}}
+
+/* ============================================================
+   改版：VSCode 式三面板（左/右/底）+ 分屏格（tab 落在格内）
+   ============================================================ */
+.panel{display:flex;flex-direction:column;background:var(--bg-1);min-width:0;min-height:0;flex:none;overflow:hidden}
+.center{flex:1;min-width:0;display:flex;flex-direction:column;position:relative;background:var(--bg-0)}
+.resizer-h{height:4px;flex:none;cursor:row-resize;background:transparent;position:relative;z-index:5}
+.resizer-h:hover{background:var(--ac-soft)}
+.resizer-h.drag{background:var(--ac)}
+.resizer.hidden,.resizer-h.hidden{display:none}
+.panel.left{width:264px;border-right:1px solid var(--bd)}
+.panel.right{width:264px;border-left:1px solid var(--bd)}
+.panel.bottom{height:190px;border-top:1px solid var(--bd)}
+.panel.hidden{display:none}
+.panel-head{display:flex;align-items:stretch;gap:1px;padding:0 5px;flex:none;
+  background:var(--bg-1);border-bottom:1px solid var(--bd);min-height:31px}
+.pv-tab{display:flex;align-items:center;gap:5px;padding:0 9px;color:var(--fg-3);font-size:12px;
+  white-space:nowrap;position:relative}
+.pv-tab:hover{color:var(--fg-2)}
+.pv-tab.active{color:var(--fg)}
+.pv-tab.active::after{content:"";position:absolute;left:8px;right:8px;bottom:0;height:2px;
+  background:var(--ac);border-radius:2px 2px 0 0}
+.pv-tab .pvi{font-size:11px;opacity:.75}
+.panel-acts{margin-left:auto;display:flex;align-items:center;gap:1px;flex:none}
+.panel-body{flex:1;min-height:0;display:flex;flex-direction:column;background:var(--bg-0);overflow:hidden}
+
+/* 分屏树（VSCode 式任意层嵌套，不再限制格数） */
+.slots{flex:1;min-height:0;display:flex;padding:1px;background:var(--bd);overflow:hidden}
+.split{display:flex;flex:1 1 0;min-width:0;min-height:0;gap:0}
+.split.col{flex-direction:column}
+.split-cell{display:flex;flex:1 1 0;min-width:0;min-height:0}
+.sash{flex:none;background:var(--bd);position:relative;z-index:6}
+.split.row>.sash{width:3px;cursor:col-resize}
+.split.col>.sash{height:3px;cursor:row-resize}
+.sash:hover,.sash.drag{background:var(--ac)}
+.slot{display:flex;flex-direction:column;flex:1 1 auto;min-width:0;min-height:0;background:var(--t-bg);position:relative;
+  outline:1px solid transparent;outline-offset:-1px}
+.slot.focused{outline-color:var(--ac)}
+.slot.onempty{background:var(--bg-0)}
+.slot-bar{height:var(--tab-h);display:flex;align-items:flex-end;gap:2px;padding:0 4px 0 5px;flex:none;
+  background:var(--bg-0);border-bottom:1px solid var(--bd)}
+.slot-tabs{display:flex;align-items:flex-end;gap:2px;flex:1;min-width:0;height:100%;
+  overflow-x:auto;overflow-y:hidden}
+.slot-tabs::-webkit-scrollbar{height:0}
+.slot-tabs .tab{height:26px;font-size:12px;max-width:180px}
+.slot-acts{display:flex;align-items:center;gap:1px;flex:none;padding-bottom:3px}
+.slot-bar .tab-add{width:24px;height:24px;font-size:13px;margin-bottom:0}
+.slot-bar .tab-add svg{display:block}
+.slot-split{color:var(--fg-3)}
+.slot-split:hover{background:var(--bg-3);color:var(--ac)}
+.slot-split:disabled{opacity:.28;cursor:not-allowed;pointer-events:none}
+.slot-x{width:22px;height:22px;border-radius:5px;display:grid;place-items:center;font-size:11px;
+  color:var(--fg-3);flex:none;margin-left:1px}
+.slot-x:hover{background:rgba(229,83,75,.16);color:var(--err)}
+.slot-x:disabled{opacity:.28;cursor:not-allowed}
+.slot-x:disabled:hover{background:none;color:var(--fg-3)}
+.slot-none{font-size:11px;color:var(--fg-3);padding:0 4px 6px;white-space:nowrap}
+.slot-body{flex:1;min-height:0;display:flex;flex-direction:column;position:relative;background:inherit}
+.slot-empty{flex:1;display:grid;place-items:center;background:var(--bg-0);text-align:center;padding:20px}
+.slot-empty .se-t{font-size:12.5px;color:var(--fg-2);margin-bottom:6px}
+.slot-empty .se-d{font-size:11.5px;color:var(--fg-3);line-height:1.75;margin-bottom:13px;max-width:300px}
+.slot-empty .se-acts{display:flex;gap:6px;justify-content:center}
+.slot-tag{position:absolute;right:6px;bottom:4px;font-family:var(--mono);font-size:9.5px;
+  color:var(--t-fg);opacity:.34;pointer-events:none}
+
+/* 工具栏：一条占满整行，停靠顶部或底部；不做 VSCode 面板，也不能并排 */
+.toolbar-dock{display:flex;flex-direction:column;flex:none;background:var(--bg-1);z-index:4}
+.toolbar-dock.top{border-bottom:1px solid var(--bd)}
+.toolbar-dock.bottom{border-top:1px solid var(--bd)}
+.tbar{display:flex;align-items:center;gap:8px;height:36px;padding:0 8px;width:100%;
+  overflow:hidden;border-bottom:1px solid var(--bd)}
+.tbar:last-child{border-bottom:0}
+.toolbar-dock.top .tbar{border-bottom:1px solid var(--bd)}
+.toolbar-dock.top .tbar:last-child{border-bottom:0}
+.tb-name{font-size:11px;color:var(--fg-3);white-space:nowrap;letter-spacing:.3px;flex:none;
+  display:flex;align-items:center;height:14px;padding-right:9px;border-right:1px solid var(--bd)}
+.tb-scroll{display:flex;align-items:center;gap:6px;flex:1;min-width:0;overflow-x:auto;overflow-y:hidden;height:100%}
+.tb-scroll::-webkit-scrollbar{height:0}
+.tb-meta{font-size:11px;color:var(--fg-3);font-family:var(--mono);white-space:nowrap;flex:none;
+  max-width:210px;overflow:hidden;text-overflow:ellipsis}
+.tbar .send-target{display:flex;border:1px solid var(--bd-2);border-radius:5px;overflow:hidden;flex:none;height:24px}
+.tbar .send-target button{padding:0 10px;font-size:11.5px;color:var(--fg-2);background:var(--bg-2);white-space:nowrap}
+.tbar .send-target button:hover{background:var(--bg-3)}
+.tbar .send-target button.on{background:var(--ac);color:#fff}
+.tbar input{flex:1;min-width:110px;padding:3px 8px;font-family:var(--mono);font-size:12px;height:26px}
+.tbar .btn{padding:3px 13px;font-size:12px;flex:none}
+.tb-x{width:22px;height:22px;border-radius:5px;display:grid;place-items:center;font-size:11px;
+  color:var(--fg-3);flex:none}
+.tb-x:hover{background:var(--bg-3);color:var(--fg)}
+/* 解锁后的拖动条：拖它调整工具栏上下顺序 */
+.tb-grip{width:15px;height:24px;border-radius:4px;flex:none;display:grid;place-items:center;
+  cursor:grab;color:var(--fg-3);margin-left:-4px}
+.tb-grip:hover{background:var(--bg-3);color:var(--fg-2)}
+.tb-grip:active{cursor:grabbing}
+.tb-grip::before{content:"";width:9px;height:15px;opacity:.85;
+  background-image:radial-gradient(currentColor 1px,transparent 1.35px);background-size:4.5px 5px}
+.tbar.dragging{opacity:.55;background:var(--bg-2)}
+.tbar.drop-before{box-shadow:inset 0 2px 0 var(--ac)}
+.tbar.drop-after{box-shadow:inset 0 -2px 0 var(--ac)}
+.tb-lock-tip{font-size:10.5px;color:var(--fg-3);white-space:nowrap;flex:none;padding-right:2px}
+
+/* 命令发送 */
+.send-wrap{display:flex;flex-direction:column;height:100%;min-height:0}
+.send-head{display:flex;align-items:center;gap:9px;padding:9px 11px 7px;flex:none;flex-wrap:wrap}
+.send-target{display:flex;border:1px solid var(--bd-2);border-radius:5px;overflow:hidden;flex:none}
+.send-target button{padding:3px 10px;font-size:11.5px;color:var(--fg-2);background:var(--bg-2);white-space:nowrap}
+.send-target button:hover{background:var(--bg-3)}
+.send-target button.on{background:var(--ac);color:#fff}
+.send-meta{font-size:11px;color:var(--fg-3);margin-left:auto;white-space:nowrap;font-family:var(--mono)}
+.send-row{display:flex;gap:7px;padding:0 11px 8px;flex:none}
+.send-row input{flex:1;font-family:var(--mono);font-size:12px}
+.send-log{flex:1;min-height:0;overflow:auto;padding:0 11px 9px;font-size:11px;color:var(--fg-3);
+  font-family:var(--mono);line-height:1.7}
+.send-log .sl-row{display:flex;gap:8px}
+.send-log .sl-time{opacity:.75;flex:none}
+.send-log .sl-tgt{color:var(--fg-2);flex:none}
+.send-log .sl-ok{color:var(--ok)} .send-log .sl-err{color:var(--err)}
+.send-empty{color:var(--fg-3);font-size:11px;padding:3px 0}
+
+/* 快捷命令 / 传输 / 通知 视图 */
+.quick-wrap{padding:9px 11px;overflow:auto;display:flex;flex-wrap:wrap;gap:6px;align-content:flex-start}
+.xfer-wrap{padding:8px 11px;overflow:auto;flex:1}
+.log-wrap{padding:7px 11px;overflow:auto;flex:1;font-size:11.5px}
+.log-row{display:flex;gap:9px;padding:5px 2px;border-bottom:1px solid var(--bd);align-items:flex-start}
+.log-row .lg-t{font-family:var(--mono);font-size:10.5px;color:var(--fg-3);flex:none;padding-top:1px}
+.log-row .lg-m{color:var(--fg-2);line-height:1.55}
+.log-row.ok .lg-m{color:var(--ok)} .log-row.err .lg-m{color:var(--err)}
+.panel-sec{font-size:10.5px;color:var(--fg-3);letter-spacing:.4px;padding:2px 0 7px}
+.dd-head{font-size:10.5px;color:var(--fg-3);padding:5px 9px 3px;letter-spacing:.4px;white-space:nowrap}
+.sess .sbadge{font-family:var(--mono);font-size:10px;color:var(--fg-3);background:var(--bg-3);
+  border-radius:3px;padding:0 4px;flex:none;line-height:15px;text-align:center;min-width:15px}
+.sess.active .sbadge{background:var(--ac);color:#fff}
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- 菜单栏 -->
+  <div class="menubar" id="menubar">
+    <div class="brand"><span class="brand-logo">T</span><span>terminal-tarui</span></div>
+    <div class="menu-right" style="order:9">
+      <button class="icon-btn" id="layLeft" title="左侧面板 Ctrl+Alt+1">▤</button>
+      <button class="icon-btn" id="layBottom" title="底部面板 Ctrl+Alt+2">▬</button>
+      <button class="icon-btn" id="layRight" title="右侧面板 Ctrl+Alt+3">▥</button>
+      <span style="width:1px;height:14px;background:var(--bd-2);margin:0 5px"></span>
+      <button class="palette-hint" id="palHint">⌘ 命令面板 <span style="opacity:.7">Ctrl+Shift+A</span></button>
+    </div>
+  </div>
+
+  <div class="workbench">
+    <!-- 左侧面板：可定制视图 -->
+    <aside class="panel left" id="panelLeft">
+      <div class="panel-head" id="headLeft"></div>
+      <div class="panel-body" id="bodyLeft"></div>
+    </aside>
+    <div class="resizer" id="rzLeft"></div>
+
+    <div class="center" id="center">
+      <!-- 分屏格：每个格自带标签条，格内可放不同标签 -->
+      <div class="slots" id="slots"></div>
+      <div class="findbar" id="findbar">
+        <input id="findInput" placeholder="在回滚区中查找" spellcheck="false">
+        <span class="fcount" id="findCount">0/0</span>
+        <button class="case" id="findCase" title="区分大小写">Aa</button>
+        <button class="icon-btn" id="findPrev" title="上一个">↑</button>
+        <button class="icon-btn" id="findNext" title="下一个">↓</button>
+        <button class="icon-btn" id="findClose" title="关闭">✕</button>
+      </div>
+      <div class="resizer-h" id="rzBottom"></div>
+      <!-- 底部面板 -->
+      <section class="panel bottom" id="panelBottom">
+        <div class="panel-head" id="headBottom"></div>
+        <div class="panel-body" id="bodyBottom"></div>
+      </section>
+    </div>
+
+    <div class="resizer" id="rzRight"></div>
+    <!-- 右侧面板 -->
+    <aside class="panel right hidden" id="panelRight">
+      <div class="panel-head" id="headRight"></div>
+      <div class="panel-body" id="bodyRight"></div>
+    </aside>
+  </div>
+
+  <!-- 工具栏停靠区：命令发送 / 快捷命令，每条占满整行 -->
+  <div class="toolbar-dock bottom" id="toolbars"></div>
+
+  <!-- 状态栏 -->
+  <div class="statusbar" id="statusbar"></div>
+</div>
+
+<div class="scrim" id="scrim"></div>
+<div class="dropdown" id="dropdown"></div>
+<div class="submenu" id="submenu"></div>
+<div class="ctx" id="ctx"></div>
+<div class="toasts" id="toasts"></div>
+
+<!-- 命令面板 -->
+<div class="palette" id="palette">
+  <div class="pal-input">
+    <span class="picon">⌘</span>
+    <input id="palInput" placeholder="搜索动作、连接、快捷命令或设置项…" spellcheck="false">
+  </div>
+  <div class="pal-list" id="palList"></div>
+  <div class="pal-foot">
+    <span><kbd>↑</kbd><kbd>↓</kbd> 选择</span>
+    <span><kbd>Enter</kbd> 执行</span>
+    <span><kbd>Esc</kbd> 关闭</span>
+    <span style="margin-left:auto" id="palHintText"></span>
+  </div>
+</div>
+
+<!-- 通用弹窗 -->
+<div class="modal" id="modal">
+  <div class="m-head">
+    <div><div class="m-title" id="mTitle">标题</div><div class="m-sub" id="mSub"></div></div>
+    <button class="m-x" id="mClose">✕</button>
+  </div>
+  <div class="m-body" id="mBody"></div>
+  <div class="m-foot" id="mFoot"></div>
+</div>
+
+<script>
+"use strict";
+/* ================================================================
+   0. 工具
+   ================================================================ */
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
+const esc = s => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+const pad2 = n => String(n).padStart(2, "0");
+const now = () => { const d = new Date(); return pad2(d.getHours()) + ":" + pad2(d.getMinutes()) + ":" + pad2(d.getSeconds()); };
+
+/* ================================================================
+   1. 数据（全部为原型内置假数据）
+   ================================================================ */
+const GROUPS = [
+  { id: "g1", name: "生产环境", open: true, children: [
+    { id: "c1", name: "web-01", host: "10.10.2.11", user: "deploy", color: "#e5534b", known: true },
+    { id: "c2", name: "web-02", host: "10.10.2.12", user: "deploy", color: "#e5534b", known: true },
+    { id: "g1a", name: "数据库", open: true, children: [
+      { id: "c3", name: "db-master", host: "10.10.3.21", user: "root", color: "#e0b341", known: true },
+      { id: "c4", name: "db-slave", host: "10.10.3.22", user: "root", color: "#e0b341", known: false }
+    ]}
+  ]},
+  { id: "g2", name: "测试环境", open: true, children: [
+    { id: "c5", name: "stage-app", host: "172.16.4.8", user: "ubuntu", color: "#43b581", known: true },
+    { id: "c6", name: "stage-db", host: "172.16.4.9", user: "ubuntu", color: "#43b581", known: false }
+  ]},
+  { id: "g3", name: "本地与跳板", open: false, children: [
+    { id: "c7", name: "bastion", host: "203.0.113.7:2222", user: "ops", color: "#4c9aff", known: true }
+  ]}
+];
+
+const QUICK_CMDS = [
+  { id: "q1", name: "重启 nginx", content: "sudo systemctl restart nginx && systemctl is-active nginx", danger: false },
+  { id: "q2", name: "查看错误日志", content: "sudo tail -n 100 /var/log/nginx/error.log", danger: false },
+  { id: "q3", name: "tail 应用日志", content: "tail -f /var/log/app/app.log", danger: false },
+  { id: "q4", name: "磁盘占用", content: "df -h && du -sh /var/log/* | sort -h | tail -n 10", danger: false },
+  { id: "q5", name: "清理旧日志", content: "sudo find /var/log -name '*.gz' -mtime +30 -delete", danger: true },
+  { id: "q6", name: "进程 Top10", content: "ps -eo pid,ppid,cmd,%mem,%cpu --sort=-%cpu | head -n 11", danger: false },
+  { id: "q7", name: "容器状态", content: "docker compose ps", danger: false },
+  { id: "q8", name: "发布回滚", content: "cd /opt/app && ./deploy.sh rollback --to previous", danger: true }
+];
+
+const TERM_THEMES = {
+  graphite: { name: "石墨", bg: "#17191d", fg: "#c9d1d9", cur: "#7ec7ff", sel: "rgba(76,154,255,.28)",
+    ansi: ["#3b4048","#e5534b","#4caf6d","#d6a542","#4c9aff","#b07ce8","#39b7b7","#c9d1d9",
+           "#6b7683","#ff7b72","#7ee787","#f2cc60","#79c0ff","#d2a8ff","#56d4dd","#ffffff"] },
+  midnight: { name: "午夜蓝", bg: "#0e1620", fg: "#c3d2e2", cur: "#66b2ff", sel: "rgba(102,178,255,.3)",
+    ansi: ["#2b3644","#e05a5a","#4caf7d","#d9b44a","#5aa9ff","#b98ce6","#3fb6c4","#c3d2e2",
+           "#5a6b7d","#ff8a80","#82d9a8","#f5d67b","#8cc4ff","#d3b0ff","#6fd6e3","#ffffff"] },
+  forest: { name: "青灰", bg: "#111d19", fg: "#cfe0d7", cur: "#7fd6b5", sel: "rgba(127,214,181,.28)",
+    ansi: ["#2c3b35","#e06b60","#5fbd8a","#d4b45e","#6fb2d9","#b28cd4","#58bdb2","#cfe0d7",
+           "#63756c","#ff8f85","#8ee0ac","#e8cf83","#8fcbe8","#cbb0ea","#7fd3c9","#ffffff"] },
+  sand: { name: "暖砂", bg: "#1b1812", fg: "#ded5bd", cur: "#e8c477", sel: "rgba(232,196,119,.28)",
+    ansi: ["#3a3428","#df6b5c","#7cb36a","#d9b066","#7aa8c9","#b08cc9","#5fbfb5","#ded5bd",
+           "#6d6553","#f08b7c","#96cd84","#efc97e","#97c2df","#c8a8de","#7fd6cb","#fffdf5"] },
+  paper: { name: "纸白", bg: "#fbfbf8", fg: "#2c3239", cur: "#1a73e8", sel: "rgba(26,115,232,.18)",
+    ansi: ["#3b4048","#c0392b","#2b7a3d","#9c6f0a","#1a5fb4","#7a3fa8","#0f6f74","#2c3239",
+           "#7b838c","#d94a3d","#35964c","#b58515","#2b74cc","#8f56bd","#178a90","#111418"] },
+  daylight: { name: "日光", bg: "#ffffff", fg: "#24292f", cur: "#0969da", sel: "rgba(9,105,218,.16)",
+    ansi: ["#57606a","#cf222e","#116329","#7d4e00","#0969da","#8250df","#1b7c83","#24292f",
+           "#6e7781","#a40e26","#1a7f37","#9a6700","#218bff","#a475f9","#3192aa","#000000"] }
+};
+
+/* ================================================================
+   2. 运行态
+   ================================================================ */
+const S = {
+  uiTheme: "dark",
+  zoom: 100,
+  termTheme: "graphite",
+  /* VSCode 式三面板：每块面板持有若干视图，视图可切换、移动、隐藏 */
+  panels: {
+    left:   { visible: true,  views: ["conn", "sess", "files"],       active: "conn",  size: 264 },
+    right:  { visible: false, views: ["xfer"],                        active: "xfer",  size: 250 },
+    bottom: { visible: false, views: ["sendlog", "log"],              active: "sendlog", size: 180 }
+  },
+  /* 工具栏：每条占满整行，可停靠顶部或底部（命令发送、快捷命令） */
+  toolbars: { send: true, quick: true, dock: "bottom", order: ["quick", "send"], locked: true },
+  /* 分屏树：任意层嵌套，叶子是 group（一组标签），不再限制格数 */
+  layout: null,
+  slots: [],          // 叶子缓存（按渲染顺序），结构变化后由 syncLayout 重建
+  activeSlot: null,
+  tabs: [],
+  seq: 1,
+  connSearch: "",
+  collapsedGroups: new Set(),
+  sendTarget: "current",     // current | all
+  sendDraft: "",
+  sendLog: [],
+  notices: [],
+  find: { open: false, q: "", ci: false, idx: 0, count: 0 },
+  palette: { open: false, items: [], sel: 0 },
+  transfers: [],
+  sftpPath: "/var/www/app",
+  quickEditTarget: null,
+  showTabClose: true        // 标签右侧关闭叉是否显示；隐藏后仍可中键、Ctrl+Shift+W、右键关闭（FR-012）
+};
+
+const PANES = {};   // id -> pane
+
+/* ================================================================
+   3. 终端假内容
+   ================================================================ */
+function linesWeb(host, user) {
+  return [
+    `<span class="t-dim">Last login: Wed Nov 19 09:12:41 2026 from 10.10.0.5</span>`,
+    `<span class="t-green">${user}@${host}</span>:<span class="t-blue">~</span>$ systemctl status nginx --no-pager`,
+    `<span class="t-green">●</span> nginx.service - A high performance web server and a reverse proxy server`,
+    `     Loaded: loaded (/lib/systemd/system/nginx.service; <span class="t-green">enabled</span>; preset: enabled)`,
+    `     Active: <span class="t-green">active (running)</span> since Wed 2026-11-19 08:41:07 CST; 32min ago`,
+    `       Docs: man:nginx(8)`,
+    `   Main PID: 1187 (nginx)`,
+    `      Tasks: 3 (limit: 4915)`,
+    `     Memory: 8.2M`,
+    `        CPU: 42ms`,
+    `     CGroup: /system.slice/nginx.service`,
+    `             ├─1187 "nginx: master process /usr/sbin/nginx -g daemon on; master_process on;"`,
+    `             ├─<span class="t-cyan">1188</span> "nginx: worker process"`,
+    `             └─<span class="t-cyan">1189</span> "nginx: worker process"`,
+    ``,
+    `<span class="t-dim">Nov 19 15:18:02 web-01 systemd[1]: Reloading nginx...</span>`,
+    `<span class="t-dim">Nov 19 15:18:02 web-01 nginx[1204]: signal process started</span>`,
+    ``,
+    `<span class="t-green">${user}@${host}</span>:<span class="t-blue">~</span>$ tail -n 3 /var/log/nginx/access.log`,
+    `10.10.0.31 - - [19/Nov/2026:15:21:02 +0800] "GET /api/v1/health HTTP/1.1" <span class="t-green">200</span> 21 "-" "kube-probe/1.28"`,
+    `10.10.0.44 - - [19/Nov/2026:15:21:07 +0800] "POST /api/v1/orders HTTP/1.1" <span class="t-green">201</span> 842 "-" "Mozilla/5.0"`,
+    `10.10.0.19 - - [19/Nov/2026:15:21:11 +0800] "GET /assets/app.7f3c.js HTTP/1.1" <span class="t-green">200</span> 18234 "-" "Mozilla/5.0"`,
+    ``,
+    `<span class="t-green">${user}@${host}</span>:<span class="t-blue">~</span>$ <span class="cursor"></span>`
+  ];
+}
+
+function linesDb(host, user) {
+  return [
+    `<span class="t-dim">Welcome to Ubuntu 22.04.4 LTS (GNU/Linux 5.15.0-119-generic x86_64)</span>`,
+    ``,
+    ` * Documentation:  https://help.ubuntu.com`,
+    ` * Management:     https://landscape.canonical.com`,
+    ` * Support:        https://ubuntu.com/pro`,
+    ``,
+    `<span class="t-dim">  System load:  0.14               Processes:             213</span>`,
+    `<span class="t-dim">  Usage of /:   61.3% of 78.21GB   Users logged in:       1</span>`,
+    `<span class="t-dim">  Memory usage: 43%                IPv4 address for eth0: 10.10.3.21</span>`,
+    ``,
+    `<span class="t-yellow">Last login: Wed Nov 19 08:55:10 2026 from 10.10.0.5</span>`,
+    `<span class="t-red t-bold">${user}@${host}</span>:<span class="t-blue">~</span># mysql -uroot -p -e "show database status" 2>/dev/null || echo "--"`,
+    `+--------------+-----------+-----------+`,
+    `| Variable     | Value     | Unit      |`,
+    `+--------------+-----------+-----------+`,
+    `| Threads_conn | 42        | -         |`,
+    `| Uptime       | 2761432   | s         |`,
+    `| QPS          | 318.4     | q/s       |`,
+    `+--------------+-----------+-----------+`,
+    ``,
+    `<span class="t-red t-bold">${user}@${host}</span>:<span class="t-blue">~</span># <span class="cursor"></span>`
+  ];
+}
+
+function linesApp(host, user) {
+  return [
+    `<span class="t-dim">Last login: Wed Nov 19 14:02:55 2026 from 172.16.4.1</span>`,
+    `<span class="t-green">${user}@${host}</span>:<span class="t-blue">/opt/app</span>$ docker compose ps`,
+    `NAME                IMAGE                     COMMAND                  SERVICE   CREATED        STATUS                   PORTS`,
+    `app-api-1           registry/app:2.8.4        "node dist/main.js"      api       2 hours ago    <span class="t-green">Up 2 hours (healthy)</span>   0.0.0.0:3000->3000/tcp`,
+    `app-worker-1        registry/app:2.8.4        "node dist/worker.js"    worker    2 hours ago    <span class="t-green">Up 2 hours</span>             `,
+    `app-redis-1         redis:7.2-alpine          "docker-entrypoint.s…"   redis     2 hours ago    <span class="t-green">Up 2 hours</span>             6379/tcp`,
+    ``,
+    `<span class="t-green">${user}@${host}</span>:<span class="t-blue">/opt/app</span>$ git log --oneline -n 3`,
+    `<span class="t-yellow">a91f3c2</span> (HEAD -> main, tag: v2.8.4) fix(order): 修正退款金额计算精度`,
+    `<span class="t-yellow">7d20b11</span> feat(order): 支持部分退款`,
+    `<span class="t-yellow">c4e9a03</span> chore: 升级依赖至 2.8.x`,
+    ``,
+    `<span class="t-green">${user}@${host}</span>:<span class="t-blue">/opt/app</span>$ <span class="cursor"></span>`
+  ];
+}
+
+/* ================================================================
+   4. 主题
+   ================================================================ */
+function setUiTheme(mode, silent) {
+  S.uiTheme = mode;
+  const dark = mode === "dark" ? true
+    : mode === "light" ? false
+    : window.matchMedia("(prefers-color-scheme: dark)").matches;
+  document.documentElement.dataset.theme = dark ? "dark" : "light";
+  renderMenus();
+  if (!silent) notify(mode === "auto" ? "界面主题：跟随系统" : "界面主题：" + (dark ? "暗色" : "亮色"), "ok");
+  persistLine();
+}
+
+function setTermTheme(id, silent) {
+  S.termTheme = id;
+  const t = TERM_THEMES[id];
+  const r = document.documentElement.style;
+  r.setProperty("--t-bg", t.bg);
+  r.setProperty("--t-fg", t.fg);
+  r.setProperty("--t-cursor", t.cur);
+  r.setProperty("--t-sel", t.sel);
+  t.ansi.forEach((c, i) => r.setProperty("--c" + i, c));
+  renderPanes();
+  renderStatus();
+  if (!silent) notify("终端主题：" + t.name, "ok");
+}
+
+function setZoom(v) {
+  S.zoom = v;
+  document.body.style.zoom = v / 100;
+  renderStatus();
+  notify("界面缩放：" + v + "%（终端字号不受影响）", "ok");
+}
+
+/* ================================================================
+   5. 会话 / 标签 / 窗格模型
+   ================================================================ */
+function newPane(opts) {
+  const id = "p" + (S.seq++);
+  const pane = Object.assign({
+    id, sessionId: "s" + S.seq++, title: "", host: "", user: "",
+    state: "connecting", encoding: "UTF-8", rtt: 11, tunnels: [],
+    lines: [], variant: "web", cols: 100, rows: 30
+  }, opts);
+  PANES[id] = pane;
+  return pane;
+}
+
+function defaultTunnels(kind) {
+  if (kind === "db") return [
+    { type: "L", bind: "127.0.0.1:13306", target: "127.0.0.1:3306", ok: true },
+    { type: "L", bind: "127.0.0.1:16379", target: "127.0.0.1:6379", ok: true }
+  ];
+  if (kind === "db-slave") return [
+    { type: "L", bind: "127.0.0.1:13307", target: "127.0.0.1:3306", ok: false }
+  ];
+  return [];
+}
+
+function makePaneFor(conn, variant) {
+  const host = conn.name, user = conn.user || "root";
+  const v = variant || (conn.name.indexOf("db") === 0 ? "db" : conn.name.indexOf("stage") === 0 ? "app" : "web");
+  const pane = newPane({
+    title: host, host, user, variant: v, state: "connected",
+    tunnels: defaultTunnels(v === "db" && conn.name === "db-slave" ? "db-slave" : v),
+    lines: v === "db" ? linesDb(host, user) : v === "app" ? linesApp(host, user) : linesWeb(host, user)
+  });
+  return pane;
+}
+
+function newTab(conn, opts) {
+  const o = opts || {};
+  const pane = o.pane || makePaneFor(conn);
+  const tab = {
+    id: "t" + (S.seq++),
+    title: conn.name,
+    connId: conn.id,
+    state: "connected",
+    activity: false,
+    panes: [pane.id]
+  };
+  S.tabs.push(tab);
+  const g = slotById(o.slot) || activeSlot() || S.slots[0];
+  if (g) { g.tabs.push(tab.id); g.active = tab.id; S.activeSlot = g.id; }
+  if (o.silent) tab.activity = true;
+  renderAll();
+  return tab;
+}
+
+/* ---- 分屏树：leaf = group（一组标签），branch = split（row/col + 若干孩子） ----
+   VSCode 式：分屏只发生在当前这一格内部，可无限嵌套，不限制格数。 */
+function syncLayout() {
+  const out = [];
+  (function walk(n) {
+    if (!n) return;
+    if (n.kind === "group") { out.push(n); return; }
+    (n.children || []).forEach(walk);
+  })(S.layout);
+  S.slots = out;
+  if (!S.slots.some(g => g.id === S.activeSlot)) S.activeSlot = (S.slots[0] || {}).id || null;
+}
+
+function nodeById(id) {
+  let hit = null;
+  (function walk(n) {
+    if (!n || hit) return;
+    if (n.id === id) { hit = n; return; }
+    (n.children || []).forEach(walk);
+  })(S.layout);
+  return hit;
+}
+
+function parentOf(id) {
+  let hit = null;
+  (function walk(n) {
+    if (!n || hit || !n.children) return;
+    if (n.children.some(c => c.id === id)) { hit = n; return; }
+    n.children.forEach(walk);
+  })(S.layout);
+  return hit;
+}
+
+function slotById(id) {
+  const n = nodeById(id);
+  return n && n.kind === "group" ? n : null;
+}
+function activeSlot() { return slotById(S.activeSlot) || S.slots[0] || null; }
+function activeTab() {
+  const g = activeSlot();
+  return g ? (S.tabs.find(t => t.id === g.active) || null) : null;
+}
+function focusedPane() {
+  const t = activeTab();
+  return t ? (PANES[t.panes[0]] || null) : null;
+}
+function slotOfTab(tabId) { return S.slots.find(g => g.tabs.includes(tabId)) || null; }
+function newGroup() { return { kind: "group", id: "g" + (S.seq++), tabs: [], active: null }; }
+
+function allPanes() {
+  const out = [];
+  S.slots.forEach(g => g.tabs.forEach(id => {
+    const t = S.tabs.find(x => x.id === id);
+    if (t) t.panes.forEach(pid => { if (PANES[pid]) out.push(PANES[pid]); });
+  }));
+  return out;
+}
+
+/* 把树上 oldNode 的位置换成 newNode */
+function replaceNode(oldNode, newNode) {
+  if (S.layout === oldNode) { S.layout = newNode; return; }
+  const par = parentOf(oldNode.id);
+  if (!par) return;
+  const i = par.children.indexOf(oldNode);
+  if (i >= 0) par.children[i] = newNode;
+}
+
+/* 删掉一个叶子；父节点只剩一个孩子时向上折叠 */
+function removeLeaf(gid) {
+  const del = n => {
+    if (!n) return null;
+    if (n.kind === "group") return n.id === gid ? null : n;
+    const kids = [], szs = [];
+    n.children.forEach((c, i) => {
+      const r = del(c);
+      if (r) { kids.push(r); szs.push(n.sizes[i] || 1); }
+    });
+    if (!kids.length) return null;
+    n.children = kids; n.sizes = szs;
+    return n;
+  };
+  let root = del(S.layout);
+  while (root && root.kind === "split" && root.children.length === 1) root = root.children[0];
+  S.layout = root;
+}
+
+/* 复制一个会话到指定分屏（新连接，独立会话） */
+function cloneTabInto(srcTab, g) {
+  const src = PANES[srcTab.panes[0]];
+  const v = src.variant;
+  const p = newPane({
+    title: src.title, host: src.host, user: src.user, variant: v, state: "connected",
+    tunnels: (src.tunnels || []).map(x => Object.assign({}, x)),
+    lines: v === "db" ? linesDb(src.title, src.user) : v === "app" ? linesApp(src.title, src.user) : linesWeb(src.title, src.user)
+  });
+  const t = { id: "t" + (S.seq++), title: srcTab.title, connId: srcTab.connId,
+              state: "connected", activity: false, panes: [p.id] };
+  S.tabs.push(t);
+  g.tabs.push(t.id); g.active = t.id;
+  return t;
+}
+function connectedPanes() { return allPanes().filter(p => p.state === "connected"); }
+function paneStateColor(st) {
+  return st === "connected" ? "var(--ok)" : st === "connecting" ? "var(--warn)"
+    : st === "disconnected" ? "var(--fg-3)" : "var(--err)";
+}
+function paneStateText(st) {
+  return st === "connected" ? "已连接" : st === "connecting" ? "连接中" : st === "disconnected" ? "已断开" : "失败";
+}
+
+/* ================================================================
+   6. 渲染：图元
+   ================================================================ */
+function renderAll() {
+  renderSlots(); renderToolbars(); renderPanels(); renderStatus();
+}
+
+/* 分屏树渲染：每个叶子一条标签条 + 当前标签的终端 */
+function renderSlots() {
+  syncLayout();
+  $("#slots").innerHTML = renderNode(S.layout);
+  if (S.find.open) { placeFind(); if (S.find.q) runFind(true); }
+}
+
+function renderNode(n) {
+  if (!n) return "";
+  if (n.kind === "group") return renderGroup(n);
+  return `<div class="split ${n.dir}" data-split="${n.id}">` + n.children.map((c, i) =>
+    (i ? `<div class="sash" data-sash="${n.id}:${i}" title="拖动调整分屏比例"></div>` : "") +
+    `<div class="split-cell" style="flex-grow:${n.sizes[i] || 1}">${renderNode(c)}</div>`
+  ).join("") + `</div>`;
+}
+
+function renderGroup(g) {
+  const on = g.id === S.activeSlot;
+  const cur = S.tabs.find(x => x.id === g.active) || null;
+  const tabs = g.tabs.map(id => {
+    const tb = S.tabs.find(x => x.id === id);
+    if (!tb) return "";
+    return `<div class="tab ${id === g.active ? "active" : ""}" data-tab="${tb.id}" data-slot="${g.id}" draggable="true"
+      title="${esc(tb.title)}">
+      <span class="tdot ${tb.activity ? "act" : ""}" style="background:${paneStateColor(tb.state)}"
+        ${tb.activity ? 'title="有新输出"' : ""}></span>
+      <span class="tname">${esc(tb.title)}</span>
+      ${S.showTabClose ? `<span class="tx" data-close="${tb.id}" title="关闭标签（也可中键点击标签）">✕</span>` : ""}
+    </div>`;
+  }).join("");
+  const only = S.slots.length <= 1;
+  return `<div class="slot ${on ? "focused" : ""} ${g.tabs.length ? "" : "onempty"}" data-slot="${g.id}">
+    <div class="slot-bar">
+      <div class="slot-tabs">${tabs || '<span class="slot-none">空分屏</span>'}</div>
+      <div class="slot-acts">
+        <button class="tab-add" data-newtab="${g.id}" title="在此分屏新建标签（Ctrl+Shift+T）">＋</button>
+        <button class="tab-add slot-split" data-splitright="${g.id}" ${cur ? "" : "disabled"}
+          title="${cur ? "向右分屏，并复制当前会话（Ctrl+Shift+\\）｜Alt+点击 = 向下分屏｜右键 = 选方向（左/右/上/下）" : "当前分屏没有会话可复制"}">
+          <svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true">
+            <rect x="1.9" y="2.9" width="12.2" height="10.2" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.15"/>
+            <path d="M9.3 3.6h3.1a.8.8 0 0 1 .8.8v7.2a.8.8 0 0 1-.8.8H9.3z" fill="currentColor" opacity=".32"/>
+            <line x1="9.2" y1="2.9" x2="9.2" y2="13.1" stroke="currentColor" stroke-width="1.15"/>
+          </svg>
+        </button>
+        <button class="slot-x" data-closeslot="${g.id}"
+          title="${only ? "只有这一个分屏，不能关闭" : "关闭此分屏（连同其中标签）"}"
+          ${only ? "disabled" : ""}>✕</button>
+      </div>
+    </div>
+    <div class="slot-body">${cur ? renderTabBody(cur, g) : slotEmptyHtml(g)}</div>
+    <div class="dz-hint"><span class="dz-pill"></span></div>
+  </div>`;
+}
+
+function renderTabBody(t, g) {
+  const p = PANES[t.panes[0]];
+  if (!p) return "";
+  return `<div class="term" data-term="${p.id}" data-slot="${g.id}">${renderTerm(p)}</div>
+    <div class="slot-tag">${p.cols}×${p.rows}</div>
+    ${p.state === "connecting" ? `<div class="pane-overlay"><div class="ov-card">
+      <div class="spin"></div><div class="ov-title">正在建立连接…</div>
+      <div class="ov-desc">${esc(p.user)}@${esc(p.title)} · 主机密钥已确认</div>
+      <div class="ov-code">E-NET-000 · 握手 15s / 认证 60s</div></div></div>` : ""}
+    ${p.state === "disconnected" ? `<div class="pane-overlay"><div class="ov-card">
+      <div class="ov-title">会话已断开</div>
+      <div class="ov-desc">远端关闭了连接，回滚内容已保留。按需求 FR-015 不自动重连。</div>
+      <button class="btn primary" data-reconnect="${p.id}">重新连接</button>
+      <div class="ov-code">E-NET-101 · 空闲保活 3 次无响应</div></div></div>` : ""}
+    ${p.state === "failed" ? `<div class="pane-overlay"><div class="ov-card">
+      <div class="ov-title" style="color:var(--err)">认证失败</div>
+      <div class="ov-desc">密码错误，凭据未写入系统钥匙串。可重试或修改连接配置。</div>
+      <button class="btn primary" data-retry="${p.id}">重新输入密码</button>
+      <button class="btn" data-edit="${p.id}">编辑连接</button>
+      <div class="ov-code">E-AUTH-001</div></div></div>` : ""}`;
+}
+
+function slotEmptyHtml(g) {
+  const canClose = S.slots.length > 1;
+  return `<div class="slot-empty"><div>
+    <div class="se-t">这个分屏还没有会话</div>
+    <div class="se-d">把其他分屏的标签拖到这里，或双击左侧连接清单的条目。把标签拖到任意分屏的<strong>左 / 右 / 上 / 下任一条边</strong>，会就地切出新分屏。</div>
+    <div class="se-acts">
+      <button class="btn primary" data-quick="${g.id}">打开连接…</button>
+      ${canClose ? `<button class="btn" data-closeslot="${g.id}">关闭此分屏</button>` : ""}
+    </div></div></div>`;
+}
+
+/* 兼容旧调用点 */
+function renderTabs() { renderSlots(); }
+function renderPanes() { renderSlots(); }
+
+function renderTerm(p) {
+  return p.lines.map(l => `<div class="ln">${l || " "}</div>`).join("");
+}
+
+/* ================================================================
+   7. 边栏
+   ================================================================ */
+/* ================================================================
+   7. 面板（左 / 右 / 底）：视图注册 + 渲染
+   ================================================================ */
+const VIEWS = {
+  conn:    { t: "连接清单", i: "▤", render: () => viewConn() },
+  sess:    { t: "会话",     i: "◈", render: () => viewSess() },
+  files:   { t: "文件",     i: "▦", render: () => viewFiles() },
+  sendlog: { t: "发送记录", i: "↗", render: () => viewSendLog() },
+  xfer:    { t: "传输",     i: "⇅", render: () => viewXfer() },
+  log:     { t: "通知",     i: "✉", render: () => viewLog() }
+};
+const PANEL_KEYS = ["left", "right", "bottom"];
+const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
+
+function renderPanels() {
+  PANEL_KEYS.forEach(k => {
+    const p = S.panels[k];
+    const el = $("#panel" + cap(k));
+    el.classList.toggle("hidden", !p.visible);
+    if (k === "bottom") el.style.height = p.size + "px";
+    else el.style.width = p.size + "px";
+    $("#head" + cap(k)).innerHTML = p.visible ? headHtml(k) : "";
+    $("#body" + cap(k)).innerHTML = p.visible ? bodyHtml(k) : "";
+  });
+  $("#rzLeft").classList.toggle("hidden", !S.panels.left.visible);
+  $("#rzRight").classList.toggle("hidden", !S.panels.right.visible);
+  $("#rzBottom").classList.toggle("hidden", !S.panels.bottom.visible);
+  $("#layLeft").style.color = S.panels.left.visible ? "var(--ac)" : "";
+  $("#layBottom").style.color = S.panels.bottom.visible ? "var(--ac)" : "";
+  $("#layRight").style.color = S.panels.right.visible ? "var(--ac)" : "";
+  bindView();
+}
+
+function headHtml(k) {
+  const p = S.panels[k];
+  return p.views.map(v => `<button class="pv-tab ${p.active === v ? "active" : ""}" data-pview="${k}:${v}">
+      <span class="pvi">${VIEWS[v].i}</span>${VIEWS[v].t}</button>`).join("") +
+    `<div class="panel-acts">
+      <button class="icon-btn" data-panelmenu="${k}" title="视图与位置">⋯</button>
+      <button class="icon-btn min-btn" data-panelhide="${k}" title="隐藏此面板（最小化，内容保留）"><span class="dash"></span></button>
+    </div>`;
+}
+
+function bodyHtml(k) {
+  const p = S.panels[k];
+  const v = VIEWS[p.active];
+  return v ? v.render() : "";
+}
+
+/* ---- 视图：连接清单 ---- */
+function viewConn() {
+  return `<div class="sb-search"><span class="mag">⌕</span>
+      <input id="connSearch" placeholder="搜索名称、主机或用户名" value="${esc(S.connSearch)}" spellcheck="false">
+    </div>
+    <div class="tree" id="connTree">${connTreeHtml()}</div>
+    <div style="padding:0 8px 9px;flex:none"><button class="btn" style="width:100%;justify-content:center" data-newconn="1">＋ 新建连接</button></div>`;
+}
+
+function connMatch(c) {
+  const q = S.connSearch.trim().toLowerCase();
+  if (!q) return true;
+  return (c.name + " " + c.host + " " + (c.user || "")).toLowerCase().includes(q);
+}
+
+function connTreeHtml() {
+  const build = (nodes, depth) => nodes.map(n => {
+    if (n.children) {
+      const open = !S.collapsedGroups.has(n.id);
+      const kids = n.children.filter(c => c.children || connMatch(c));
+      if (S.connSearch && kids.length === 0) return "";
+      const count = countConns(n);
+      return `<div class="tree-group ${open ? "" : "closed"}" data-group="${n.id}" style="padding-left:${6 + depth * 10}px">
+          <span class="caret">▾</span><span class="gname">${esc(n.name)}</span><span class="gcount">${count}</span>
+        </div>
+        <div class="tree-children ${open ? "" : "closed"}" data-children="${n.id}">${build(n.children, depth + 1)}</div>`;
+    }
+    if (!connMatch(n)) return "";
+    const live = isConnOpen(n.id);
+    return `<div class="conn" data-conn="${n.id}" style="padding-left:${20 + depth * 10}px" title="${esc(n.user)}@${esc(n.host)}">
+      <span class="dot" style="background:${n.color}"></span>
+      <span class="cname">${esc(n.name)}</span>
+      <span class="chost">${esc(n.host)}</span>
+      ${live ? '<span class="live" title="存在活动会话"></span>' : ""}
+    </div>`;
+  }).join("");
+  return build(GROUPS, 0) + `<div class="tree-new" id="newGroup">＋ 新建分组</div>`;
+}
+
+function countConns(g) {
+  return g.children.reduce((n, c) => n + (c.children ? countConns(c) : 1), 0);
+}
+function isConnOpen(connId) {
+  return S.tabs.some(t => t.connId === connId);
+}
+function findConn(id) {
+  let hit = null;
+  const walk = list => list.forEach(c => { if (c.id === id) hit = c; else if (c.children) walk(c.children); });
+  walk(GROUPS); return hit;
+}
+function findConnByHost(host) {
+  let hit = null;
+  const walk = list => list.forEach(c => { if (c.name === host) hit = c; else if (c.children) walk(c.children); });
+  walk(GROUPS); return hit || { id: "tmp", name: host, host: host, user: "root", color: "#4c9aff" };
+}
+
+function bindTree() {
+  $$("[data-group]").forEach(el => {
+    el.onclick = () => {
+      const id = el.dataset.group;
+      if (S.collapsedGroups.has(id)) S.collapsedGroups.delete(id); else S.collapsedGroups.add(id);
+      $("#connTree").innerHTML = connTreeHtml(); bindTree();
+    };
+  });
+  $$("[data-conn]").forEach(el => {
+    el.ondblclick = () => openConn(findConn(el.dataset.conn));
+    el.oncontextmenu = e => {
+      e.preventDefault();
+      const c = findConn(el.dataset.conn);
+      showCtx(e.clientX, e.clientY, [
+        { t: "打开会话", k: "Enter", run: () => openConn(c) },
+        { t: "在新窗口打开", run: () => notify("原型未实现多窗口：文档 4.4 定义为重建会话，新窗口独立布局", "info") },
+        { sep: 1 },
+        { t: "复制连接", run: () => notify("已复制「" + c.name + "」副本（原型示意）", "ok") },
+        { t: "编辑连接…", run: () => openConnEditor(c) },
+        { sep: 1 },
+        { t: "删除连接", danger: 1, run: () => notify("删除需二次确认（原型未实现数据层）", "info") }
+      ]);
+    };
+  });
+  const ng = $("#newGroup");
+  if (ng) ng.onclick = () => notify("新建分组：原型仅示意入口（FR-002）", "info");
+}
+
+/* ---- 视图：会话（只读列表，不再承担批量勾选） ---- */
+function viewSess() {
+  const rows = [];
+  S.slots.forEach((g, gi) => g.tabs.forEach(id => {
+    const t = S.tabs.find(x => x.id === id);
+    if (!t) return;
+    const p = PANES[t.panes[0]];
+    if (!p) return;
+    const on = g.id === S.activeSlot && g.active === id;
+    rows.push(`<div class="sess ${on ? "active" : ""}" data-goto="${g.id}:${id}">
+      <span class="sdot" style="background:${paneStateColor(p.state)}"></span>
+      <span class="sbadge" title="第 ${gi + 1} 个分屏">${gi + 1}</span>
+      <span class="sname">${esc(p.user)}@${esc(p.title)}</span>
+      <span class="stag">${paneStateText(p.state)}</span>
+    </div>`);
+  }));
+  return `<div class="panel-sec" style="padding:7px 10px 5px">窗口内 ${rows.length} 个会话 · 右侧数字为所在分屏</div>
+    <div style="flex:1;overflow:auto;padding:2px 6px" id="sessList">
+      ${rows.join("") || '<div class="empty-panel">当前窗口没有会话</div>'}
+    </div>
+    <div style="padding:7px 10px;border-top:1px solid var(--bd);font-size:11px;color:var(--fg-3);line-height:1.65;flex:none">
+      点击定位到会话。发送范围在底部「命令发送」工具栏切换：当前会话 / 所有会话。</div>`;
+}
+
+/* ---- 视图：命令发送（两种范围，替代原批量勾选） ---- */
+function sendLogHtml() {
+  if (!S.sendLog.length) return '<div class="send-empty">还没有发送记录。命令会写入目标会话的终端回滚区。</div>';
+  return S.sendLog.slice(0, 16).map(r => `<div class="sl-row">
+    <span class="sl-time">${r.t}</span>
+    <span class="sl-tgt">${esc(r.target)}</span>
+    <span class="${r.ok ? "sl-ok" : "sl-err"}">${r.ok ? "✓" : "✕"}</span>
+    <span style="color:var(--fg-2)">${esc(r.cmd)}</span></div>`).join("");
+}
+
+/* ---- 视图：发送记录（输入条搬到工具栏，这里只留历史） ---- */
+function viewSendLog() {
+  const cur = focusedPane();
+  const mode = S.sendTarget;
+  return `<div class="panel-sec" style="padding:8px 11px 5px">
+      本次范围：${mode === "current" ? "当前会话" : "所有已连接会话"}${mode === "current" && cur ? " · " + esc(cur.user + "@" + cur.title) : ""}
+    </div>
+    <div class="send-log" id="sendLog">${sendLogHtml()}</div>
+    <div style="padding:6px 11px;border-top:1px solid var(--bd);font-size:11px;color:var(--fg-3);flex:none">
+      发送范围与输入框在底部「命令发送」工具栏上。</div>`;
+}
+
+/* ================================================================
+   7b. 工具栏：一条占满整行，停靠顶部或底部（非 VSCode 面板）
+   ================================================================ */
+function renderToolbars() {
+  const host = $("#toolbars");
+  const all = ["quick", "send"];
+  if (!Array.isArray(S.toolbars.order)) S.toolbars.order = all.slice();
+  S.toolbars.order = S.toolbars.order.filter(k => all.includes(k))
+    .concat(all.filter(k => !S.toolbars.order.includes(k)));
+  const keys = S.toolbars.order.filter(k => S.toolbars[k]);
+  host.className = "toolbar-dock " + S.toolbars.dock;
+  host.style.display = keys.length ? "flex" : "none";
+  host.innerHTML = keys.map(k => k === "quick" ? tbQuickHtml() : tbSendHtml()).join("");
+  const app = $("#app");
+  if (S.toolbars.dock === "top") app.insertBefore(host, $(".workbench"));
+  else app.insertBefore(host, $("#statusbar"));
+  bindToolbars();
+}
+
+/* 未锁定时，每条工具栏左侧出现握柄（拖动改顺序）；锁定后隐藏 */
+function gripHtml() {
+  return S.toolbars.locked ? "" :
+    `<span class="tb-grip" draggable="true" title="按住拖动，调整工具栏上下顺序"></span>`;
+}
+function tbHideBtn(key, label) {
+  return `<button class="tb-x min-btn" data-tbhide="${key}" title="隐藏${label}工具栏（最小化，可从「视图 › 工具栏」恢复）"><span class="dash"></span></button>`;
+}
+
+function tbQuickHtml() {
+  return `<div class="tbar" data-tb="quick">
+    ${gripHtml()}
+    <span class="tb-name">快捷命令</span>
+    <div class="tb-scroll">
+      ${QUICK_CMDS.map(q => `<button class="qcmd ${q.danger ? "danger" : ""}" data-q="${q.id}" title="${esc(q.content)}">
+        ${q.danger ? '<span class="warn-i">⚠</span>' : ""}${esc(q.name)}</button>`).join("")}
+      <button class="qcmd" data-qadd="1" style="border-style:dashed;color:var(--fg-3)">＋ 新建</button>
+    </div>
+    ${tbHideBtn("quick", "快捷命令")}
+  </div>`;
+}
+
+function tbSendHtml() {
+  const p = focusedPane(), all = connectedPanes(), mode = S.sendTarget;
+  const meta = mode === "current"
+    ? (p ? (p.state === "connected" ? p.user + "@" + p.title : "焦点会话未连接") : "无焦点会话")
+    : all.length + " 个已连接";
+  return `<div class="tbar" data-tb="send">
+    ${gripHtml()}
+    <span class="tb-name">命令发送</span>
+    <div class="send-target">
+      <button class="${mode === "current" ? "on" : ""}" data-sendmode="current">当前会话</button>
+      <button class="${mode === "all" ? "on" : ""}" data-sendmode="all">所有会话</button>
+    </div>
+    <input id="sendInput" spellcheck="false" value="${esc(S.sendDraft || "")}"
+      placeholder="${mode === "current" ? "Enter 发送到当前会话，Shift+Enter 换行" : "Enter 发送到所有已连接会话，Shift+Enter 换行"}">
+    <span class="tb-meta" title="本次发送目标">${esc(meta)}</span>
+    <button class="btn primary" id="sendBtn">发送</button>
+    ${tbHideBtn("send", "命令发送")}
+  </div>`;
+}
+
+function bindToolbars() {
+  const inp = $("#sendInput");
+  if (inp) {
+    inp.oninput = () => { S.sendDraft = inp.value; };
+    inp.onkeydown = ev => {
+      if (ev.key === "Enter" && !ev.shiftKey) { ev.preventDefault(); sendInput(); }
+    };
+  }
+  $$("#toolbars [data-q]").forEach(b => b.onclick = () => {
+    const q = QUICK_CMDS.find(x => x.id === b.dataset.q);
+    const fp = focusedPane();
+    if (!fp) return notify("当前没有焦点会话", "err");
+    sendCommand(fp, q.content, q.name);
+  });
+  const add = $("#toolbars [data-qadd]");
+  if (add) add.onclick = openQuickCmdEditor;
+}
+
+function switchSendTarget(mode) {
+  S.sendTarget = mode;
+  renderToolbars();
+  const inp = $("#sendInput");
+  if (inp) inp.focus();
+}
+
+/* ---- 视图：传输 ---- */
+function viewXfer() {
+  if (!S.transfers.length) return `<div class="empty-panel">暂无传输任务。在「文件」视图双击文件即开始下载。</div>`;
+  return `<div class="xfer-wrap">
+    <div class="panel-sec">传输队列 · 进度 100ms 节流回推（FR-049）</div>
+    ${S.transfers.map(t => `<div class="tr ${t.done ? "done" : ""}">
+      <div class="tr-top"><span>${t.done ? "✓" : "↓"}</span><span class="tr-name">${esc(t.name)}</span>
+        <span>${t.done ? "完成" : t.pct + "%"}</span></div>
+      <div class="bar"><i style="width:${t.pct}%"></i></div>
+    </div>`).join("")}</div>`;
+}
+
+/* ---- 视图：通知 ---- */
+function viewLog() {
+  if (!S.notices.length) return `<div class="empty-panel">暂无通知。</div>`;
+  return `<div class="log-wrap">${S.notices.slice(0, 50).map(n => `<div class="log-row ${n.type || ""}">
+    <span class="lg-t">${n.t}</span><span class="lg-m">${esc(n.text)}</span></div>`).join("")}</div>`;
+}
+
+const FS = {
+  "/var/www/app": [
+    { n: "..", d: true }, { n: "releases", d: true }, { n: "shared", d: true }, { n: "current", d: true },
+    { n: ".env", s: "312 B" }, { n: "compose.yml", s: "1.4 KB" }, { n: "deploy.sh", s: "2.1 KB" }, { n: "app.log", s: "18.4 MB" }
+  ],
+  "/var/www/app/releases": [
+    { n: "..", d: true }, { n: "20261118-1420", d: true }, { n: "20261119-1015", d: true }
+  ],
+  "/etc/nginx": [
+    { n: "..", d: true }, { n: "conf.d", d: true }, { n: "sites-enabled", d: true },
+    { n: "nginx.conf", s: "1.1 KB" }, { n: "mime.types", s: "5.6 KB" }
+  ]
+};
+
+function viewFiles() {
+  const list = FS[S.sftpPath] || FS["/var/www/app"];
+  const rows = list.map(f => `<div class="frow ${f.d ? "dir" : ""}" data-f="${esc(f.n)}" data-dir="${f.d ? 1 : 0}">
+    <span class="ficon">${f.d ? "▸" : "·"}</span>
+    <span class="fname">${esc(f.n)}</span>
+    <span class="fsize">${f.s || ""}</span></div>`).join("");
+  return `<div class="sftp-path">
+      <span class="crumb" title="${esc(S.sftpPath)}">${esc(S.sftpPath)}</span>
+      <button class="icon-btn" id="sfUp" title="上级目录">↑</button>
+      <button class="icon-btn" id="sfRefresh" title="刷新">⟳</button>
+      <button class="icon-btn" id="sfHidden" title="显示隐藏文件">◌</button>
+    </div>
+    <div style="display:flex;align-items:center;gap:6px;padding:5px 9px;font-size:11px;color:var(--fg-3);border-bottom:1px solid var(--bd);flex:none">
+      <span>跟随焦点</span><span style="color:var(--ok)">●</span>
+      <span style="margin-left:auto">${esc(hostOfFocus())}</span>
+    </div>
+    <div class="filelist">${rows}</div>
+    <div class="transfers">
+      <div class="tr-head">传输队列 <span class="tcount">${S.transfers.length}</span>
+        <span style="margin-left:auto">100ms 节流回推</span></div>
+      ${S.transfers.map(t => `<div class="tr ${t.done ? "done" : ""}">
+        <div class="tr-top"><span>${t.done ? "✓" : "↓"}</span><span class="tr-name">${esc(t.name)}</span>
+          <span>${t.done ? "完成" : t.pct + "%"}</span></div>
+        <div class="bar"><i style="width:${t.pct}%"></i></div>
+      </div>`).join("") || '<div style="padding:6px 2px;font-size:11px;color:var(--fg-3)">暂无传输</div>'}
+    </div>`;
+}
+
+function bindFiles() {
+  $$(".frow").forEach(el => {
+    el.ondblclick = () => {
+      const name = el.dataset.f;
+      if (el.dataset.dir === "1") {
+        S.sftpPath = name === ".." ? S.sftpPath.split("/").slice(0, -1).join("/") || "/" : (S.sftpPath === "/" ? "" : S.sftpPath) + "/" + name;
+        if (!FS[S.sftpPath]) FS[S.sftpPath] = FS["/var/www/app/releases"];
+        refreshView("files");
+      } else startTransfer(name);
+    };
+    el.oncontextmenu = e => {
+      e.preventDefault();
+      showCtx(e.clientX, e.clientY, [
+        { t: "下载", run: () => startTransfer(el.dataset.f) },
+        { t: "重命名…", run: () => notify("重命名：原型仅示意（FR-050）", "info") },
+        { t: "修改权限…", run: () => notify("权限编辑：原型仅示意（FR-050）", "info") },
+        { sep: 1 },
+        { t: "删除", danger: 1, run: () => notify("删除非空目录需递归确认（FR-050）", "info") }
+      ]);
+    };
+  });
+  const up = $("#sfUp"), rf = $("#sfRefresh"), hd = $("#sfHidden");
+  if (up) up.onclick = () => { S.sftpPath = S.sftpPath.split("/").slice(0, -1).join("/") || "/"; refreshView("files"); };
+  if (rf) rf.onclick = () => { notify("目录已刷新", "ok"); refreshView("files"); };
+  if (hd) hd.onclick = () => notify("隐藏文件开关（FR-048）", "info");
+}
+
+function refreshView(v) {
+  PANEL_KEYS.forEach(k => {
+    const p = S.panels[k];
+    if (p.visible && p.active === v) {
+      $("#body" + cap(k)).innerHTML = VIEWS[v].render();
+      bindView();
+    }
+  });
+}
+
+function hostOfFocus() { const p = focusedPane(); return p ? p.title : "—"; }
+
+function startTransfer(name) {
+  const t = { name: name || "app.log", pct: 0, done: false };
+  S.transfers.unshift(t);
+  refreshView("files"); refreshView("xfer");
+  const iv = setInterval(() => {
+    t.pct = Math.min(100, t.pct + Math.ceil(Math.random() * 14));
+    if (t.pct >= 100) { t.pct = 100; t.done = true; clearInterval(iv); }
+    refreshView("files"); refreshView("xfer");
+  }, 420);
+}
+
+/* ================================================================
+   8. 旧批量 / 任务栏入口（已由工具栏取代）
+   ================================================================ */
+function renderBatch() { /* 由「命令发送」工具栏取代 */ }
+function renderTaskbar() { renderToolbars(); }
+
+function sendResult(ok, target, cmd) {
+  S.sendLog.unshift({ t: now(), target, cmd, ok });
+  if (S.sendLog.length > 60) S.sendLog.pop();
+  refreshView("sendlog");
+}
+
+/* ================================================================
+   9. 状态栏
+   ================================================================ */
+function renderStatus() {
+  const p = focusedPane();
+  const g = activeSlot();
+  const tunnels = p ? p.tunnels : [];
+  const okTunnels = tunnels.filter(x => x.ok).length;
+  const gi = g ? S.slots.indexOf(g) + 1 : 0;
+  $("#statusbar").innerHTML = `
+    <div class="st"><span class="dot" style="background:${p ? paneStateColor(p.state) : "var(--fg-3)"}"></span>
+      <b>${p ? paneStateText(p.state) : "无会话"}</b></div>
+    <div class="st-sep"></div>
+    <div class="st click" id="stEnc" title="切换编码（FR-044）">编码 <span class="mono">${p ? p.encoding : "—"}</span></div>
+    <div class="st-sep"></div>
+    <div class="st" title="终端列×行（FR-018、FR-037）">尺寸 <span class="mono" id="stSize">${p ? p.cols + "×" + p.rows : "—"}</span></div>
+    <div class="st-sep"></div>
+    <div class="st" title="取自最近一次保活往返">时延 <span class="mono">${p ? p.rtt + "ms" : "—"}</span></div>
+    <div class="st-sep"></div>
+    <div class="st click" id="stTun" title="隧道计数只统计绑定成功的规则（FR-022）">隧道 <span class="mono">${okTunnels}${tunnels.length ? "/" + tunnels.length : ""}</span></div>
+    <div class="st-sep"></div>
+    <div class="st" title="分屏格序号 / 总数">分屏 <span class="mono">${gi}/${S.slots.length}</span></div>
+    <div class="st-sep"></div>
+    <div class="st" title="当前分屏内的标签数">标签 <span class="mono">${g ? g.tabs.length : 0}</span></div>
+    <div class="st-sep"></div>
+    <div class="st click" id="stTheme">终端主题 <span class="mono">${TERM_THEMES[S.termTheme].name}</span></div>
+    <div class="st-spacer"></div>
+    <div class="st" title="便携模式会在标题栏追加标记（4.3）"><span class="portable-tag">便携</span></div>
+    <div class="st-sep"></div>
+    <div class="st click" id="stPath" title="数据目录（ADR-014）"><span class="mono">D:\\tarui-portable\\portable-config</span></div>
+    <div class="st-sep"></div>
+    <div class="st"><span class="mono">v0.1.0-prototype</span></div>`;
+  const enc = $("#stEnc"); if (enc) enc.onclick = () => switchEncoding(p);
+  const tun = $("#stTun"); if (tun) tun.onclick = () => showTunnels(p);
+  const th = $("#stTheme"); if (th) th.onclick = () => openSettings("terminal");
+  const sp = $("#stPath"); if (sp) sp.onclick = () => notify("数据目录为只读诊断项：D:\\tarui-portable\\portable-config（便携模式）", "info");
+}
+
+function switchEncoding(p) {
+  if (!p) return;
+  p.encoding = p.encoding === "UTF-8" ? "GBK" : "UTF-8";
+  renderStatus();
+  notify("编码已切到 " + p.encoding + "，缓冲区按原文重放（FR-044）", "ok");
+}
+
+function showTunnels(p) {
+  if (!p) return;
+  if (!p.tunnels.length) return notify("当前会话没有转发规则", "info");
+  openModal({
+    title: "隧道状态", sub: "随会话建立与释放，单条失败不影响主会话（FR-022）",
+    width: 460, body: `<div class="rules">
+      <div class="rh"><span>类型</span><span>监听</span><span>目标</span><span>状态</span><span></span></div>
+      ${p.tunnels.map(r => `<div class="rr"><span>${r.type}</span><span>${esc(r.bind)}</span><span>${esc(r.target)}</span>
+        <span style="color:${r.ok ? "var(--ok)" : "var(--err)"}">${r.ok ? "已绑定" : "端口占用"}</span><span></span></div>`).join("")}
+    </div>`,
+    foot: [{ t: "关闭", primary: 1, run: closeModal }]
+  });
+}
+
+/* ================================================================
+   10. 会话动作
+   ================================================================ */
+function focusSlot(gid) {
+  const g = slotById(gid);
+  if (!g) return;
+  const t = S.tabs.find(x => x.id === g.active);
+  if (t) t.activity = false;
+  if (S.activeSlot === gid) { renderSlots(); return; }
+  S.activeSlot = gid;
+  renderAll();
+}
+
+function gotoSession(gid, tid) {
+  const g = slotById(gid);
+  if (!g || !g.tabs.includes(tid)) return;
+  g.active = tid;
+  S.activeSlot = gid;
+  const t = S.tabs.find(x => x.id === tid);
+  if (t) t.activity = false;
+  renderAll();
+}
+
+function openConn(conn, slotId) {
+  if (!conn) return;
+  if (conn.known === false) {
+    openHostKey(conn, () => {
+      conn.known = true;
+      const t = newTab(conn, { slot: slotId });
+      simulateConnect(t);
+    });
+    return;
+  }
+  const t = newTab(conn, { slot: slotId });
+  simulateConnect(t);
+}
+
+function simulateConnect(tab) {
+  const p = PANES[tab.panes[0]];
+  p.state = "connecting";
+  p.title = tab.title;
+  renderAll();
+  setTimeout(() => {
+    p.state = "connected";
+    p.rtt = 8 + Math.floor(Math.random() * 14);
+    p.lines = p.variant === "db" ? linesDb(p.title, p.user)
+      : p.variant === "app" ? linesApp(p.title, p.user) : linesWeb(p.title, p.user);
+    tab.state = "connected";
+    renderAll();
+    notify("已连接 " + p.user + "@" + p.title, "ok");
+  }, 720);
+}
+
+function reconnect(p) {
+  p.state = "connecting";
+  renderAll();
+  setTimeout(() => {
+    p.state = "connected";
+    p.lines.push(`<span class="t-dim">[${now()}] 重新连接成功，原文日志保留</span>`);
+    p.lines.push(`<span class="t-green">${p.user}@${p.title}</span>:<span class="t-blue">~</span>$ <span class="cursor"></span>`);
+    renderAll();
+  }, 800);
+}
+
+function retryAuth(p) {
+  p.state = "connected";
+  p.lines.push(`<span class="t-dim">[${now()}] 认证成功</span>`);
+  p.lines.push(`<span class="t-green">${p.user}@${p.title}</span>:<span class="t-blue">~</span>$ <span class="cursor"></span>`);
+  renderAll();
+  notify("重新认证成功（未写入钥匙串）", "ok");
+}
+
+function closePaneBySession(sid) {
+  const t = S.tabs.find(x => x.panes.some(id => PANES[id] && PANES[id].sessionId === sid));
+  if (t) closeTab(t.id);
+}
+
+function closeTab(id) {
+  const i = S.tabs.findIndex(t => t.id === id);
+  if (i < 0) return;
+  syncLayout();
+  const t = S.tabs[i];
+  const g = slotOfTab(id);
+  t.panes.forEach(pid => { delete PANES[pid]; });
+  S.tabs.splice(i, 1);
+  if (g) {
+    g.tabs = g.tabs.filter(x => x !== id);
+    if (g.active === id) g.active = g.tabs[0] || null;
+    S.activeSlot = g.id;
+    /* 分屏里没有标签了：自动关闭（只剩一个分屏时保留空态，供拖入或关闭） */
+    if (!g.tabs.length && S.slots.length > 1) removeLeaf(g.id);
+  }
+  syncLayout();
+  renderAll();
+}
+
+/* 向左 / 向右 / 向上 / 向下分屏 —— 对应 VSCode 的 Split Left/Right/Up/Down：
+   在当前分屏的内侧再切一刀（front=true 时新分屏插在前面），并把当前会话复制到新分屏 */
+function splitGroup(dir, gid, front) {
+  syncLayout();
+  const g = slotById(gid || S.activeSlot);
+  if (!g) return;
+  const srcTab = S.tabs.find(t => t.id === g.active);
+  if (!srcTab) return notify("这个分屏没有会话可复制：先开一个标签再分屏", "err");
+  const ng = newGroup();
+  replaceNode(g, {
+    kind: "split", id: "s" + (S.seq++), dir,
+    children: front ? [ng, g] : [g, ng], sizes: [1, 1]
+  });
+  cloneTabInto(srcTab, ng);
+  S.activeSlot = ng.id;
+  syncLayout();
+  renderAll();
+  const where = dir === "row" ? (front ? "左侧" : "右侧") : (front ? "上方" : "下方");
+  notify("已在" + where + "分屏，会话已复制（独立连接）", "ok");
+}
+
+/* 把已有标签拖到某个分屏的某条边 → 就地切一刀，标签落到新分屏里
+   zone: left / right / up / down（左、上时新分屏插在目标前面）
+   （不复制会话，是「搬家」；与按钮的「分屏并复制」互补） */
+function moveTabToSplit(tabId, gid, zone) {
+  syncLayout();
+  const target = slotById(gid);
+  const from = slotOfTab(tabId);
+  if (!target || !from) return;
+  const dir = (zone === "up" || zone === "down") ? "col" : "row";
+  const front = (zone === "left" || zone === "up");
+  const ng = newGroup();
+  replaceNode(target, {
+    kind: "split", id: "s" + (S.seq++), dir,
+    children: front ? [ng, target] : [target, ng], sizes: [1, 1]
+  });
+  from.tabs = from.tabs.filter(x => x !== tabId);
+  if (from.active === tabId) from.active = from.tabs[0] || null;
+  ng.tabs = [tabId];
+  ng.active = tabId;
+  S.activeSlot = ng.id;
+  if (from !== ng && !from.tabs.length) removeLeaf(from.id);
+  syncLayout();
+  renderAll();
+  const where = { left: "左侧", right: "右侧", up: "上方", down: "下方" }[zone] || "右侧";
+  notify("已把标签拖到" + where + "新分屏", "ok");
+}
+
+function closePane(gid) {
+  syncLayout();
+  if (S.slots.length <= 1) return notify("只剩一个分屏，不能关闭", "err");
+  const g = nodeById(gid || S.activeSlot);
+  if (!g) return;
+  const n = g.tabs.length;
+  g.tabs.forEach(id => {
+    const i = S.tabs.findIndex(t => t.id === id);
+    if (i >= 0) { S.tabs[i].panes.forEach(pid => delete PANES[pid]); S.tabs.splice(i, 1); }
+  });
+  removeLeaf(g.id);
+  syncLayout();
+  renderAll();
+  notify(n ? "已关闭分屏及其 " + n + " 个标签" : "已关闭空分屏", "ok");
+}
+
+function cycleFocus() {
+  syncLayout();
+  if (S.slots.length < 2) return;
+  const i = S.slots.findIndex(g => g.id === S.activeSlot);
+  S.activeSlot = S.slots[(i + 1) % S.slots.length].id;
+  renderAll();
+}
+
+/* 标签在分屏之间移动；源分屏空了就自动关闭 */
+function moveTab(tabId, toGid, beforeTabId) {
+  syncLayout();
+  const from = slotOfTab(tabId), to = slotById(toGid);
+  if (!from || !to) return;
+  if (from === to) {
+    from.tabs.splice(from.tabs.indexOf(tabId), 1);
+    const at = beforeTabId ? from.tabs.indexOf(beforeTabId) : -1;
+    from.tabs.splice(at < 0 ? from.tabs.length : at, 0, tabId);
+    from.active = tabId; S.activeSlot = from.id;
+  } else {
+    from.tabs = from.tabs.filter(x => x !== tabId);
+    if (from.active === tabId) from.active = from.tabs[0] || null;
+    const at = beforeTabId ? to.tabs.indexOf(beforeTabId) : -1;
+    to.tabs.splice(at < 0 ? to.tabs.length : at, 0, tabId);
+    to.active = tabId; S.activeSlot = to.id;
+    if (!from.tabs.length) removeLeaf(from.id);
+  }
+  syncLayout();
+  renderAll();
+  notify(from === to ? "标签顺序已调整" : "标签已移到另一分屏", "ok");
+}
+
+function sendCommand(p, text, label) {
+  if (!p || p.state !== "connected") {
+    return notify("发送失败：" + (p ? p.title : "无会话") + " 未连接", "err", "E-NET-101");
+  }
+  const lines = String(text).split("\n");
+  lines.forEach((ln, i) => {
+    if (i === 0) p.lines.push(`<span class="t-green">${p.user}@${p.title}</span>:<span class="t-blue">~</span>$ ${esc(ln)}`);
+    else p.lines.push(esc(ln));
+  });
+  fakeOut(p, text);
+  p.lines.push(`<span class="t-green">${p.user}@${p.title}</span>:<span class="t-blue">~</span>$ <span class="cursor"></span>`);
+  const t = S.tabs.find(x => x.panes.includes(p.id));
+  const g = t ? slotOfTab(t.id) : null;
+  const isFocus = !!(g && g.id === S.activeSlot && g.active === t.id);
+  if (t && !isFocus) t.activity = true;
+  renderSlots(); renderStatus();
+  if (label) notify("已发送「" + label + "」", "ok");
+}
+
+function fakeOut(p, text) {
+  if (/^uptime/.test(text)) {
+    p.lines.push(` <span class="t-dim">${now()}</span> up 31 days,  4:12,  3 users,  load average: 0.08, 0.11, 0.09`);
+  } else if (/^df -h/.test(text)) {
+    p.lines.push(`Filesystem      Size  Used Avail Use% Mounted on`);
+    p.lines.push(`/dev/sda1        78G   48G   27G  64% /`);
+    p.lines.push(`tmpfs           3.9G     0  3.9G   0% /dev/shm`);
+  } else if (/systemctl restart nginx/.test(text)) {
+    p.lines.push(`<span class="t-dim">==== AUTHENTICATING FOR org.freedesktop.systemd1.manage-units ====</span>`);
+    p.lines.push(`<span class="t-green">active</span>`);
+  } else if (/docker compose ps/.test(text)) {
+    p.lines.push(`NAME       SERVICE   STATUS                   PORTS`);
+    p.lines.push(`app-api-1  api       <span class="t-green">Up 2 hours (healthy)</span>   0.0.0.0:3000->3000/tcp`);
+  } else if (/tail -f/.test(text)) {
+    p.lines.push(`<span class="t-dim">[${now()}] GET /api/v1/health 200 3ms</span>`);
+    p.lines.push(`<span class="t-dim">[${now()}] POST /api/v1/orders 201 118ms</span>`);
+  }
+}
+
+/* ================================================================
+   11. 命令发送：当前会话 / 所有会话（两种范围，不再逐条勾选）
+   ================================================================ */
+function firstLine(s) { return String(s).split("\n")[0].slice(0, 48); }
+
+function sendInput() {
+  const inp = $("#sendInput");
+  const text = inp ? inp.value : "";
+  if (!text.trim()) return;
+  S.sendDraft = "";
+  if (S.sendTarget === "current") {
+    const p = focusedPane();
+    if (!p) return notify("当前没有焦点会话", "err");
+    if (p.state !== "connected") {
+      sendResult(false, p.title, firstLine(text));
+      return notify("目标会话未连接", "err", "E-NET-101");
+    }
+    sendCommand(p, text);
+    sendResult(true, p.user + "@" + p.title, firstLine(text));
+    notify("已发送到当前会话", "ok");
+  } else {
+    const list = connectedPanes();
+    if (!list.length) return notify("当前没有已连接的会话", "err");
+    list.forEach(p => sendCommand(p, text));
+    sendResult(true, list.length + " 个会话", firstLine(text));
+    notify("已发送到 " + list.length + " 个会话", "ok");
+  }
+  renderAll();
+}
+
+/* ================================================================
+   12. 菜单
+   ================================================================ */
+const A = {
+  "conn.new":        { t: "新建连接…", g: "文件", s: "Ctrl+Shift+N", run: () => openConnEditor() },
+  "conn.quick":      { t: "快速连接…", g: "文件", s: "Ctrl+Shift+Q", run: () => openQuickConn() },
+  "cfg.import":      { t: "导入配置…", g: "文件", run: () => notify("导入按字段白名单校验，不含凭据（FR-054）", "info") },
+  "cfg.export":      { t: "导出配置…", g: "文件", run: () => notify("导出不含密码与私钥口令（T-004）", "ok") },
+  "pref.open":       { t: "设置…", g: "文件", s: "Ctrl+Shift+,", run: () => openSettings("appearance") },
+  "app.quit":        { t: "退出", g: "文件", s: "Alt+F4", run: () => notify("原型不退出：真实客户端在此保存布局并清理 spill（7.6）", "info") },
+
+  "edit.copy":       { t: "复制", g: "编辑", s: "Ctrl+C", run: () => copySelection() },
+  "edit.paste":      { t: "粘贴", g: "编辑", s: "Ctrl+Shift+V", run: () => pasteDemo() },
+  "term.find":       { t: "在终端中查找…", g: "编辑", s: "Ctrl+Shift+F", run: () => openFind() },
+  "term.clear":      { t: "清屏", g: "编辑", s: "Ctrl+Shift+K", run: () => { const p = focusedPane(); if (p) { p.lines = []; renderPanes(); } } },
+
+  "view.layout-left":   { t: "左侧面板", g: "视图", s: "Ctrl+Alt+1", chk: () => S.panels.left.visible, run: () => togglePanel("left") },
+  "view.layout-bottom": { t: "底部面板", g: "视图", s: "Ctrl+Alt+2", chk: () => S.panels.bottom.visible, run: () => togglePanel("bottom") },
+  "view.layout-right":  { t: "右侧面板", g: "视图", s: "Ctrl+Alt+3", chk: () => S.panels.right.visible, run: () => togglePanel("right") },
+  "view.show-conn":  { t: "面板：连接清单", g: "视图", chk: () => activeViewIs("conn"), run: () => showView("conn") },
+  "view.show-sess":  { t: "面板：会话", g: "视图", chk: () => activeViewIs("sess"), run: () => showView("sess") },
+  "view.show-files": { t: "面板：文件", g: "视图", chk: () => activeViewIs("files"), run: () => showView("files") },
+  "view.show-sendlog": { t: "面板：发送记录", g: "视图", chk: () => activeViewIs("sendlog"), run: () => showView("sendlog") },
+  "view.show-xfer":  { t: "面板：传输", g: "视图", chk: () => activeViewIs("xfer"), run: () => showView("xfer") },
+  "view.show-log":   { t: "面板：通知", g: "视图", chk: () => activeViewIs("log"), run: () => showView("log") },
+  "view.tb-send":    { t: "工具栏：命令发送", g: "视图", chk: () => S.toolbars.send, run: () => { S.toolbars.send = !S.toolbars.send; renderToolbars(); } },
+  "view.tb-quick":   { t: "工具栏：快捷命令", g: "视图", chk: () => S.toolbars.quick, run: () => { S.toolbars.quick = !S.toolbars.quick; renderToolbars(); } },
+  "view.tb-lock":    { t: "锁定工具栏布局", g: "视图", chk: () => S.toolbars.locked, run: () => toggleToolbarLock() },
+  "view.tb-top":     { t: "工具栏停靠：顶部", g: "视图", chk: () => S.toolbars.dock === "top", run: () => setToolbarDock("top") },
+  "view.tb-bottom":  { t: "工具栏停靠：底部", g: "视图", chk: () => S.toolbars.dock === "bottom", run: () => setToolbarDock("bottom") },
+  "split.left":      { t: "向左分屏（复制会话）", g: "分屏", run: () => splitGroup("row", null, true) },
+  "split.right":     { t: "向右分屏（复制会话）", g: "分屏", s: "Ctrl+Shift+\\", run: () => splitGroup("row") },
+  "split.up":        { t: "向上分屏（复制会话）", g: "分屏", run: () => splitGroup("col", null, true) },
+  "split.down":      { t: "向下分屏（复制会话）", g: "分屏", s: "Ctrl+Shift+-", run: () => splitGroup("col") },
+  "split.close":     { t: "关闭当前分屏", g: "分屏", s: "Ctrl+Shift+X", run: () => closePane() },
+  "split.next":      { t: "切换分屏焦点", g: "分屏", s: "F6", run: cycleFocus },
+  "view.theme-dark": { t: "界面主题：暗色", g: "视图", chk: () => S.uiTheme === "dark", run: () => setUiTheme("dark") },
+  "view.theme-light":{ t: "界面主题：亮色", g: "视图", chk: () => S.uiTheme === "light", run: () => setUiTheme("light") },
+  "view.theme-auto": { t: "界面主题：跟随系统", g: "视图", chk: () => S.uiTheme === "auto", run: () => setUiTheme("auto") },
+
+  "session.new-tab": { t: "新建标签", g: "会话", s: "Ctrl+Shift+T", run: () => openQuickConn() },
+  "session.close-tab": { t: "关闭标签", g: "会话", s: "Ctrl+Shift+W", run: () => { const t = activeTab(); if (t) closeTab(t.id); } },
+  "session.reconnect": { t: "重新连接", g: "会话", s: "Ctrl+Shift+R", run: () => { const p = focusedPane(); if (p) reconnect(p); } },
+  "session.sim-disc": { t: "模拟断线", g: "会话", run: () => { const p = focusedPane(); if (p) { p.state = "disconnected"; renderAll(); notify("模拟：远端关闭连接，状态三处同步（FR-014）", "info"); } } },
+  "session.sim-auth": { t: "模拟认证失败", g: "会话", run: () => { const p = focusedPane(); if (p) { p.state = "failed"; renderAll(); notify("模拟：密码错误，不写入钥匙串（FR-011）", "err", "E-AUTH-001"); } } },
+  "session.sim-out": { t: "模拟后台输出", g: "会话", run: () => simulateBackground() },
+  "session.enc-utf8": { t: "编码：UTF-8", g: "会话", chk: () => focusedPane() && focusedPane().encoding === "UTF-8", run: () => { const p = focusedPane(); if (p) { p.encoding = "UTF-8"; renderStatus(); } } },
+  "session.enc-gbk": { t: "编码：GBK", g: "会话", chk: () => focusedPane() && focusedPane().encoding === "GBK", run: () => { const p = focusedPane(); if (p) { p.encoding = "GBK"; renderStatus(); notify("切换 GBK 后缓冲区已重放（FR-044）", "ok"); } } },
+
+  "win.new": { t: "新建窗口", g: "窗口", s: "Ctrl+Shift+N", run: () => notify("多窗口为同进程布局根，会话列表全局共享（4.4）", "info") },
+
+  "help.keys": { t: "快捷键一览", g: "帮助", s: "F1", run: () => openShortcuts() },
+  "help.proto": { t: "原型说明与假设", g: "帮助", run: () => openProto() },
+  "help.about": { t: "关于", g: "帮助", run: () => openAbout() }
+};
+
+/* ---- 面板与视图操作（VSCode 式：三块面板，视图可换位置） ---- */
+const PANEL_NAME = { left: "左侧", right: "右侧", bottom: "底部" };
+
+function togglePanel(k) {
+  S.panels[k].visible = !S.panels[k].visible;
+  renderAll();
+}
+
+function setToolbarDock(d) {
+  S.toolbars.dock = d;
+  renderToolbars();
+  notify("工具栏已停靠到" + (d === "top" ? "顶部" : "底部") + "（每条仍占满整行）", "ok");
+}
+
+/* 工具锁定 / 解锁（传统 Windows 软件的做法）：解锁后才出现拖动条 */
+function toggleToolbarLock() {
+  S.toolbars.locked = !S.toolbars.locked;
+  renderToolbars();
+  notify(S.toolbars.locked
+    ? "工具栏已锁定：顺序与停靠位置固定"
+    : "工具栏已解锁：拖每条左侧的握柄调整上下顺序，拖完记得再锁定",
+    S.toolbars.locked ? "ok" : "info");
+}
+
+function activeViewIs(v) {
+  return PANEL_KEYS.some(k => S.panels[k].visible && S.panels[k].active === v);
+}
+
+function showView(v) {
+  for (const k of PANEL_KEYS) {
+    if (S.panels[k].views.includes(v)) {
+      S.panels[k].active = v; S.panels[k].visible = true; renderAll(); return;
+    }
+  }
+  const k = ["sendlog", "xfer", "log"].includes(v) ? "bottom" : "left";
+  S.panels[k].views.push(v);
+  S.panels[k].active = v;
+  S.panels[k].visible = true;
+  renderAll();
+}
+
+function moveView(v, to) {
+  const from = PANEL_KEYS.find(k => S.panels[k].views.includes(v));
+  if (from === to) return;
+  if (from) {
+    const p = S.panels[from];
+    p.views = p.views.filter(x => x !== v);
+    if (p.active === v) p.active = p.views[0] || null;
+    if (!p.views.length) p.visible = false;
+  }
+  const t = S.panels[to];
+  if (!t.views.includes(v)) t.views.push(v);
+  t.active = v; t.visible = true;
+  renderAll();
+  notify("「" + VIEWS[v].t + "」已移到" + PANEL_NAME[to] + "面板", "ok");
+}
+
+function hideView(v) {
+  const k = PANEL_KEYS.find(x => S.panels[x].views.includes(v));
+  if (!k) return;
+  const p = S.panels[k];
+  p.views = p.views.filter(x => x !== v);
+  if (p.active === v) p.active = p.views[0] || null;
+  if (!p.views.length) p.visible = false;
+  renderAll();
+}
+
+function openPanelMenu(k, x, y) {
+  const p = S.panels[k];
+  const cur = VIEWS[p.active] ? VIEWS[p.active].t : "";
+  const items = [{ head: "面板内视图" }];
+  p.views.forEach(v => items.push({
+    t: VIEWS[v].t, chk: p.active === v, run: () => { p.active = v; renderAll(); }
+  }));
+  items.push({ sep: 1 }, { head: "移动「" + cur + "」到" });
+  PANEL_KEYS.filter(to => to !== k).forEach(to => items.push({
+    t: PANEL_NAME[to] + "面板", run: () => moveView(p.active, to)
+  }));
+  items.push({ sep: 1 });
+  if (p.views.length > 1) items.push({ t: "在此面板关闭「" + cur + "」", run: () => hideView(p.active) });
+  items.push({ t: "隐藏此面板", run: () => { p.visible = false; renderAll(); } });
+  showCtx(x, y, items);
+}
+
+function openSplitMenu(x, y, gid) {
+  if (gid) { S.activeSlot = gid; renderSlots(); renderStatus(); }
+  const g = activeSlot();
+  const has = !!(g && g.active);
+  showCtx(x, y, [
+    { t: "向左分屏，并复制会话  ←", disabled: !has, run: () => splitGroup("row", null, true) },
+    { t: "向右分屏，并复制会话  →", k: "Ctrl+Shift+\\", disabled: !has, run: () => splitGroup("row") },
+    { t: "向上分屏，并复制会话  ↑", disabled: !has, run: () => splitGroup("col", null, true) },
+    { t: "向下分屏，并复制会话  ↓", k: "Ctrl+Shift+\\", disabled: !has, run: () => splitGroup("col") },
+    { sep: 1 },
+    { t: "关闭此分屏", k: "Ctrl+Shift+W", disabled: S.slots.length <= 1, run: () => closePane(gid) }
+  ]);
+}
+
+const ZOOMS = [80, 100, 125, 150].map(v => ({
+  t: "界面缩放 " + v + "%", g: "视图", chk: () => S.zoom === v, run: () => setZoom(v), id: "zoom." + v
+}));
+
+const MENUS = [
+  ["文件", ["conn.new", "conn.quick", "-", "cfg.import", "cfg.export", "-", "pref.open", "app.quit"]],
+  ["编辑", ["edit.copy", "edit.paste", "-", "term.find", "term.clear"]],
+  ["视图", ["view.layout-left", "view.layout-bottom", "view.layout-right", "-",
+            { sub: "面板视图", items: ["view.show-conn", "view.show-sess", "view.show-files",
+              "view.show-sendlog", "view.show-xfer", "view.show-log"] },
+            { sub: "工具栏", items: ["view.tb-send", "view.tb-quick", "-", "view.tb-lock", "-", "view.tb-top", "view.tb-bottom"] },
+            "-",
+            { sub: "分屏", items: ["split.left", "split.right", "split.up", "split.down", "-", "split.close", "split.next"] },
+            "-", { sub: "界面缩放", items: ZOOMS }, { sub: "界面主题", items: ["view.theme-dark", "view.theme-light", "view.theme-auto"] },
+            { sub: "终端主题", items: Object.keys(TERM_THEMES).map(k => ({
+              t: TERM_THEMES[k].name, chk: () => S.termTheme === k, run: () => setTermTheme(k)
+            })) }]],
+  ["会话", ["session.new-tab", "session.close-tab", "-", "session.reconnect", "-",
+           "session.sim-out", "session.sim-disc", "session.sim-auth", "-", "session.enc-utf8", "session.enc-gbk"]],
+  ["窗口", ["win.new"]],
+  ["帮助", ["help.keys", "help.proto", "-", "help.about"]]
+];
+
+function renderMenus() {
+  const bar = $("#menubar");
+  $$(".menu-item", bar).forEach(el => el.remove());
+  const brand = $(".brand", bar);
+  const frag = document.createDocumentFragment();
+  MENUS.forEach(([title]) => {
+    const el = document.createElement("div");
+    el.className = "menu-item";
+    el.textContent = title;
+    el.dataset.menu = title;
+    el.onclick = e => { e.stopPropagation(); openMenu(title, el); };
+    el.onmouseenter = () => { if ($("#dropdown").classList.contains("show")) openMenu(title, el); };
+    frag.appendChild(el);
+  });
+  brand.after(frag);
+}
+
+/* ---- 菜单渲染：一级菜单留在原地，二级菜单在右侧浮出 ---- */
+let subTimer = null;
+
+function closeSub() {
+  clearTimeout(subTimer);
+  const sb = $("#submenu");
+  if (!sb) return;
+  sb.classList.remove("show");
+  sb.innerHTML = "";
+  delete sb.dataset.for;
+  $$("#dropdown .dd-row.open").forEach(r => r.classList.remove("open"));
+}
+
+function closeMenus() {
+  closeSub();
+  $("#dropdown").classList.remove("show");
+  $$(".menu-item").forEach(m => m.classList.remove("open"));
+}
+
+function ddRowsHtml(items) {
+  return items.map((it, i) => {
+    if (it === "-") return '<div class="dd-sep"></div>';
+    if (it && typeof it === "object" && it.sub) {
+      return `<div class="dd-row has-sub" data-sub="${esc(it.sub)}">
+        <span class="dd-check"></span>
+        <span class="dd-title">${esc(it.sub)}</span>
+        <span class="dd-arrow">›</span></div>`;
+    }
+    const a = typeof it === "string" ? A[it] : it;
+    if (!a) return "";
+    const dis = a.disabled ? ' style="opacity:.42"' : "";
+    return `<div class="dd-row" data-idx="${i}"${dis}>
+      <span class="dd-check">${a.chk && a.chk() ? "✓" : ""}</span>
+      <span class="dd-title">${esc(a.t)}</span>
+      <span class="dd-key">${esc(a.s || "")}</span></div>`;
+  }).join("");
+}
+
+function bindDdRows(host, items, menuTitle) {
+  $$(".dd-row", host).forEach(row => {
+    if (row.dataset.sub) {
+      row.onmouseenter = () => openSubMenu(row, items, menuTitle);
+      row.onclick = ev => { ev.stopPropagation(); openSubMenu(row, items, menuTitle); };
+      return;
+    }
+    row.onmouseenter = () => { if (host.id === "dropdown") closeSub(); };
+    row.onclick = ev => {
+      ev.stopPropagation();
+      const it = items[Number(row.dataset.idx)];
+      const a = typeof it === "string" ? A[it] : it;
+      if (!a || a.disabled) return;
+      closeMenus();
+      a.run();
+    };
+  });
+}
+
+function openSubMenu(row, items, menuTitle) {
+  clearTimeout(subTimer);
+  const sub = items.find(x => x && x.sub === row.dataset.sub);
+  if (!sub) return;
+  const sb = $("#submenu");
+  $$("#dropdown .dd-row.open").forEach(r => r.classList.remove("open"));
+  row.classList.add("open");
+  sb.dataset.for = row.dataset.sub;
+  sb.innerHTML = ddRowsHtml(sub.items);
+  sb.style.visibility = "hidden";
+  sb.classList.add("show");
+  const rr = row.getBoundingClientRect();
+  const hostEl = row.closest("#submenu") || row.closest("#dropdown");
+  const hr = hostEl ? hostEl.getBoundingClientRect() : rr;
+  const w = sb.offsetWidth, h = sb.offsetHeight;
+  let left = hr.right + 2;
+  if (left + w > window.innerWidth - 8) left = Math.max(6, hr.left - w - 2);
+  let top = rr.top - 5;
+  if (top + h > window.innerHeight - 8) top = Math.max(6, window.innerHeight - h - 8);
+  sb.style.left = left + "px";
+  sb.style.top = top + "px";
+  sb.style.visibility = "";
+  bindDdRows(sb, sub.items, menuTitle);
+}
+
+function openMenu(title, anchor) {
+  const menu = MENUS.find(m => m[0] === title);
+  const dd = $("#dropdown");
+  const r = anchor.getBoundingClientRect();
+  closeSub();
+  dd.innerHTML = ddRowsHtml(menu[1]);
+  dd.style.left = r.left + "px";
+  dd.style.top = (r.bottom + 4) + "px";
+  dd.classList.add("show");
+  const dr = dd.getBoundingClientRect();
+  if (dr.right > window.innerWidth - 8) dd.style.left = Math.max(6, window.innerWidth - dr.width - 8) + "px";
+  if (dr.bottom > window.innerHeight - 8) dd.style.top = Math.max(6, window.innerHeight - dr.height - 8) + "px";
+  $$(".menu-item").forEach(m => m.classList.toggle("open", m.dataset.menu === title));
+  bindDdRows(dd, menu[1], title);
+  /* 鼠标离开一级菜单时给 280ms 宽限，够移动到右侧浮层 */
+  dd.onmouseenter = () => clearTimeout(subTimer);
+  dd.onmouseleave = () => { subTimer = setTimeout(closeSub, 280); };
+}
+
+document.addEventListener("click", () => {
+  closeMenus();
+  $("#ctx").classList.remove("show");
+});
+
+/* ================================================================
+   13. 命令面板
+   ================================================================ */
+function paletteItems() {
+  const items = [];
+  Object.keys(A).forEach(k => {
+    const isSplit = k.indexOf("split") >= 0;
+    items.push({
+      kind: A[k].g === "分屏" ? "分屏" : "动作", icon: "⌘", title: A[k].t,
+      meta: A[k].g === "分屏" ? "" : A[k].g,
+      kw: isSplit ? "分屏 切分 克隆 复制 空白 拆开" : "",
+      key: A[k].s, run: A[k].run
+    });
+  });
+  ZOOMS.forEach(z => items.push({ kind: "动作", icon: "⌘", title: z.t, meta: "视图", run: z.run }));
+  Object.keys(TERM_THEMES).forEach(k => items.push({ kind: "设置", icon: "◐", title: "终端主题：" + TERM_THEMES[k].name, meta: "外观", run: () => setTermTheme(k) }));
+
+  const walk = list => list.forEach(c => {
+    if (c.children) walk(c.children);
+    else items.push({
+      kind: "连接", icon: "▸", title: c.name, meta: c.user + "@" + c.host, key: "Enter",
+      run: () => openConn(c)
+    });
+  });
+  walk(GROUPS);
+
+  QUICK_CMDS.forEach(q => items.push({
+    kind: "快捷命令", icon: "⚡", title: q.name, meta: q.danger ? "含高危操作" : "", run: () => {
+      const p = focusedPane();
+      if (p) sendCommand(p, q.content, q.name);
+    }
+  }));
+
+  SETTINGS_ITEMS.forEach(si => items.push({
+    kind: "设置", icon: "⚙", title: si.t, meta: si.cat, run: () => openSettings(si.cat, si.t)
+  }));
+  return items;
+}
+
+function fuzzy(q, s) {
+  if (!q) return 1;
+  q = q.toLowerCase(); s = s.toLowerCase();
+  let i = 0, score = 0, last = -1;
+  for (const ch of q) {
+    const j = s.indexOf(ch, i);
+    if (j < 0) return 0;
+    score += 1 / (1 + (j - last));
+    last = j; i = j + 1;
+  }
+  return score + (s.startsWith(q) ? 1 : 0);
+}
+
+function openPalette() {
+  S.palette.open = true;
+  $("#palette").classList.add("show");
+  $("#palInput").value = "";
+  $("#palInput").focus();
+  filterPalette("");
+}
+
+function closePalette() {
+  S.palette.open = false;
+  $("#palette").classList.remove("show");
+}
+
+function filterPalette(q) {
+  const all = paletteItems();
+  let list = all;
+  if (q.trim()) {
+    list = all.map(it => ({ it, s: Math.max(fuzzy(q, it.title), fuzzy(q, it.meta || "") * 0.6, fuzzy(q, it.kw || "") * 0.55) }))
+      .filter(x => x.s > 0).sort((a, b) => b.s - a.s).map(x => x.it);
+  }
+  S.palette.items = list.slice(0, 60);
+  S.palette.sel = 0;
+  renderPalette();
+}
+
+function renderPalette() {
+  const list = S.palette.items;
+  const box = $("#palList");
+  if (!list.length) { box.innerHTML = '<div style="padding:22px;text-align:center;color:var(--fg-3);font-size:12px">没有匹配项</div>'; return; }
+  let lastKind = "";
+  box.innerHTML = list.map((it, i) => {
+    let head = "";
+    if (it.kind !== lastKind) { lastKind = it.kind; head = `<div class="pal-group">${it.kind}</div>`; }
+    return head + `<div class="pal-row ${i === S.palette.sel ? "sel" : ""}" data-i="${i}">
+      <span class="picon">${it.icon}</span>
+      <span class="pt">${esc(it.title)}</span>
+      ${it.meta ? `<span class="pmeta">${esc(it.meta)}</span>` : ""}
+      ${it.key ? `<span class="pk">${esc(it.key)}</span>` : ""}
+    </div>`;
+  }).join("");
+  $$(".pal-row", box).forEach(r => {
+    r.onmouseenter = () => { S.palette.sel = Number(r.dataset.i); renderPalette(); };
+    r.onclick = () => runPalette(Number(r.dataset.i));
+  });
+  $("#palHintText").textContent = list.length + " 项";
+  const cur = $(".pal-row.sel", box);
+  if (cur) cur.scrollIntoView({ block: "nearest" });
+}
+
+function runPalette(i) {
+  const it = S.palette.items[i];
+  if (!it) return;
+  closePalette();
+  setTimeout(() => it.run(), 0);
+}
+
+/* ================================================================
+   14. 弹窗基础设施
+   ================================================================ */
+let modalStack = [];
+function openModal(cfg) {
+  const m = $("#modal");
+  m.className = "modal" + (cfg.cls ? " " + cfg.cls : "");
+  $("#mTitle").textContent = cfg.title || "";
+  $("#mSub").textContent = cfg.sub || "";
+  $("#mBody").innerHTML = cfg.body || "";
+  $("#mFoot").innerHTML = (cfg.foot || []).map((b, i) =>
+    `<button class="btn ${b.primary ? "primary" : ""} ${b.danger ? "danger" : ""}" data-fb="${i}">${b.t}</button>`).join("");
+  m.style.width = (cfg.width || 520) + "px";
+  /* 固定高度的弹窗：切页签 / 切分类时窗口不跟着内容忽大忽小 */
+  m.style.height = cfg.height ? (typeof cfg.height === "number" ? cfg.height + "px" : cfg.height) : "";
+  m.classList.toggle("fixed-h", !!cfg.height);
+  m.classList.add("show");
+  $("#scrim").classList.add("show");
+  $$("[data-fb]", $("#mFoot")).forEach(b => b.onclick = () => {
+    const f = cfg.foot[Number(b.dataset.fb)];
+    if (f.run) f.run();
+  });
+  if (cfg.onMount) cfg.onMount();
+  modalStack.push(cfg);
+}
+
+function closeModal() {
+  const m = $("#modal");
+  m.classList.remove("show");
+  m.className = "modal";
+  m.style.height = "";
+  if (!S.palette.open) $("#scrim").classList.remove("show");
+  modalStack.pop();
+}
+
+$("#mClose").onclick = closeModal;
+$("#scrim").onclick = () => { if (S.palette.open) closePalette(); else closeModal(); };
+
+function notify(text, type, sub) {
+  S.notices.unshift({ t: now(), text: text + (sub && !/^E-/.test(sub) ? " · " + sub : ""), type: type === "ok" ? "ok" : type === "err" ? "err" : "" });
+  if (S.notices.length > 80) S.notices.pop();
+  const el = document.createElement("div");
+  el.className = "toast " + (type === "ok" ? "ok" : type === "err" ? "err" : "");
+  const code = sub && /^E-/.test(sub) ? `<span class="tcode">${esc(sub)}</span>` : "";
+  el.innerHTML = `<span class="ti"><b>${esc(text)}</b>${sub && !/^E-/.test(sub) ? `<small>${esc(sub)}</small>` : ""}${code}</span>`;
+  $("#toasts").appendChild(el);
+  setTimeout(() => { el.style.opacity = "0"; el.style.transform = "translateX(10px)"; el.style.transition = "all .2s"; }, 3200);
+  setTimeout(() => el.remove(), 3500);
+}
+
+function persistLine() { /* 原型不落盘：真实实现写入 config.json（ADR-008） */ }
+
+/* ================================================================
+   15. 连接编辑器
+   ================================================================ */
+/* 连接编辑器的「高级」：只按 5 个主题分类，不做 PuTTY 那种三层树
+   （PuTTY/WindTerm 之所以长，是因为要覆盖 Telnet/Serial/Rlogin 等全协议） */
+const ADV_CATS = [["conn", "连接"], ["auth", "认证"], ["term", "终端"], ["fwd", "转发"]];
+const ADV_NOTES = {
+  conn: "超时、保活与断线行为；未改动的项继承「设置 › 连接」。",
+  auth: "认证细节。密码只进系统钥匙串，配置文件不落明文。",
+  term: "只影响本连接；不设置则跟随全局终端设置。",
+  fwd: "转发规则随会话建立、随会话释放，单条失败只影响该规则（FR-022）。"
+};
+
+function advPane(k) {
+  const rows = {
+    conn: [
+      ["连接超时", "握手与认证分别计时，超时给 E-NET-000。", `<select><option>继承（20s）</option><option>10s</option><option>30s</option><option>60s</option></select>`],
+      ["空闲保活", "连续 3 次无响应判定断开，保留回滚内容。", `<select><option>继承（开启 60s）</option><option>开启 30s</option><option>关闭</option></select>`],
+      ["断线后", "按 FR-015 不自动重连，这里只决定断开后的现场。", `<select><option>保留缓冲，等重连</option><option>关闭标签</option></select>`]
+    ],
+    auth: [
+      ["私钥文件", "留空则自动在 ~/.ssh 里按主机名匹配。", `<input type="text" value="~/.ssh/id_ed25519" spellcheck="false"><button class="btn" data-advact="browse">浏览…</button>`],
+      ["动态码 / 多因子", "Keyboard-interactive 的等待上限。", `<select><option>继承（60s）</option><option>30s</option><option>120s</option></select>`],
+      ["主机密钥", "首次连接确认指纹，变更时阻断（FR-010）。", `<input type="checkbox" checked>`],
+      ["保存密码到钥匙串", "取消则每次连接都询问，明文不落配置文件。", `<input type="checkbox" checked>`]
+    ],
+    term: [
+      ["编码", "覆盖全局默认，断线重连后仍生效。", `<select><option>继承（UTF-8）</option><option>UTF-8</option><option>GBK</option></select>`],
+      ["TERM 类型", "影响远端颜色与应用行为。", `<select><option>继承（xterm-256color）</option><option>xterm-256color</option><option>xterm</option><option>screen-256color</option><option>vt100</option></select>`],
+      ["回滚行数", "按连接覆盖，过大会计入内存预估。", `<select><option>继承（10000 行）</option><option>1000 行</option><option>5000 行</option><option>50000 行</option></select>`],
+      ["登录后执行", "会话建立后自动发送，失败不影响连接。", `<input type="text" placeholder="例如 cd /app && tail -f app.log" spellcheck="false">`]
+    ],
+    fwd: [
+      ["隧道规则", "当前 3 条，其中 1 条端口占用（E-NET-201）。", `<button class="btn" data-advgoto="tunnel">打开隧道页…</button>`],
+      ["默认监听地址", "改为非 127.0.0.1 需二次确认并提示暴露风险（NFR-011）。", `<select><option>127.0.0.1（仅本机）</option><option>0.0.0.0（对局域网暴露）</option></select>`],
+      ["单条失败处理", "固定策略：失败条目不阻塞其它规则。", `<span class="adv-lock">按 FR-022 固定</span>`]
+    ]
+  }[k] || [];
+  return `<div class="adv-note">${ADV_NOTES[k] || ""}</div>` + rows.map(([t, d, c]) =>
+    `<div class="adv-row"><div class="ar-l"><div class="ar-t">${t}</div><div class="ar-d">${d}</div></div>
+     <div class="ar-c">${c}</div></div>`).join("");
+}
+
+function openConnEditor(conn) {
+  const isNew = !conn;
+  const c = conn || { name: "", host: "", user: "", color: "#4c9aff" };
+  const body = `
+    <div class="tabs-line">
+      <button class="on" data-etab="basic">基本</button>
+      <button data-etab="tunnel">隧道</button>
+      <button data-etab="advanced">高级</button>
+    </div>
+    <div class="e-panes">
+    <div data-epane="basic">
+      <div class="grid2">
+        <div class="field" id="f-name"><label>名称<span class="req">*</span></label>
+          <input id="eName" value="${esc(c.name)}" placeholder="例如 web-01">
+          <div class="err-msg">名称不能为空</div></div>
+        <div class="field"><label>分组</label>
+          <select><option>生产环境 / 数据库</option><option>生产环境</option><option>测试环境</option><option>本地与跳板</option></select></div>
+      </div>
+      <div class="grid2">
+        <div class="field" id="f-host"><label>主机<span class="req">*</span></label>
+          <input id="eHost" value="${esc(c.host)}" placeholder="10.10.2.11 或 example.com">
+          <div class="err-msg">主机不能为空</div></div>
+        <div class="field" id="f-port"><label>端口</label>
+          <input id="ePort" value="22" inputmode="numeric">
+          <div class="err-msg">端口需在 1 至 65535 之间</div></div>
+      </div>
+      <div class="grid2">
+        <div class="field"><label>用户名</label><input id="eUser" value="${esc(c.user)}" placeholder="deploy"></div>
+        <div class="field"><label>颜色标记</label>
+          <div class="swatches" style="padding-top:3px">
+            ${["#4c9aff", "#e5534b", "#e0b341", "#43b581", "#b07ce8", "#39b7b7"].map(x =>
+              `<div class="sw ${x === c.color ? "on" : ""}" data-color="${x}" style="background:${x}"></div>`).join("")}
+          </div></div>
+      </div>
+      <div class="field"><label>认证方式</label>
+        <select id="eAuth">
+          <option>密码（可保存到系统钥匙串）</option>
+          <option>私钥（自动发现 ~/.ssh）</option>
+          <option>Keyboard-interactive（动态码 / 多因子）</option>
+        </select>
+        <div class="hint">密码与私钥口令只写入系统钥匙串，配置文件与导出文件中不会出现明文（NFR-009、ADR-009）。</div>
+      </div>
+      <div class="field"><label>备注</label><textarea rows="2" placeholder="用途、负责人、变更窗口…"></textarea></div>
+    </div>
+    <div data-epane="tunnel" style="display:none">
+      <p style="font-size:12px;color:var(--fg-3);margin:0 0 10px">转发随会话建立、随会话关闭释放；单条规则失败只影响该规则（FR-022）。</p>
+      <div class="rules">
+        <div class="rh"><span>类型</span><span>本地/远端监听</span><span>目标主机:端口</span><span>状态</span><span></span></div>
+        <div class="rr"><span>L 本地</span><span>127.0.0.1:13306</span><span>127.0.0.1:3306</span><span style="color:var(--ok)">已绑定</span><span>✕</span></div>
+        <div class="rr"><span>L 本地</span><span>127.0.0.1:16379</span><span>127.0.0.1:6379</span><span style="color:var(--err)">端口占用</span><span>✕</span></div>
+        <div class="rr"><span>D 动态</span><span>127.0.0.1:1080</span><span>SOCKS5</span><span style="color:var(--fg-3)">未启用</span><span>✕</span></div>
+        <div class="add">＋ 添加规则</div>
+      </div>
+      <div class="hint" style="margin-top:8px">默认绑定 127.0.0.1；改为其他地址需显式勾选并提示风险（NFR-011、T-009）。</div>
+    </div>
+    <div data-epane="advanced" style="display:none">
+      <div class="adv-inherit">只列出需要按连接覆盖的项；没有改动的全部继承「设置 › 连接」的默认值。</div>
+      <div class="adv-wrap">
+        <div class="adv-cats">${ADV_CATS.map(([k, n], i) =>
+          `<button data-adv="${k}" class="${i ? "" : "on"}">${n}</button>`).join("")}</div>
+        <div class="adv-body" id="advBody"></div>
+      </div>
+    </div>
+    </div>`;
+  openModal({
+    title: isNew ? "新建连接" : "编辑连接 · " + c.name,
+    sub: isNew ? "字段校验与 FR-001 一致" : "保存后写入 connections.json（原子写）",
+    width: 700, height: 620, body,
+    foot: [
+      { t: "取消", run: closeModal },
+      { t: isNew ? "保存并连接" : "保存", primary: 1, run: () => saveConn(c, isNew) }
+    ],
+    onMount: () => {
+      $$("[data-etab]").forEach(b => b.onclick = () => {
+        $$("[data-etab]").forEach(x => x.classList.toggle("on", x === b));
+        $$("[data-epane]").forEach(p => p.style.display = p.dataset.epane === b.dataset.etab ? "" : "none");
+        $("#mBody").scrollTop = 0;   // 换页签回到顶部，滚动位置不串到下一页
+      });
+      /* 高级页：左侧分类 + 右侧属性 */
+      const advBody = $("#advBody");
+      if (advBody) {
+        const showAdv = k => {
+          $$("[data-adv]").forEach(x => x.classList.toggle("on", x.dataset.adv === k));
+          advBody.innerHTML = advPane(k);
+          $("#mBody").scrollTop = 0;   // 分类内容整块换掉，回到顶部
+          $$("[data-advgoto]", advBody).forEach(b => b.onclick = () => {
+            const tab = $$("[data-etab]").find(x => x.dataset.etab === b.dataset.advgoto);
+            if (tab) tab.click();
+          });
+        };
+        $$("[data-adv]").forEach(b => b.onclick = () => showAdv(b.dataset.adv));
+        showAdv(ADV_CATS[0][0]);
+      }
+      $$("[data-color]").forEach(sw => sw.onclick = () => {
+        $$("[data-color]").forEach(x => x.classList.remove("on"));
+        sw.classList.add("on");
+        c.color = sw.dataset.color;
+      });
+      const port = $("#ePort");
+      port.oninput = () => { port.value = port.value.replace(/[^\d]/g, "").slice(0, 5); };
+    }
+  });
+}
+
+function saveConn(c, isNew) {
+  const name = $("#eName").value.trim();
+  const host = $("#eHost").value.trim();
+  const port = Number($("#ePort").value || 0);
+  let bad = false;
+  $("#f-name").classList.toggle("invalid", !name); if (!name) bad = true;
+  $("#f-host").classList.toggle("invalid", !host); if (!host) bad = true;
+  const portBad = !port || port < 1 || port > 65535;
+  $("#f-port").classList.toggle("invalid", portBad); if (portBad) bad = true;
+  if (bad) { notify("有字段未通过校验，已高亮", "err", "E-CFG-001"); return; }
+  closeModal();
+  if (isNew) {
+    const conn = { id: "c" + S.seq++, name, host, user: $("#eUser").value.trim() || "root", color: c.color, known: false };
+    GROUPS[0].children.push(conn);
+    openConn(conn);
+  } else {
+    c.name = name; c.host = host;
+    notify("连接已保存", "ok");
+    showView("conn");
+  }
+}
+
+/* ================================================================
+   16. 快速连接 / 主机密钥
+   ================================================================ */
+function openQuickConn() {
+  openModal({
+    title: "快速连接", sub: "草稿不写入连接库（FR-004）",
+    width: 460,
+    body: `<div class="field"><label>目标</label>
+        <input id="qTarget" placeholder="user@host:port" value="ops@10.10.2.44:22" spellcheck="false">
+        <div class="hint">输入完成后回车即可建立会话；结果不进入连接清单。</div></div>
+      <label class="check"><input type="checkbox" checked> 记住本次会话的密码（写入系统钥匙串）</label>`,
+    foot: [{ t: "取消", run: closeModal }, { t: "连接", primary: 1, run: () => doQuickConn() }],
+    onMount: () => {
+      $("#qTarget").focus();
+      $("#qTarget").onkeydown = e => { if (e.key === "Enter") doQuickConn(); };
+    }
+  });
+}
+
+function doQuickConn() {
+  const raw = $("#qTarget").value.trim();
+  if (!raw) return notify("请输入目标", "err");
+  const m = raw.match(/^(?:([^@]+)@)?([^:\s]+)(?::(\d+))?$/);
+  if (!m) return notify("格式应为 user@host:port", "err");
+  const user = m[1] || "root", host = m[2], port = m[3] || "22";
+  closeModal();
+  const conn = { id: "quick", name: host, host, user, color: "#39b7b7", known: false };
+  openHostKey(conn, () => {
+    conn.known = true;
+    const t = newTab(conn);
+    simulateConnect(t);
+  }, port);
+}
+
+function openHostKey(conn, onAccept, port) {
+  const fp = "SHA256:" + Math.random().toString(36).slice(2, 12) + Math.random().toString(36).slice(2, 14);
+  openModal({
+    title: "未验证的主机密钥",
+    sub: "首次连接必须确认，未确认前不会建立 shell（FR-010、T-001）",
+    width: 520,
+    body: `<div style="font-size:12.5px;color:var(--fg-2);line-height:1.7;margin-bottom:14px">
+        主机 <b style="color:var(--fg);font-family:var(--mono)">${esc(conn.host)}:${port || 22}</b> 不在 known_hosts 中。
+        请通过可信渠道核对指纹，确认后写入本地 known_hosts。</div>
+      <div style="background:var(--bg-2);border:1px solid var(--bd);border-radius:6px;padding:11px 13px;font-family:var(--mono);font-size:11.5px;line-height:1.8;color:var(--fg-2)">
+        算法 &nbsp;ssh-ed25519<br>指纹 &nbsp;${fp}<br>公钥 &nbsp;AAAAC3NzaC1lZDI1NTE5AAAAI${Math.random().toString(36).slice(2, 14).toUpperCase()}</div>
+      <div class="hint" style="margin-top:12px">指纹变化时会阻断连接并要求手动移除旧记录（E-HOST-002）。</div>`,
+    foot: [
+      { t: "取消", run: closeModal },
+      { t: "接受并保存", primary: 1, run: () => { closeModal(); onAccept(); } }
+    ]
+  });
+}
+
+/* ================================================================
+   17. 设置
+   ================================================================ */
+const SETTINGS_ITEMS = [
+  { cat: "appearance", t: "界面主题", k: "主题 亮色 暗色 跟随系统" },
+  { cat: "appearance", t: "界面缩放", k: "缩放 80 125 150" },
+  { cat: "appearance", t: "边栏默认停靠位置", k: "边栏 左侧 右侧 宽度" },
+  { cat: "terminal", t: "终端主题", k: "配色 主题 自定义 16 色" },
+  { cat: "terminal", t: "终端字体", k: "字体 字号 行高 连字 回退" },
+  { cat: "terminal", t: "回滚行数", k: "回滚 缓冲 行数 内存 预估" },
+  { cat: "terminal", t: "默认编码", k: "编码 UTF-8 GBK" },
+  { cat: "keys", t: "快捷键绑定", k: "快捷键 冲突 重置 导入导出" },
+  { cat: "conn", t: "连接默认值", k: "默认端口 用户名 保活 超时" },
+  { cat: "conn", t: "数据位置", k: "数据目录 便携 portable-config 迁移" },
+  { cat: "security", t: "凭据存储", k: "钥匙串 密码 私钥口令 主密码" },
+  { cat: "security", t: "主机密钥", k: "known_hosts 指纹 已信任主机" },
+  { cat: "security", t: "算法策略", k: "算法 白名单 已废弃 ssh-rsa" },
+  { cat: "advanced", t: "日志与诊断", k: "日志 级别 诊断包 导出" },
+  { cat: "advanced", t: "渲染器", k: "WebGL DOM 渲染器 平台" }
+];
+
+function openSettings(cat, flashTitle) {
+  const cats = [["appearance", "外观"], ["terminal", "终端"], ["keys", "快捷键"], ["conn", "连接"], ["security", "安全"], ["advanced", "高级"]];
+  openModal({
+    title: "设置", sub: "六类分栏 + 名称搜索（FR-052）",
+    cls: "settings",
+    width: 880, body: `
+      <div class="set-body">
+        <div class="set-nav">${cats.map(([k, n]) => `<button data-cat="${k}" class="${k === cat ? "on" : ""}">${n}</button>`).join("")}</div>
+        <div class="set-pane" id="setPane"></div>
+      </div>`,
+    foot: [{ t: "关闭", primary: 1, run: closeModal }],
+    onMount: () => {
+      $$("[data-cat]").forEach(b => b.onclick = () => {
+        $$("[data-cat]").forEach(x => x.classList.toggle("on", x === b));
+        renderSettingsPane(b.dataset.cat);
+      });
+      renderSettingsPane(cat, flashTitle);
+    }
+  });
+  $("#modal").style.width = "";   // 交给 .settings 的响应式宽度与高度
+}
+
+function renderSettingsPane(cat, flashTitle) {
+  const pane = $("#setPane");
+  if (pane) pane.scrollTop = 0;   // 换分类回到顶部，别停在上一页的滚动位置
+  const part = {
+    appearance: `
+      <div class="set-sec">界面</div>
+      <div class="set-item"><div class="si-t">界面主题</div>
+        <div class="si-d">切换即时生效并持久化（FR-039）。</div>
+        <div class="si-c"><div class="seg">${[["dark", "暗色"], ["light", "亮色"], ["auto", "跟随系统"]].map(([k, n]) =>
+          `<button data-ui-theme="${k}" class="${S.uiTheme === k ? "on" : ""}">${n}</button>`).join("")}</div></div></div>
+      <div class="set-item"><div class="si-t">界面缩放</div>
+        <div class="si-d">与终端字号独立；范围 80% 至 150%（FR-040）。</div>
+        <div class="si-c"><input type="range" min="80" max="150" step="5" value="${S.zoom}" id="zoomRange" style="width:220px">
+          <span class="val" id="zoomVal">${S.zoom}%</span></div></div>
+      <div class="set-item"><div class="si-t">面板布局</div>
+        <div class="si-d">左侧 / 底部 / 右侧三块面板，面板内视图可互换位置与隐藏（FR-035）。主区域只显示终端。</div>
+        <div class="si-c">
+          <button class="btn" onclick="togglePanel('left')">左侧面板</button>
+          <button class="btn" onclick="togglePanel('bottom')">底部面板</button>
+          <button class="btn" onclick="togglePanel('right')">右侧面板</button>
+          <span style="font-size:11.5px;color:var(--fg-3)">左 ${S.panels.left.visible ? "开" : "关"} · 底 ${S.panels.bottom.visible ? "开" : "关"} · 右 ${S.panels.right.visible ? "开" : "关"}</span>
+        </div></div>
+      <div class="set-item"><div class="si-t">标签关闭叉</div>
+        <div class="si-d">显示标签右侧的 ✕；隐藏后仍可中键点击标签、Ctrl+Shift+W 或右键菜单关闭（FR-012）。</div>
+        <div class="si-c"><label class="check" style="font-size:11.5px">
+          <input type="checkbox" id="setTabClose" ${S.showTabClose ? "checked" : ""}> 显示关闭叉</label></div></div>`,
+    terminal: `
+      <div class="set-sec">配色</div>
+      <div class="set-item"><div class="si-t">终端主题</div>
+        <div class="si-d">内置 6 套配色；自定义主题可编辑前景、背景、光标、选区与 16 色（FR-041）。</div>
+        <div class="si-c"><div class="swatches">${Object.keys(TERM_THEMES).map(k => `
+          <div class="sw ${S.termTheme === k ? "on" : ""}" data-term-theme="${k}" title="${TERM_THEMES[k].name}"
+            style="background:${TERM_THEMES[k].bg};box-shadow:inset 0 0 0 1px rgba(128,128,128,.35)">
+            <span style="background:linear-gradient(90deg,${TERM_THEMES[k].ansi[1]},${TERM_THEMES[k].ansi[2]},${TERM_THEMES[k].ansi[4]});border-radius:3px"></span>
+          </div>`).join("")}</div>
+          <span style="font-size:11.5px;color:var(--fg-3)">${TERM_THEMES[S.termTheme].name}</span></div></div>
+      <div class="set-sec">字体</div>
+      <div class="set-item" id="si-font"><div class="si-t">终端字体</div>
+        <div class="si-d">缺字时回退系统等宽字体并保持字符对齐（FR-042）。</div>
+        <div class="si-c">
+          <select class="mini"><option>JetBrains Mono</option><option>Cascadia Mono</option><option>Consolas</option><option>Sarasa Mono SC</option></select>
+          <select class="mini"><option>13 px</option><option>12 px</option><option>14 px</option><option>16 px</option></select>
+          <select class="mini"><option>行高 1.36</option><option>1.2</option><option>1.5</option></select>
+          <label class="check" style="font-size:11.5px"><input type="checkbox"> 连字</label></div></div>
+      <div class="set-sec">缓冲</div>
+      <div class="set-item"><div class="si-t">回滚行数</div>
+        <div class="si-d">默认 10 万行，范围 1 千至 100 万；超出上限按先进先出丢弃（FR-045）。</div>
+        <div class="si-c"><select class="mini"><option>10 000</option><option selected>100 000</option><option>300 000</option><option>1 000 000</option></select>
+          <span style="font-size:11.5px;color:var(--fg-3)">预估内存 145 MB · 冷区落盘已加密（ADR-018）</span></div></div>
+      <div class="set-item"><div class="si-t">默认编码</div>
+        <div class="si-d">会话运行中可切换并重绘缓冲区（FR-044）。</div>
+        <div class="si-c"><div class="seg"><button class="on">UTF-8</button><button>GBK</button></div></div></div>`,
+    keys: `<div class="set-sec">动作快捷键</div>
+      <div class="set-item"><div class="si-d">一个动作可以绑<b>多个</b>组合键（最多 ${KB_MAX} 个），任意一个命中都触发同一功能；点组合键重新录制，✕ 取消该绑定，＋ 新增。与其它动作冲突时拒绝保存并提示冲突对象（FR-032）。</div>
+        <table class="kb-table"><thead><tr><th>动作</th><th>作用域</th><th>绑定（可多个）</th></tr></thead><tbody id="kbBody"></tbody></table>
+        <div class="kb-hint">同一动作的多个组合键完全等价，不分主次；导出配置时按数组写出。例如「命令面板」默认同时绑 F1 与 Ctrl+Shift+A。</div></div>
+      <div class="set-item"><div class="si-c" style="margin-top:8px"><button class="btn" id="kbReset">重置为默认</button>
+        <button class="btn">导入…</button><button class="btn">导出…</button></div></div>`,
+    conn: `<div class="set-sec">默认值</div>
+      <div class="set-item"><div class="si-t">新连接默认值</div>
+        <div class="si-d">端口、用户名、保活间隔与失败次数（FR-056）。</div>
+        <div class="si-c">端口 <input class="mini" style="width:62px" value="22">
+          保活 <select class="mini"><option>60s</option><option>30s</option><option>关闭</option></select>
+          失败判定 <select class="mini"><option>3 次</option><option>5 次</option></select></div></div>
+      <div class="set-sec">数据</div>
+      <div class="set-item" id="si-data"><div class="si-t">数据位置</div>
+        <div class="si-d">当前：<code style="font-family:var(--mono);font-size:11px">D:\\tarui-portable\\portable-config</code>（便携模式，免安装包）。切换后需重启生效（FR-053）。</div>
+        <div class="si-c"><button class="btn" onclick="notify('切换数据位置需二次确认并列出将迁移的文件（4.1）','info')">切换到用户目录…</button>
+          <span style="font-size:11.5px;color:var(--fg-3)">安装版不提供便携模式</span></div></div>
+      <div class="set-item"><div class="si-t">配置导入导出</div>
+        <div class="si-d">导出连接、快捷命令、快捷键与终端主题，不含密码与私钥口令（FR-054、T-004）。</div>
+        <div class="si-c"><button class="btn">导出…</button><button class="btn">导入…</button></div></div>`,
+    security: `<div class="set-sec">凭据</div>
+      <div class="set-item"><div class="si-t">凭据存储</div>
+        <div class="si-d">凭据只存系统钥匙串，配置文件与导出文件不含明文（NFR-009）。</div>
+        <div class="si-c"><span style="font-size:11.5px;color:var(--ok)">● 钥匙串可用</span>
+          <button class="btn">清理已保存凭据…</button></div></div>
+      <div class="set-item"><div class="si-t">主机密钥</div>
+        <div class="si-d">兼容 OpenSSH known_hosts 格式，命中 @revoked 直接阻断（IF-008）。</div>
+        <div class="si-c"><button class="btn">查看已信任主机（12）</button><button class="btn">移除记录…</button></div></div>
+      <div class="set-sec">算法</div>
+      <div class="set-item"><div class="si-t">算法策略</div>
+        <div class="si-d">三级标注：推荐 / 兼容 / 已废弃。已废弃项默认禁用，显式启用时说明弱点并给该连接打风险标记（ADR-016、T-011）。</div>
+        <div class="si-c"><select class="mini"><option>推荐（默认）</option><option>兼容</option><option>自定义 allow list</option></select></div></div>`,
+    advanced: `<div class="set-sec">诊断</div>
+      <div class="set-item"><div class="si-t">日志级别</div>
+        <div class="si-d">error / warn / info / debug；日志不含密码、私钥与粘贴内容（NFR-012、NFR-025）。</div>
+        <div class="si-c"><select class="mini"><option>info</option><option>warn</option><option>debug</option></select>
+          <button class="btn">打开日志目录</button></div></div>
+      <div class="set-item"><div class="si-t">导出诊断包</div>
+        <div class="si-d">包含版本、平台、配置摘要与最近日志，已脱敏（ADR-013）。</div>
+        <div class="si-c"><button class="btn" onclick="notify('诊断包已生成（原型示意）','ok')">导出诊断包…</button></div></div>
+      <div class="set-sec">渲染</div>
+      <div class="set-item"><div class="si-t">终端渲染器</div>
+        <div class="si-d">Windows/macOS 默认 WebGL，Linux 默认 DOM；可在此切换（ADR-004）。</div>
+        <div class="si-c"><div class="seg"><button class="on">自动</button><button>WebGL</button><button>DOM</button></div></div></div>`
+  };
+  pane.innerHTML = part[cat] || "";
+  if (cat === "appearance") {
+    $$("[data-ui-theme]", pane).forEach(b => b.onclick = () => {
+      setUiTheme(b.dataset.uiTheme);
+      $$("[data-ui-theme]", pane).forEach(x => x.classList.toggle("on", x === b));
+    });
+    const zr = $("#zoomRange");
+    if (zr) zr.oninput = () => { $("#zoomVal").textContent = zr.value + "%"; setZoom(Number(zr.value)); };
+    const stc = $("#setTabClose");
+    if (stc) stc.onchange = () => {
+      S.showTabClose = stc.checked;
+      renderSlots(); renderStatus();
+      notify(S.showTabClose ? "已显示标签关闭叉" : "已隐藏标签关闭叉：可中键点击标签或用 Ctrl+Shift+W 关闭", "ok");
+    };
+  }
+  if (cat === "terminal") {
+    $$("[data-term-theme]", pane).forEach(b => b.onclick = () => {
+      setTermTheme(b.dataset.termTheme);
+      renderSettingsPane("terminal");
+    });
+  }
+  if (cat === "keys") renderKbTable();
+  if (flashTitle) {
+    setTimeout(() => {
+      const item = $$(".set-item", pane).find(el => el.textContent.includes(flashTitle));
+      if (item) {
+        item.classList.add("flash");
+        item.scrollIntoView({ block: "center" });
+        setTimeout(() => item.classList.remove("flash"), 1600);
+      }
+    }, 60);
+  }
+}
+
+const KB_ROWS = [
+  { id: "session.new-tab", t: "新建标签", scope: "全局", keys: ["Ctrl+Shift+T"] },
+  { id: "session.close-tab", t: "关闭标签", scope: "全局", keys: ["Ctrl+Shift+W"] },
+  { id: "split.close", t: "关闭当前分屏", scope: "全局", keys: ["Ctrl+Shift+X"] },
+  { id: "split.right", t: "向右分屏（复制会话）", scope: "全局", keys: ["Ctrl+Shift+\\"] },
+  { id: "split.down", t: "向下分屏（复制会话）", scope: "全局", keys: ["Ctrl+Shift+-"] },
+  { id: "split.next", t: "切换分屏焦点", scope: "全局", keys: ["F6"] },
+  { id: "term.find", t: "终端查找", scope: "终端聚焦", keys: ["Ctrl+Shift+F"] },
+  { id: "edit.paste", t: "粘贴", scope: "终端聚焦", keys: ["Ctrl+Shift+V"] },
+  { id: "help.keys", t: "命令面板", scope: "全局", keys: ["F1", "Ctrl+Shift+A"] },
+  { id: "view.layout-left", t: "左侧面板开关", scope: "全局", keys: ["Ctrl+Alt+1"] },
+  { id: "view.layout-bottom", t: "底部面板开关", scope: "全局", keys: ["Ctrl+Alt+2"] },
+  { id: "view.layout-right", t: "右侧面板开关", scope: "全局", keys: ["Ctrl+Alt+3"] },
+  { id: "view.tb-send", t: "命令发送工具栏", scope: "全局", keys: [] },
+  { id: "pref.open", t: "设置", scope: "全局", keys: ["Ctrl+Shift+,"] },
+  { id: "session.reconnect", t: "重新连接", scope: "会话", keys: ["Ctrl+Shift+R"] },
+  { id: "conn.quick", t: "快速连接", scope: "全局", keys: ["Ctrl+Shift+Q"] }
+];
+
+const KB_MAX = 4;   // 一个动作最多绑几个组合键
+
+/* 把 KeyboardEvent 归一化成 "Ctrl+Shift+K" 这种串；不合法（无修饰键且非功能键）返回 ""
+   用 e.code 兜底，避免 AltGr / 非美式布局下 Ctrl+Alt+数字 被识别成符号 */
+function keyNameFrom(e) {
+  if (/^Key[A-Z]$/.test(e.code || "")) return e.code.slice(3);
+  if (/^Digit\d$/.test(e.code || "")) return e.code.slice(5);
+  if (e.code === "Backslash") return "\\";
+  if (/^F([1-9]|1[0-2])$/.test(e.key)) return e.key;
+  if (e.key.length === 1) return e.key.toUpperCase();
+  return e.key;
+}
+function comboFromEvent(e) {
+  const parts = [];
+  if (e.ctrlKey) parts.push("Ctrl");
+  if (e.shiftKey) parts.push("Shift");
+  if (e.altKey) parts.push("Alt");
+  if (e.metaKey) parts.push("Meta");
+  const isFn = /^F([1-9]|1[0-2])$/.test(e.key);
+  if (!["Control", "Shift", "Alt", "Meta"].includes(e.key)) parts.push(keyNameFrom(e));
+  if (parts.length < 2 && !isFn) return "";
+  return parts.join("+");
+}
+
+function renderKbTable() {
+  const body = $("#kbBody");
+  if (!body) return;
+  body.innerHTML = KB_ROWS.map((r, i) => `<tr><td>${r.t}</td><td style="color:var(--fg-3)">${r.scope}</td>
+    <td><div class="kb-cell">
+      ${r.keys.map((k, j) => `<span class="kbd-chip" data-kb="${i}" data-kj="${j}" title="点击重新录制；✕ 取消这个绑定">${esc(k)}<span class="kx" data-kx="${i}:${j}" title="取消这个绑定">✕</span></span>`).join("")}
+      ${r.keys.length >= KB_MAX ? "" : `<span class="kbd-chip add" data-kb="${i}" data-kj="-1" title="添加一个快捷键（同一动作可绑多个）">＋</span>`}
+    </div></td></tr>`).join("");
+  $$("[data-kx]").forEach(x => x.onclick = e => {
+    e.stopPropagation();
+    const [i, j] = x.dataset.kx.split(":").map(Number);
+    const row = KB_ROWS[i], combo = row.keys[j];
+    row.keys.splice(j, 1);
+    renderKbTable();
+    notify("已取消 " + combo + "（" + row.t + "）", "info");
+  });
+  $$("[data-kb]").forEach(chip => chip.onclick = () => {
+    recordKey(chip, KB_ROWS[Number(chip.dataset.kb)], Number(chip.dataset.kj));
+  });
+  const reset = $("#kbReset");
+  if (reset) reset.onclick = () => notify("已恢复默认绑定（原型示意）", "ok");
+}
+
+function recordKey(chip, row, idx) {
+  if (idx < 0 && row.keys.length >= KB_MAX) return notify("一个动作最多绑 " + KB_MAX + " 个组合键", "err");
+  const old = idx >= 0 ? row.keys[idx] : "";
+  chip.classList.add("rec");
+  chip.textContent = "按下组合键…";
+  let finished = false;
+  const handler = e => {
+    e.preventDefault(); e.stopPropagation();
+    if (e.key === "Escape") { cleanup(); renderKbTable(); return; }
+    const combo = comboFromEvent(e);
+    if (!combo) { notify("需要修饰键；单键仅允许 F1–F12（FR-032）", "err"); cleanup(); renderKbTable(); return; }
+    const dup = KB_ROWS.find(x => x !== row && x.keys.includes(combo));
+    if (dup) {
+      notify("快捷键冲突：已被「" + dup.t + "」占用，拒绝保存", "err");
+      cleanup(); renderKbTable(); return;
+    }
+    if (row.keys.some((x, j) => x === combo && j !== idx)) {
+      notify("「" + row.t + "」已经绑了 " + combo, "err");
+      cleanup(); renderKbTable(); return;
+    }
+    if (idx < 0) row.keys.push(combo); else row.keys[idx] = combo;
+    cleanup();
+    renderKbTable();
+    notify(idx < 0 ? "已新增 " + combo + " → " + row.t : "已改为 " + combo + " → " + row.t, "ok");
+  };
+  const cleanup = () => {
+    if (finished) return;
+    finished = true;
+    window.removeEventListener("keydown", handler, true);
+  };
+  setTimeout(() => { if (!finished) window.addEventListener("keydown", handler, true); }, 30);
+  /* 兜底：chip 被重绘掉也要摘监听 */
+  setTimeout(() => { if (!document.body.contains(chip)) cleanup(); }, 15000);
+}
+
+/* ================================================================
+   18. 快捷键一览 / 原型说明 / 关于
+   ================================================================ */
+function openShortcuts() {
+  const kb = id => {
+    const r = KB_ROWS.find(x => x.id === id);
+    return r && r.keys.length ? r.keys.join(" / ") : "未绑定";
+  };
+  const rows = [
+    ["命令面板", kb("help.keys")], ["新建标签", kb("session.new-tab")], ["关闭标签", kb("session.close-tab")],
+    ["向右分屏（复制会话）", kb("split.right")], ["向下分屏（复制会话）", kb("split.down")],
+    ["关闭当前分屏", kb("split.close")], ["切换分屏焦点", kb("split.next")],
+    ["终端查找", kb("term.find")], ["复制 / 粘贴", "Ctrl+C（选区）/ Ctrl+Shift+V"],
+    ["左 / 底 / 右面板", [kb("view.layout-left"), kb("view.layout-bottom"), kb("view.layout-right")].join(" / ")],
+    ["重新连接", kb("session.reconnect")], ["快速连接", kb("conn.quick")], ["翻页", "Shift+PageUp / PageDown"]
+  ];
+  openModal({
+    title: "快捷键一览", sub: "裸 Ctrl 组合一律发给远端；应用动作只用 Ctrl+Shift / Ctrl+Alt / F1–F12（FR-033）",
+    width: 520,
+    body: `<table class="kb-table"><tbody>${rows.map(([a, k]) =>
+      `<tr><td>${a}</td><td style="text-align:right"><span class="kbd-chip">${k}</span></td></tr>`).join("")}</tbody></table>`,
+    foot: [{ t: "关闭", primary: 1, run: closeModal }]
+  });
+}
+
+function openProto() {
+  openModal({
+    title: "原型说明与假设",
+    sub: "哪些来自文档、哪些是替 OWNER 拟的",
+    width: 680,
+    body: `<div class="doc">
+      <h3>本版布局决策（按 OWNER 反馈调整）</h3>
+      <ul>
+        <li><b>分屏照 VSCode 来</b>：标签条右侧是一枚<b>竖线分屏按钮</b>（与 VSCode 的 Split Editor 一致），<b>点一下就是向右分屏</b>并复制当前会话；<b>Alt+ 点击</b>或<b>右键</b>可改成左 / 上 / 下分屏（Split Left / Up / Down）。分屏在标签之外，一个分屏里可以并排放多个不同主机的标签，标签内部不再二次分屏。</li>
+        <li><b>直接拖标签分屏</b>：把标签拖到某个分屏的<b>任意一条边（内侧 22%）</b>——左缘向左切、右缘向右切、上缘向上切、下缘向下切，虚线高亮会显示切出来的那一半并标注方向。这一路径是「把标签搬进新分屏」，不复制会话，与按钮的「分屏并复制」互补。</li>
+        <li><b>不限制分屏个数</b>：分屏树可以任意层嵌套（右侧切完还能继续向下切），不再是 1–4 格的网格。</li>
+        <li><b>分屏自动收口</b>：一个分屏里的标签被关空、或标签被拖走，这个分屏自动关闭；但每个分屏标签条右侧始终有一个 <b>✕</b>，万一剩了个空分屏，可以拖标签进去，也可以直接关掉它。</li>
+        <li><b>面板右上角是「最小化」</b>：那条横线只把面板隐藏（内容与大小保留），不是销毁；重新显示走菜单栏三个开关或 Ctrl+Alt+1/2/3。</li>
+        <li><b>工具栏是工具栏，面板是面板</b>：命令发送、快捷命令改成传统 Windows 式工具栏——一条占满整行，可停靠顶部或底部；左/右/底面板只放列表类视图（连接清单、会话、文件、发送记录、传输、通知）。</li>
+        <li><b>工具栏可锁定 / 解锁</b>：默认锁定；解锁后每条工具栏左侧出现握柄，按住上下拖动即可调整顺序（锁定时握柄隐藏，避免误拖）。入口：右键工具栏，或「视图 › 工具栏 › 锁定工具栏布局」。</li>
+        <li><b>二级菜单是浮层</b>：鼠标停在带 <b>›</b> 的条目上，子菜单在右侧浮出，一级菜单保持不动；鼠标离开才收起。</li>
+        <li><b>快捷键可多绑</b>：一个动作最多绑 4 个组合键，任意一个命中都触发同一功能，不分主次；点键位重录、✕ 取消、＋ 新增。跨动作冲突仍然拒绝保存（FR-032）。单键只放行 F1–F12。</li>
+        <li><b>默认键位避开裸 Ctrl</b>：终端用户用 Ctrl+W 删词、Ctrl+V / Ctrl+F / Ctrl+R 都有 shell 语义，所以默认绑定里没有「Ctrl+单键」——关闭标签是 Ctrl+Shift+W，粘贴是 Ctrl+Shift+V，查找是 Ctrl+Shift+F，切分屏是 F6。唯一的裸 Ctrl 语义是 Ctrl+C：有选区复制、无选区发送中断（FR-033）。</li>
+        <li><b>连接编辑器不照搬 PuTTY / WindTerm</b>：那两家的分类树有几十项，是因为一个程序要覆盖 Telnet / Serial / Rlogin / SUPDUP 全协议与各种极端兼容场景；我们只做 SSH，所以高级页只按 <b>4 类（连接 / 认证 / 终端 / 转发）</b>分栏、共 14 项，且默认「继承全局」，只有确实要按连接覆盖时才改。ssh-agent、跳板机、会话日志本就不在首版范围，不放进编辑器。基本页仍是 6 个字段。</li>
+        <li><b>发送范围二选一</b>：当前会话 / 所有会话。取消会话勾选，会话面板只用于定位。</li>
+      </ul>
+      <h3>来自已确认文档（可直接验收）</h3>
+      <ul>
+        <li>动作只从菜单栏、右键、命令面板、快捷键四类入口进入（FR-038）；两条常驻工具栏（命令发送、快捷命令）已按 OWNER 确认回写进 FR-026/FR-038。</li>
+        <li>会话四态在三处同步：标签、会话面板、状态栏（FR-014）；断线保留回滚、不自动重连（FR-015）。</li>
+        <li>面板可显示/隐藏、宽度可拖拽；面板内视图可互换（FR-035）。</li>
+        <li>编码切换、界面主题三态、终端主题 6 套、界面缩放 80–150%（FR-039/040/041/044）。</li>
+        <li>错误提示含错误码与下一步建议（FR-011、NFR-018）；主机密钥确认阻断（FR-010）。</li>
+      </ul>
+      <h3>文档未规定，由原型自拟（需 OWNER 定版）</h3>
+      <ul>
+        <li>视觉规格：全部色值、间距、圆角、字号、行高；亮/暗两套配色。</li>
+        <li>控件密度：标签高 26px、菜单栏 30px、工具栏 36px、状态栏 26px、左面板 264px。</li>
+        <li>分屏动作的措辞：<b>向左 / 向右 / 向上 / 向下分屏</b>（对齐 VSCode 的 Split Left / Right / Up / Down），后缀「并复制会话」只在菜单与命令面板里补全。</li>
+        <li>工具栏的停靠位置（默认底部）、两条工具栏的上下次序与<b>默认锁定</b>（解锁后拖握柄调序）。</li>
+        <li>弹窗尺寸策略：<b>带页签的编辑类弹窗固定尺寸</b>（如「编辑连接」700×620），切页签或切分类时窗口边界不动，内容在弹窗内部滚动；单页表单类弹窗（快速连接、重命名等）仍按内容自适应高度。</li>
+        <li>命令面板的条目分组顺序；状态栏字段顺序、隧道计数写法（<code>2/3</code> 表示成功/总数）。</li>
+      </ul>
+      <h3>本原型不做的部分</h3>
+      <ul>
+        <li>真实 SSH / xterm.js / SFTP：终端为静态假数据，命令只做少量模拟回显。</li>
+        <li>面板视图的自由拖拽（用「⋯ → 移动到」代替拖动）、断点续传、多窗口。</li>
+        <li>虚拟滚动与 10 万行性能：原型不承载 NFR-003/004/007 的验证。</li>
+      </ul>
+      <h3>结论</h3>
+      <p>架构文档（ARCH-0001）足以支撑<strong>结构与交互骨架</strong>，但不足以支撑<strong>视觉定稿</strong>。本版对分区、分屏语义、工具栏的调整需要回写到需求文档的 <b>FR-013 / FR-023 / FR-024 / FR-035</b> 与 Q-004/005/006，否则设计与实现会各按一套理解走。</p>
+    </div>`,
+    foot: [{ t: "知道了", primary: 1, run: closeModal }]
+  });
+}
+
+function openAbout() {
+  openModal({
+    title: "关于 terminal-tarui",
+    sub: "界面原型 · 非可运行实现",
+    width: 440,
+    body: `<div class="doc"><div class="kv">
+        <b>文档基线</b><span>REQ-0001 v1.1 · ARCH-0001 v1.0（G2 已确认）</span>
+        <b>技术栈</b><span>Tauri 2.12 · React 19 · xterm.js 6.0 · russh 0.65</span>
+        <b>原型形态</b><span>单个 HTML 文件，无构建、无依赖</span>
+        <b>默认快捷键</b><span>F1 或 Ctrl+Shift+A 打开命令面板</span>
+      </div>
+      <p>本文件用于设计评审，不作为实现代码。界面中的终端输出、连接、文件列表均为演示数据。</p></div>`,
+    foot: [{ t: "关闭", primary: 1, run: closeModal }]
+  });
+}
+
+/* ================================================================
+   19. 右键菜单 / 选择 / 粘贴
+   ================================================================ */
+function showCtx(x, y, items) {
+  const ctx = $("#ctx");
+  ctx.innerHTML = items.map((it, i) => it.sep ? '<div class="dd-sep"></div>'
+    : it.head ? `<div class="dd-head">${esc(it.head)}</div>`
+    : (() => {
+        const st = [];
+        if (it.danger) st.push("color:var(--err)");
+        if (it.disabled) st.push("opacity:.42;pointer-events:none");
+        return `<div class="dd-row" data-ci="${i}" ${st.length ? `style="${st.join(";")}"` : ""}>
+        <span class="dd-check">${it.chk ? "✓" : ""}</span>
+        <span class="dd-title">${it.t}</span>${it.k ? `<span class="dd-key">${it.k}</span>` : ""}</div>`;
+      })()).join("");
+  ctx.classList.add("show");
+  ctx.style.left = Math.min(x, window.innerWidth - ctx.offsetWidth - 8) + "px";
+  ctx.style.top = Math.min(y, window.innerHeight - ctx.offsetHeight - 8) + "px";
+  $$("[data-ci]", ctx).forEach(row => row.onclick = () => {
+    ctx.classList.remove("show");
+    const it = items[Number(row.dataset.ci)];
+    if (it.run) it.run();
+  });
+}
+
+function termCtx(e, p) {
+  if (!p) return;
+  const hasSel = String(window.getSelection()).length > 0;
+  showCtx(e.clientX, e.clientY, [
+    { t: "复制", k: "Ctrl+C", run: copySelection },
+    { t: "粘贴", k: "Ctrl+Shift+V", run: pasteDemo },
+    { sep: 1 },
+    { t: "在终端中查找…", k: "Ctrl+Shift+F", run: openFind },
+    { t: "清屏", run: () => { p.lines = []; renderPanes(); } },
+    { sep: 1 },
+    { t: "本轮会话编码：UTF-8", run: () => { p.encoding = "UTF-8"; renderStatus(); } },
+    { t: "本轮会话编码：GBK", run: () => { p.encoding = "GBK"; renderStatus(); } },
+    { sep: 1 },
+    { t: "重新连接", run: () => reconnect(p) }
+  ]);
+}
+
+function copySelection() {
+  const t = String(window.getSelection()).trim();
+  if (!t) return notify("没有选中内容", "info");
+  notify("已复制 " + t.length + " 个字符", "ok");
+}
+
+function pasteDemo() {
+  const text = "sudo systemctl restart nginx\nsudo systemctl status nginx --no-pager\ntail -n 20 /var/log/nginx/error.log";
+  openModal({
+    title: "确认粘贴多行内容",
+    sub: "可关闭该确认（FR-046）",
+    width: 460,
+    body: `<div style="font-size:12.5px;color:var(--fg-2);line-height:1.7;margin-bottom:12px">
+        即将粘贴 <b>3 行</b>、共 ${text.length} 个字符到当前窗格，内容将原样发送，不改写换行与制表符。</div>
+      <div style="background:var(--bg-2);border:1px solid var(--bd);border-radius:6px;padding:10px 12px;
+        font-family:var(--mono);font-size:11.5px;line-height:1.7;white-space:pre-wrap;color:var(--fg-2)">${esc(text)}</div>`,
+    foot: [{ t: "取消", run: closeModal }, {
+      t: "粘贴并发送", primary: 1, run: () => {
+        closeModal();
+        const p = focusedPane();
+        if (p) sendCommand(p, text);
+      }
+    }]
+  });
+}
+
+/* ================================================================
+   20. 终端查找
+   ================================================================ */
+function openFind() {
+  if (!focusedPane()) return;
+  S.find.open = true;
+  $("#findbar").classList.add("show");
+  placeFind();
+  $("#findInput").focus();
+  $("#findInput").select();
+}
+
+function placeFind() {
+  const p = focusedPane();
+  if (!p) return;
+  const paneEl = $('[data-term="' + p.id + '"]');
+  const host = $("#center");
+  if (!paneEl || !host) return;
+  const hr = host.getBoundingClientRect(), pr = paneEl.getBoundingClientRect();
+  $("#findbar").style.right = Math.max(10, hr.right - pr.right + 12) + "px";
+  $("#findbar").style.top = Math.max(4, pr.top - hr.top + 6) + "px";
+}
+
+function closeFind() {
+  S.find.open = false;
+  $("#findbar").classList.remove("show");
+  S.find.q = ""; S.find.count = 0;
+  renderPanes();
+}
+
+function runFind(keepIdx) {
+  const q = $("#findInput").value;
+  S.find.q = q;
+  const p = focusedPane();
+  if (!p || !q) { $("#findCount").textContent = "0/0"; renderPanes(); if (S.find.open) $("#findbar").classList.add("show"); return; }
+  // 重绘后再高亮，保证 mark 不叠加
+  const t = activeTab();
+  const paneEl = $(`[data-term="${p.id}"]`);
+  if (!paneEl) return;
+  const marks = highlight(paneEl, q, S.find.ci);
+  S.find.count = marks.length;
+  if (!keepIdx) S.find.idx = 0;
+  if (marks.length) {
+    S.find.idx = (S.find.idx + marks.length) % marks.length;
+    marks.forEach((m, i) => m.classList.toggle("current", i === S.find.idx));
+    marks[S.find.idx].scrollIntoView({ block: "center" });
+  }
+  $("#findCount").textContent = (marks.length ? S.find.idx + 1 : 0) + "/" + marks.length;
+}
+
+function highlight(root, q, ci) {
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null);
+  const nodes = [];
+  let n;
+  while ((n = walker.nextNode())) if (n.nodeValue.trim()) nodes.push(n);
+  const out = [];
+  nodes.forEach(node => {
+    const text = node.nodeValue;
+    const hay = ci ? text : text.toLowerCase();
+    const needle = ci ? q : q.toLowerCase();
+    let idx = hay.indexOf(needle);
+    if (idx < 0) return;
+    const frag = document.createDocumentFragment();
+    let last = 0;
+    while (idx >= 0) {
+      if (idx > last) frag.appendChild(document.createTextNode(text.slice(last, idx)));
+      const mk = document.createElement("mark");
+      mk.className = "find";
+      mk.textContent = text.slice(idx, idx + q.length);
+      frag.appendChild(mk);
+      out.push(mk);
+      last = idx + q.length;
+      idx = hay.indexOf(needle, last);
+    }
+    if (last < text.length) frag.appendChild(document.createTextNode(text.slice(last)));
+    node.parentNode.replaceChild(frag, node);
+  });
+  return out;
+}
+
+function findStep(dir) {
+  const p = focusedPane();
+  if (!p) return;
+  const paneEl = $(`[data-term="${p.id}"]`);
+  const marks = $$("mark.find", paneEl);
+  if (!marks.length) return;
+  S.find.idx = (S.find.idx + dir + marks.length) % marks.length;
+  marks.forEach((m, i) => m.classList.toggle("current", i === S.find.idx));
+  marks[S.find.idx].scrollIntoView({ block: "center" });
+  $("#findCount").textContent = (S.find.idx + 1) + "/" + marks.length;
+}
+
+/* ================================================================
+   21. 交互绑定
+   ================================================================ */
+function paintFocus() {
+  $$("#slots .slot").forEach(el => el.classList.toggle("focused", el.dataset.slot === S.activeSlot));
+}
+
+/* 面板视图内的局部绑定（每次重建 DOM 后调用） */
+function bindView() {
+  PANEL_KEYS.forEach(k => {
+    const p = S.panels[k];
+    if (!p.visible) return;
+    const v = p.active;
+    if (v === "conn") {
+      const inp = $("#connSearch");
+      if (inp) inp.oninput = () => {
+        S.connSearch = inp.value;
+        const tree = $("#connTree");
+        if (tree) { tree.innerHTML = connTreeHtml(); bindTree(); }
+      };
+      bindTree();
+    } else if (v === "sess") {
+      $$("[data-goto]").forEach(el => {
+        const parts = el.dataset.goto.split(":");
+        const gid = parts[0], tid = parts[1];
+        el.onclick = () => gotoSession(gid, tid);
+        el.oncontextmenu = e => {
+          e.preventDefault();
+          showCtx(e.clientX, e.clientY, [
+            { t: "定位", run: () => gotoSession(gid, tid) },
+            { t: "在此分屏新开标签", run: () => { S.activeSlot = gid; renderSlots(); openQuickConn(); } },
+            { sep: 1 },
+            { t: "关闭会话", danger: 1, run: () => closeTab(tid) }
+          ]);
+        };
+      });
+    } else if (v === "files") {
+      bindFiles();
+    }
+  });
+}
+
+function bindChrome() {
+  $("#palHint").onclick = openPalette;
+  $("#layLeft").onclick = () => togglePanel("left");
+  $("#layBottom").onclick = () => togglePanel("bottom");
+  $("#layRight").onclick = () => togglePanel("right");
+
+  /* 二级菜单：鼠标移进浮层就取消关闭计时，移出才关 */
+  const sbEl = $("#submenu");
+  sbEl.onmouseenter = () => clearTimeout(subTimer);
+  sbEl.onmouseleave = () => { subTimer = setTimeout(closeSub, 200); };
+
+  /* ---- 全局点击委托 ---- */
+  document.addEventListener("click", e => {
+    const pv = e.target.closest("[data-pview]");
+    if (pv) {
+      const parts = pv.dataset.pview.split(":");
+      S.panels[parts[0]].active = parts[1];
+      renderPanels();
+      return;
+    }
+    const pm = e.target.closest("[data-panelmenu]");
+    if (pm) { e.stopPropagation(); openPanelMenu(pm.dataset.panelmenu, e.clientX, e.clientY); return; }
+    const ph = e.target.closest("[data-panelhide]");
+    if (ph) { S.panels[ph.dataset.panelhide].visible = false; renderAll(); return; }
+
+    const nt = e.target.closest("[data-newtab]");
+    if (nt) { S.activeSlot = nt.dataset.newtab; renderSlots(); renderStatus(); openQuickConn(); return; }
+    const sm = e.target.closest("[data-splitright]");
+    if (sm) {
+      e.stopPropagation();
+      splitGroup(e.altKey ? "col" : "row", sm.dataset.splitright);
+      return;
+    }
+    const qk = e.target.closest("[data-quick]");
+    if (qk) { S.activeSlot = qk.dataset.quick; renderSlots(); openQuickConn(); return; }
+    const cs = e.target.closest("[data-closeslot]");
+    if (cs) { e.stopPropagation(); closePane(cs.dataset.closeslot); return; }
+
+    const md = e.target.closest("[data-sendmode]");
+    if (md) { switchSendTarget(md.dataset.sendmode); return; }
+    const th = e.target.closest("[data-tbhide]");
+    if (th) { S.toolbars[th.dataset.tbhide] = false; renderToolbars(); notify("工具栏已隐藏，可在「视图 › 工具栏」恢复", "info"); return; }
+    if (e.target.id === "sendBtn") { sendInput(); return; }
+    if (e.target.closest("[data-newconn]")) { openConnEditor(); return; }
+
+    const closeBtn = e.target.closest("[data-close]");
+    if (closeBtn) { e.stopPropagation(); closeTab(closeBtn.dataset.close); return; }
+    const tab = e.target.closest("[data-tab]");
+    if (tab) {
+      const g = slotById(tab.dataset.slot);
+      if (g) {
+        g.active = tab.dataset.tab;
+        S.activeSlot = g.id;
+        const t = S.tabs.find(x => x.id === tab.dataset.tab);
+        if (t) t.activity = false;
+        renderAll();
+      }
+      return;
+    }
+    const rc = e.target.closest("[data-reconnect]");
+    if (rc) { reconnect(PANES[rc.dataset.reconnect]); return; }
+    const rt = e.target.closest("[data-retry]");
+    if (rt) { retryAuth(PANES[rt.dataset.retry]); return; }
+    const ed = e.target.closest("[data-edit]");
+    if (ed) { openConnEditor(findConnByHost(PANES[ed.dataset.edit].title)); return; }
+  });
+
+  /* ---- 焦点：分屏格被按下即成为焦点格（不重建 DOM，避免打断 click） ---- */
+  document.addEventListener("mousedown", e => {
+    /* 中键点击标签 = 关闭该标签（FR-012）；先于焦点切换处理，避免关闭后焦点落到已删除的分屏 */
+    if (e.button === 1) {
+      const tabEl = e.target.closest("[data-tab]");
+      if (tabEl) {
+        e.preventDefault();
+        closeTab(tabEl.dataset.tab);
+        return;
+      }
+    }
+    const slotEl = e.target.closest(".slot");
+    if (!slotEl) return;
+    if (S.activeSlot !== slotEl.dataset.slot) {
+      S.activeSlot = slotEl.dataset.slot;
+      paintFocus();
+      renderStatus();
+    }
+  });
+
+  /* ---- 终端右键 ---- */
+  document.addEventListener("contextmenu", e => {
+    const tbar = e.target.closest(".tbar");
+    if (tbar) {
+      e.preventDefault();
+      const k = tbar.dataset.tb;
+      showCtx(e.clientX, e.clientY, [
+        { t: "锁定工具栏布局", chk: S.toolbars.locked, run: () => toggleToolbarLock() },
+        { sep: 1 },
+        { t: "此工具栏停靠到顶部", chk: S.toolbars.dock === "top", run: () => setToolbarDock("top") },
+        { t: "此工具栏停靠到底部", chk: S.toolbars.dock === "bottom", run: () => setToolbarDock("bottom") },
+        { sep: 1 },
+        { t: "隐藏此工具栏", run: () => { S.toolbars[k] = false; renderToolbars(); notify("已隐藏，可在「视图 › 工具栏」恢复", "info"); } }
+      ]);
+      return;
+    }
+    const term = e.target.closest("[data-term]");
+    if (term) {
+      e.preventDefault();
+      const slotEl = term.closest(".slot");
+      if (slotEl && S.activeSlot !== slotEl.dataset.slot) {
+        S.activeSlot = slotEl.dataset.slot;
+        paintFocus(); renderStatus();
+      }
+      termCtx(e, PANES[term.dataset.term]);
+      return;
+    }
+    const sb = e.target.closest("[data-splitright]");
+    if (sb) {
+      e.preventDefault();
+      openSplitMenu(e.clientX, e.clientY, sb.dataset.splitright);
+      return;
+    }
+    const tab = e.target.closest("[data-tab]");
+    if (tab) {
+      e.preventDefault();
+      const id = tab.dataset.tab;
+      const t = S.tabs.find(x => x.id === id);
+      showCtx(e.clientX, e.clientY, [
+        { t: "重命名标签…", run: () => renameTab(t) },
+        { t: "向左分屏，并复制此会话  ←", run: () => { gotoSession(tab.dataset.slot, id); splitGroup("row", tab.dataset.slot, true); } },
+        { t: "向右分屏，并复制此会话  →", run: () => { gotoSession(tab.dataset.slot, id); splitGroup("row", tab.dataset.slot); } },
+        { t: "向上分屏，并复制此会话  ↑", run: () => { gotoSession(tab.dataset.slot, id); splitGroup("col", tab.dataset.slot, true); } },
+        { t: "向下分屏，并复制此会话  ↓", run: () => { gotoSession(tab.dataset.slot, id); splitGroup("col", tab.dataset.slot); } },
+        { sep: 1 },
+        { t: "关闭标签", k: "Ctrl+Shift+W", run: () => closeTab(id) },
+        { t: "关闭此分屏的其他标签", run: () => {
+            const g = slotById(tab.dataset.slot);
+            if (!g) return;
+            g.tabs.filter(x => x !== id).forEach(x => {
+              const i = S.tabs.findIndex(t2 => t2.id === x);
+              if (i >= 0) { S.tabs[i].panes.forEach(pid => delete PANES[pid]); S.tabs.splice(i, 1); }
+            });
+            g.tabs = [id]; g.active = id;
+            renderAll();
+          } }
+      ]);
+    }
+  });
+
+  /* ---- 标签拖拽：格内排序 / 跨格移动 / 拖到左·右·上·下任一条边就地分屏 ---- */
+  let dragId = null, dragFrom = null;
+  const clearDragMarks = () => {
+    $$("[data-tab]").forEach(x => x.classList.remove("dragover"));
+    $$(".slot").forEach(x => { x.classList.remove("drag-over"); delete x.dataset.dropzone; });
+    $$(".tbar").forEach(x => x.classList.remove("drop-before", "drop-after"));
+  };
+
+  /* 指针落在分屏的哪条边：距任一条边不足 22% 且取最近（按像素）的一条 → 左 / 右 / 上 / 下分屏 */
+  function zoneAt(slotEl, ev) {
+    const r = slotEl.getBoundingClientRect();
+    if (r.width < 120 || r.height < 100) return "";   // 太小的分屏不再切，免得切出 30px 的格子
+    const dl = ev.clientX - r.left, dr = r.right - ev.clientX;
+    const dt = ev.clientY - r.top, db = r.bottom - ev.clientY;
+    const dx = Math.min(dl, dr), dy = Math.min(dt, db);
+    if (dx / r.width > 0.22 && dy / r.height > 0.22) return "";
+    if (dx <= dy) return dl < dr ? "left" : "right";   // 角落按更近的一侧算
+    return dt < db ? "up" : "down";
+  }
+
+  document.addEventListener("dragstart", e => {
+    const t = e.target.closest("[data-tab]");
+    if (t) { dragId = t.dataset.tab; dragFrom = t.dataset.slot; e.dataTransfer.effectAllowed = "move"; }
+  });
+  document.addEventListener("dragend", () => {
+    dragId = null; dragFrom = null;
+    clearDragMarks();
+  });
+  document.addEventListener("dragover", e => {
+    if (!dragId) return;
+    const tab = e.target.closest("[data-tab]");
+    const slotEl = e.target.closest(".slot");
+    if (!tab && !slotEl) return;
+    e.preventDefault();
+    /* 压标签条 → 按排序；落在终端区边缘 → 边缘分屏；空分屏只负责接住标签 */
+    const zone = (slotEl && !tab && !e.target.closest(".slot-bar") &&
+      slotEl.querySelector("[data-tab]")) ? zoneAt(slotEl, e) : "";
+    if (zone) {
+      /* 同一条边不重复写属性，否则高亮动画会被每帧重启 */
+      $$("[data-tab]").forEach(x => x.classList.remove("dragover"));
+      if (slotEl.dataset.dropzone !== zone) { clearDragMarks(); slotEl.dataset.dropzone = zone; }
+      return;
+    }
+    clearDragMarks();
+    if (tab) tab.classList.add("dragover");
+    else slotEl.classList.add("drag-over");   // 空分屏也能接住标签
+  });
+  document.addEventListener("drop", e => {
+    if (!dragId) return;
+    const tab = e.target.closest("[data-tab]");
+    const slotEl = e.target.closest(".slot");
+    if (!tab && !slotEl) return;
+    e.preventDefault();
+    const zone = (slotEl && !tab && !e.target.closest(".slot-bar") &&
+      slotEl.querySelector("[data-tab]")) ? zoneAt(slotEl, e) : "";
+    const id = dragId, toSlotId = slotEl ? slotEl.dataset.slot : "";
+    dragId = null; dragFrom = null;
+    clearDragMarks();
+    if (zone) return moveTabToSplit(id, toSlotId, zone);
+    const toGid = tab ? tab.dataset.slot : slotEl.dataset.slot;
+    const before = tab ? tab.dataset.tab : null;
+    moveTab(id, toGid, before);
+  });
+
+  /* ---- 工具栏顺序拖拽（仅在解锁状态出现握柄） ---- */
+  let tbDragKey = null;
+  document.addEventListener("dragstart", e => {
+    const grip = e.target.closest(".tb-grip");
+    if (!grip) return;
+    const row = grip.closest(".tbar");
+    tbDragKey = row.dataset.tb;
+    row.classList.add("dragging");
+    e.dataTransfer.effectAllowed = "move";
+  });
+  document.addEventListener("dragover", e => {
+    if (!tbDragKey) return;
+    const host = $("#toolbars");
+    const row = e.target.closest(".tbar");
+    if (!row || !host.contains(row)) return;
+    e.preventDefault();
+    const cur = $(".tbar.dragging", host);
+    if (!cur || row === cur) return;
+    $$(".tbar", host).forEach(x => x.classList.remove("drop-before", "drop-after"));
+    const r = row.getBoundingClientRect();
+    const after = e.clientY > r.top + r.height / 2;
+    row.classList.toggle("drop-after", after);
+    row.classList.toggle("drop-before", !after);
+    host.insertBefore(cur, after ? row.nextSibling : row);
+  });
+  document.addEventListener("drop", e => {
+    if (!tbDragKey) return;
+    e.preventDefault();
+  });
+  document.addEventListener("dragend", () => {
+    if (!tbDragKey) return;
+    const host = $("#toolbars");
+    const keys = $$(".tbar", host).map(x => x.dataset.tb);
+    tbDragKey = null;
+    $$(".tbar", host).forEach(x => x.classList.remove("dragging", "drop-before", "drop-after"));
+    if (!keys.length) return;
+    S.toolbars.order = keys;
+    renderToolbars();
+    notify("工具栏顺序已调整：" + keys.map(k => k === "quick" ? "快捷命令" : "命令发送").join(" → "), "ok");
+  });
+
+  /* ---- 分屏分隔条拖拽（调整同级分屏比例） ---- */
+  document.addEventListener("mousedown", e => {
+    const sh = e.target.closest("[data-sash]");
+    if (!sh) return;
+    e.preventDefault();
+    const [sid, idxStr] = sh.dataset.sash.split(":");
+    const br = nodeById(sid);
+    const idx = Number(idxStr);
+    if (!br || !br.children) return;
+    const host = sh.parentElement;
+    const horiz = br.dir === "row";
+    const rect = host.getBoundingClientRect();
+    const total = horiz ? rect.width : rect.height;
+    const start = horiz ? e.clientX : e.clientY;
+    const sum = (br.sizes[idx - 1] || 1) + (br.sizes[idx] || 1);
+    const base = br.sizes[idx - 1] || 1;
+    const min = sum * 0.08;
+    sh.classList.add("drag");
+    document.body.style.cursor = horiz ? "col-resize" : "row-resize";
+    const move = ev => {
+      const delta = ((horiz ? ev.clientX : ev.clientY) - start) / total * sum;
+      let a = Math.min(sum - min, Math.max(min, base + delta));
+      br.sizes[idx - 1] = a;
+      br.sizes[idx] = sum - a;
+      renderSlots();
+      document.body.style.cursor = horiz ? "col-resize" : "row-resize";
+    };
+    const up = () => {
+      window.removeEventListener("mousemove", move);
+      window.removeEventListener("mouseup", up);
+      document.body.style.cursor = "";
+      measurePanes(); renderAll();
+    };
+    window.addEventListener("mousemove", move);
+    window.addEventListener("mouseup", up);
+  });
+
+  /* ---- 面板尺寸拖拽 ---- */
+  function bindResizer(el, horizontal, onMove) {
+    let on = false;
+    el.addEventListener("mousedown", e => {
+      on = true; el.classList.add("drag");
+      document.body.style.cursor = horizontal ? "col-resize" : "row-resize";
+      e.preventDefault();
+    });
+    window.addEventListener("mousemove", e => { if (on) onMove(e); });
+    window.addEventListener("mouseup", () => {
+      if (!on) return;
+      on = false; el.classList.remove("drag");
+      document.body.style.cursor = "";
+      renderAll();
+    });
+  }
+  bindResizer($("#rzLeft"), true, e => {
+    S.panels.left.size = Math.max(190, Math.min(460, e.clientX));
+    $("#panelLeft").style.width = S.panels.left.size + "px";
+  });
+  bindResizer($("#rzRight"), true, e => {
+    S.panels.right.size = Math.max(190, Math.min(460, window.innerWidth - e.clientX));
+    $("#panelRight").style.width = S.panels.right.size + "px";
+  });
+  bindResizer($("#rzBottom"), false, e => {
+    S.panels.bottom.size = Math.max(96, Math.min(window.innerHeight - 280, window.innerHeight - e.clientY - 26));
+    $("#panelBottom").style.height = S.panels.bottom.size + "px";
+  });
+
+  /* ---- 查找 ---- */
+  $("#findInput").addEventListener("input", () => runFind(false));
+  $("#findInput").addEventListener("keydown", e => {
+    if (e.key === "Enter") { e.preventDefault(); findStep(e.shiftKey ? -1 : 1); }
+    if (e.key === "Escape") closeFind();
+  });
+  $("#findPrev").onclick = () => findStep(-1);
+  $("#findNext").onclick = () => findStep(1);
+  $("#findClose").onclick = closeFind;
+  $("#findCase").onclick = () => {
+    S.find.ci = !S.find.ci;
+    $("#findCase").classList.toggle("on", S.find.ci);
+    runFind(false);
+  };
+
+  /* ---- 命令面板 ---- */
+  $("#palInput").addEventListener("input", e => filterPalette(e.target.value));
+  $("#palInput").addEventListener("keydown", e => {
+    if (e.key === "Escape") { closePalette(); return; }
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault();
+      const d = e.key === "ArrowDown" ? 1 : -1;
+      S.palette.sel = (S.palette.sel + d + S.palette.items.length) % S.palette.items.length;
+      renderPalette();
+    }
+    if (e.key === "Enter") { e.preventDefault(); runPalette(S.palette.sel); }
+  });
+
+  /* ---- 全局快捷键 ---- */
+  window.addEventListener("keydown", e => {
+    const inModal = $("#modal").classList.contains("show");
+    if (e.key === "F1" || (e.ctrlKey && e.shiftKey && e.code === "KeyA")) {
+      e.preventDefault();
+      if (S.palette.open) closePalette(); else openPalette();
+      return;
+    }
+    if (e.key === "Escape") {
+      if (S.find.open) { closeFind(); return; }
+      if ($("#dropdown").classList.contains("show")) { closeMenus(); return; }
+      if (inModal) { closeModal(); return; }
+      if (S.palette.open) closePalette();
+      return;
+    }
+    if (inModal || S.palette.open) return;
+    /* 先按用户绑定表匹配：同一动作可绑多个组合键，任一命中即执行 */
+    const combo = comboFromEvent(e);
+    if (combo) {
+      const hit = KB_ROWS.find(r => r.keys.includes(combo));
+      const act = hit && A[hit.id];
+      if (act && act.run) { e.preventDefault(); act.run(); return; }
+    }
+    if (e.ctrlKey && e.altKey) {
+      const k = e.code;
+      if (k === "Digit1") { e.preventDefault(); togglePanel("left"); }
+      if (k === "Digit2") { e.preventDefault(); togglePanel("bottom"); }
+      if (k === "Digit3") { e.preventDefault(); togglePanel("right"); }
+      return;
+    }
+    /* 裸 Ctrl 组合一律不拦截：留给远端 shell（Ctrl+W 删词、Ctrl+V、Ctrl+F、Ctrl+R 等）
+       应用动作只走 Ctrl+Shift / Ctrl+Alt / F1–F12，见 KB_ROWS 与 FR-033。
+       Ctrl+C 的复制语义由终端自己处理（有选区复制、无选区发送中断）。 */
+  });
+
+  window.addEventListener("resize", () => {
+    measurePanes();
+    renderSlots();
+    renderStatus();
+  });
+}
+
+/* 标签重命名 */
+function renameTab(t) {
+  openModal({
+    title: "重命名标签", width: 380,
+    body: `<div class="field"><label>标签名称</label><input id="rnInput" value="${esc(t.title)}"></div>`,
+    foot: [{ t: "取消", run: closeModal }, {
+      t: "确定", primary: 1, run: () => {
+        const v = $("#rnInput").value.trim();
+        if (v) t.title = v;
+        closeModal(); renderTabs();
+      }
+    }],
+    onMount: () => $("#rnInput").focus()
+  });
+}
+
+/* 快捷命令新建（危险命令二次确认，FR-027） */
+function openQuickCmdEditor() {
+  openModal({
+    title: "新建快捷命令", sub: "内容为任意多行文本，持久化保存（FR-025）",
+    width: 520,
+    body: `<div class="field"><label>名称</label><input id="qcName" placeholder="例如 重启 nginx"></div>
+      <div class="field"><label>内容</label><textarea id="qcBody" rows="5" placeholder="一行或多行命令"></textarea>
+        <div class="hint">含 <code>rm -rf</code>、<code>mkfs</code>、<code>dd</code>、<code>reboot</code>、<code>shutdown</code>、<code>systemctl stop</code> 时保存前会要求二次确认（FR-027）。</div></div>`,
+    foot: [{ t: "取消", run: closeModal }, {
+      t: "保存", primary: 1, run: () => {
+        const name = $("#qcName").value.trim();
+        const body = $("#qcBody").value;
+        if (!name || !body.trim()) return notify("名称与内容都不能为空", "err");
+        const danger = /rm\s+-rf|mkfs|\bdd\b|reboot|shutdown|systemctl\s+stop/.test(body);
+        if (danger) {
+          closeModal();
+          setTimeout(() => confirmDanger(name, body), 60);
+        } else { saveQuickCmd(name, body, false); }
+      }
+    }]
+  });
+}
+
+function confirmDanger(name, body) {
+  openModal({
+    title: "该命令包含高危操作",
+    sub: "保存前需要再次确认（FR-027）；发送时不再二次确认",
+    width: 480,
+    body: `<div style="font-size:12.5px;color:var(--fg-2);line-height:1.7;margin-bottom:12px">
+        检测到高危模式，保存后点击快捷命令工具栏的按钮会<strong>直接执行</strong>，请确认这是有意为之。</div>
+      <div style="background:rgba(229,83,75,.08);border:1px solid rgba(229,83,75,.35);border-radius:6px;
+        padding:10px 12px;font-family:var(--mono);font-size:11.5px;white-space:pre-wrap;color:var(--err)">${esc(body)}</div>`,
+    foot: [{ t: "返回修改", run: () => { closeModal(); openQuickCmdEditor(); } }, {
+      t: "仍然保存", danger: 1, run: () => { closeModal(); saveQuickCmd(name, body, true); }
+    }]
+  });
+}
+
+function saveQuickCmd(name, body, danger) {
+  QUICK_CMDS.push({ id: "q" + S.seq++, name, content: body, danger });
+  renderTaskbar();
+  notify("快捷命令已保存" + (danger ? "（已标记为高危）" : ""), "ok");
+}
+
+/* ================================================================
+   22. 演示：后台输出
+   ================================================================ */
+function simulateBackground() {
+  const cur = activeTab();
+  const t = S.tabs.find(x => x.id !== (cur && cur.id)) || cur;
+  if (!t) return;
+  const p = PANES[t.panes[0]];
+  if (!p) return;
+  p.lines.push(`<span class="t-dim">[${now()}] [notice] 后台任务完成：logrotate 已轮转 3 个文件</span>`);
+  const g = slotOfTab(t.id);
+  const isFocus = !!(g && g.id === S.activeSlot && g.active === t.id);
+  if (!isFocus) {
+    t.activity = true;
+    renderSlots();
+    notify("「" + t.title + "」有新输出，标签内出现活动标记（FR-012）", "info");
+  } else renderSlots();
+}
+
+/* ================================================================
+   23. 初始化
+   ================================================================ */
+function boot() {
+  const c1 = findConn("c1"), c3 = findConn("c3"), c5 = findConn("c5");
+
+  /* 初始：左右两个分屏（比例 1.5:1），左格两个标签，右格一个 */
+  S.layout = {
+    kind: "split", id: "s0", dir: "row", sizes: [1.5, 1], children: [
+      { kind: "group", id: "g1", tabs: [], active: null },
+      { kind: "group", id: "g2", tabs: [], active: null }
+    ]
+  };
+  S.activeSlot = "g1";
+  syncLayout();
+
+  newTab(c1, { slot: "g1" });
+  newTab(c3, { slot: "g1" });
+  newTab(c5, { slot: "g2" });
+
+  if (S.tabs[2]) S.tabs[2].activity = true;
+  S.activeSlot = "g1";
+  if (S.slots[0]) S.slots[0].active = S.slots[0].tabs[0] || null;
+
+  loadFontMeasure();
+  setTermTheme(S.termTheme, true);
+  bindChrome();
+  renderMenus();
+  setUiTheme("dark", true);
+  renderAll();
+
+  setTimeout(() => { measurePanes(); renderAll(); }, 60);
+  setTimeout(() => notify("原型已就绪：标签条右侧的分屏按钮一点即向右分屏；把标签拖到分屏的左/右/上/下任一条边也能切分", "info"), 700);
+}
+
+let CHAR_W = 7.8;
+function loadFontMeasure() {
+  const s = document.createElement("span");
+  s.style.cssText = "position:absolute;visibility:hidden;font-family:var(--mono);font-size:13px;white-space:pre";
+  s.textContent = "M".repeat(40);
+  document.body.appendChild(s);
+  CHAR_W = s.getBoundingClientRect().width / 40;
+  s.remove();
+}
+
+function measurePanes() {
+  S.tabs.forEach(t => t.panes.forEach(pid => {
+    const el = $(`[data-term="${pid}"]`);
+    if (!el) return;
+    const p = PANES[pid];
+    const w = el.clientWidth - 20, h = el.clientHeight - 16;
+    p.cols = Math.max(20, Math.floor(w / CHAR_W));
+    p.rows = Math.max(6, Math.floor(h / (13 * 1.36)));
+  }));
+}
+
+window.addEventListener("load", () => { boot(); });
+window.addEventListener("resize", () => { measurePanes(); renderStatus(); });
+</script>
+</body>
+</html>
