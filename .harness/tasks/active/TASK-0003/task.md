@@ -2,7 +2,7 @@
 template_version: 1.1
 doc_id: TASK-0003
 title: "实现设计（DD-0001）与设计文档形态调整"
-status: in_progress
+status: done
 stage: S2
 owner: design-writer
 stakeholder: OWNER
@@ -53,17 +53,17 @@ related_tasks: ["TASK-0002"]
 
 | 阶段 | 文件 | 状态 |
 | --- | --- | --- |
-| S2 | `docs/03-implementation-design.md` | review |
+| S2 | `docs/03-implementation-design.md` | confirmed（v0.7） |
 | S2 | `.harness/templates/103-implementation-design.md` | done |
 | S2 | `.harness/scripts/doc-lint.py` | done |
 | S2 | `.harness/manifest.json`、`.harness/workflow/sdlc.md`、`.harness/skills/design-writer/SKILL.md`、`docs/README.md` | done |
-| S2 | `docs/02-architecture-design.md`（v1.4）、`docs/01-requirements.md`（v1.5） | review |
+| S2 | `docs/02-architecture-design.md`（v1.8）、`docs/01-requirements.md`（v1.9） | confirmed |
 
 ## 6 阶段状态
 
 | 阶段 | 状态 | 门禁 | 确认人 / 日期 |
 | --- | --- | --- | --- |
-| S2 设计 | in_progress | G2 待确认 |  |
+| S2 设计 | done | G2 通过（doc-lint --gate 0 error / 0 warning） | OWNER / 2026-11-20 |
 
 ## 7 任务分解
 
@@ -74,7 +74,11 @@ related_tasks: ["TASK-0002"]
 | TASK-0003/S2-02 | S2 | 写工程骨架与共享模型（含状态机） | S2-01 | done | docs/03-implementation-design.md | 2026-11-20 完成 |
 | TASK-0003/S2-03 | S2 | 写核心层、宿主层、界面层实现设计 | S2-02 | done | 同上 | 2026-11-20 完成 |
 | TASK-0003/S2-04 | S2 | 写跨层契约、错误码、配置键、测试、切片、追溯 | S2-03 | done | 同上 | 2026-11-20 完成 |
-| TASK-0003/S2-05 | S2 | 编号、doc-lint --gate、harness-check，提交 G2 | S2-04 | in_progress | 同上（status=review） | 2026-11-20 提交确认 |
+| TASK-0003/S2-05 | S2 | 编号、doc-lint --gate、harness-check，提交 G2 | S2-04 | done | 同上（status=review） | 2026-11-20 提交确认 |
+| TASK-0003/S2-06 | S2 | 按 `review.md` 处理 8 条 blocking 与 22 条 minor：补动作注册表与数据面命令、冷区降级、断线语义、按键解析顺序、私钥枚举与 known_hosts 移除接口，原型同步校正 | S2-05 | done | `docs/03-implementation-design.md`、`docs/01-requirements.md`、`docs/02-architecture-design.md`、`docs/prototype/ui-prototype.html`、`review.md` | 2026-11-20 OWNER 逐条裁定后完成 |
+| TASK-0003/S2-07 | S2 | 回写 `review.md` 逐条处置结果，重排接口编号使阅读顺序连续，跑 markdown-number-fix、harness-check 与 doc-lint --gate | S2-06 | done | `review.md`、`task.md`、`work-log.md`、`handoff-context.md` | 2026-11-20 处置回写完成，等 G2 确认 |
+| TASK-0003/S2-08 | S2 | 按「全局体系一变就大改」的口径自查，补齐组合键规范形式、焦点归属、视图标识与出厂归属、设置项索引，重划 S6/S9 边界 | S2-07 | done | `docs/03-implementation-design.md`（v0.6）、`review.md`（3.4） | 2026-11-20 自查补齐，等 G2 确认 |
+| TASK-0003/S2-09 | S2 | 按 OWNER 确认补 FR-058「设置项即配置项」并完成 G2 确认动作：两设计文档置 `confirmed` 并填确认人与日期 | S2-08 | done | `docs/01-requirements.md`（v1.9）、`docs/02-architecture-design.md`（v1.8）、`docs/03-implementation-design.md`（v0.7）、`review.md` | 2026-11-20 G2 通过 |
 
 ## 8 阻塞项
 
@@ -87,6 +91,8 @@ related_tasks: ["TASK-0002"]
 | 日期 | 变更 | 作者 |
 | --- | --- | --- |
 | 2026-11-20 | 初始建任务（基于模板 v1.1）；设计形态定为「一份实现设计，超阈值按切片拆分」 | OWNER |
+| 2026-11-20 | 评审 30 条问题处置完毕；B-03/B-04/B-06/B-07 经 OWNER 裁定改了需求口径并登记 NV-001 至 NV-006；接口编号按阅读顺序重排（命令 001–065、事件 066–088、内部接口 089–108、前端 109–115）；待 G2 确认 | design-writer |
+| 2026-11-20 | G2 通过：ARCH-0001 v1.8 与 DD-0001 v0.7 置 `confirmed`（OWNER / 2026-11-20）；补 FR-058「设置项与配置键一一对应」（REQ-0001 v1.9），登记 NV-007 不做内置 JSONC 编辑器；快捷键预设方案经 OWNER 裁定不做 | OWNER |
 
 ## 10 模板变更记录
 

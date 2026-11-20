@@ -755,17 +755,20 @@ const TERM_THEMES = {
    2. 运行态
    ================================================================ */
 const S = {
+  /* 原型默认暗色只为展示；出厂默认是 ui.theme=auto（跟随系统），见 DD 4.3.5 的默认布局 */
   uiTheme: "dark",
   zoom: 100,
   termTheme: "graphite",
-  /* VSCode 式三面板：每块面板持有若干视图，视图可切换、移动、隐藏 */
+  /* VSCode 式三面板：每块面板持有若干视图，视图可切换、移动、隐藏
+     视图键与 DD 的视图 ID 对应：conn=connections、sess=sessions、files=files、
+     xfer=transfers、sendlog=sendlog、log=notices */
   panels: {
     left:   { visible: true,  views: ["conn", "sess", "files"],       active: "conn",  size: 264 },
     right:  { visible: false, views: ["xfer"],                        active: "xfer",  size: 250 },
     bottom: { visible: false, views: ["sendlog", "log"],              active: "sendlog", size: 180 }
   },
   /* 工具栏：每条占满整行，可停靠顶部或底部（命令发送、快捷命令） */
-  toolbars: { send: true, quick: true, dock: "bottom", order: ["quick", "send"], locked: true },
+  toolbars: { send: true, quick: true, dock: "top", order: ["send", "quick"], locked: true },
   /* 分屏树：任意层嵌套，叶子是 group（一组标签），不再限制格数 */
   layout: null,
   slots: [],          // 叶子缓存（按渲染顺序），结构变化后由 syncLayout 重建
@@ -1135,11 +1138,11 @@ function renderTabBody(t, g) {
     ${p.state === "connecting" ? `<div class="pane-overlay"><div class="ov-card">
       <div class="spin"></div><div class="ov-title">正在建立连接…</div>
       <div class="ov-desc">${esc(p.user)}@${esc(p.title)} · 主机密钥已确认</div>
-      <div class="ov-code">E-NET-000 · 握手 15s / 认证 60s</div></div></div>` : ""}
+      <div class="ov-code">握手 15s · 认证 60s（超时报 E-NET-002 / E-AUTH-201）</div></div></div>` : ""}
     ${p.state === "disconnected" ? `<div class="pane-overlay"><div class="ov-card">
       <div class="ov-title">会话已断开</div>
-      <div class="ov-desc">远端关闭了连接，回滚内容已保留。可在标签右键菜单中选「重新连接」，不自动重连。</div>
-      <div class="ov-code">E-NET-302 · 远端关闭连接</div></div></div>` : ""}
+      <div class="ov-desc">网络或对端异常中断，回滚内容已保留。可在标签右键菜单中选「重新连接」，不自动重连；在远端输入 exit 或按 Ctrl+D 属正常结束，标签会直接关闭。</div>
+      <div class="ov-code">E-NET-302 · 连接异常中断</div></div></div>` : ""}
     ${p.state === "failed" ? `<div class="pane-overlay"><div class="ov-card">
       <div class="ov-title" style="color:var(--err)">认证失败</div>
       <div class="ov-desc">密码错误，凭据未写入系统钥匙串。可重试或修改连接配置。</div>
@@ -1888,7 +1891,8 @@ const A = {
   "cfg.import":      { t: "导入配置…", g: "文件", run: () => notify("导入按字段白名单校验，不含凭据（FR-054）", "info") },
   "cfg.export":      { t: "导出配置…", g: "文件", run: () => notify("导出不含密码与私钥口令（T-004）", "ok") },
   "pref.open":       { t: "设置…", g: "文件", s: "Ctrl+Shift+,", run: () => openSettings("appearance") },
-  "app.quit":        { t: "退出", g: "文件", s: "Alt+F4", run: () => notify("原型不退出：真实客户端在此保存布局并清理 spill（7.6）", "info") },
+  "app.quit":        { t: "退出", g: "文件", run: () => notify("原型不退出：真实客户端在此关闭全部会话并释放原文环", "info") },
+  "app.command-palette": { t: "命令面板", g: "视图", s: "F1", run: () => openPalette() },
 
   "edit.copy":       { t: "复制", g: "编辑", s: "Ctrl+C", run: () => copySelection() },
   "edit.paste":      { t: "粘贴", g: "编辑", s: "Ctrl+Shift+V", run: () => pasteDemo() },
@@ -1929,9 +1933,10 @@ const A = {
   "session.enc-utf8": { t: "编码：UTF-8", g: "会话", chk: () => focusedPane() && focusedPane().encoding === "UTF-8", run: () => { const p = focusedPane(); if (p) { p.encoding = "UTF-8"; renderStatus(); } } },
   "session.enc-gbk": { t: "编码：GBK", g: "会话", chk: () => focusedPane() && focusedPane().encoding === "GBK", run: () => { const p = focusedPane(); if (p) { p.encoding = "GBK"; renderStatus(); notify("切换 GBK 后缓冲区已重放（FR-044）", "ok"); } } },
 
-  "win.new": { t: "新建窗口", g: "窗口", s: "Ctrl+Shift+N", run: () => notify("多窗口为同进程布局根，会话列表全局共享（4.4）", "info") },
+  "win.new": { t: "新建窗口", g: "窗口", run: () => notify("多窗口为同进程布局根，会话列表全局共享（架构 4.4）", "info") },
+  "win.close-window": { t: "关闭窗口", g: "窗口", s: "Alt+F4", run: () => notify("有关闭确认：窗口内仍有活动会话时先弹确认（FR-016）", "info") },
 
-  "help.keys": { t: "快捷键一览", g: "帮助", s: "F1", run: () => openShortcuts() },
+  "help.keys": { t: "快捷键一览", g: "帮助", run: () => openShortcuts() },
   "help.proto": { t: "原型说明与假设", g: "帮助", run: () => openProto() },
   "help.about": { t: "关于", g: "帮助", run: () => openAbout() }
 };
@@ -2028,9 +2033,9 @@ function openSplitMenu(x, y, gid) {
     { t: "向左分屏，并复制会话  ←", disabled: !has, run: () => splitGroup("row", null, true) },
     { t: "向右分屏，并复制会话  →", k: "Ctrl+Shift+\\", disabled: !has, run: () => splitGroup("row") },
     { t: "向上分屏，并复制会话  ↑", disabled: !has, run: () => splitGroup("col", null, true) },
-    { t: "向下分屏，并复制会话  ↓", k: "Ctrl+Shift+\\", disabled: !has, run: () => splitGroup("col") },
+    { t: "向下分屏，并复制会话  ↓", k: "Ctrl+Shift+-", disabled: !has, run: () => splitGroup("col") },
     { sep: 1 },
-    { t: "关闭此分屏", k: "Ctrl+Shift+W", disabled: S.slots.length <= 1, run: () => closePane(gid) }
+    { t: "关闭此分屏", k: "Ctrl+Shift+X", disabled: S.slots.length <= 1, run: () => closePane(gid) }
   ]);
 }
 
@@ -2053,7 +2058,7 @@ const MENUS = [
             })) }]],
   ["会话", ["session.new-tab", "session.close-tab", "-", "session.reconnect", "-",
            "session.sim-out", "session.sim-disc", "session.sim-auth", "-", "session.enc-utf8", "session.enc-gbk"]],
-  ["窗口", ["win.new"]],
+  ["窗口", ["win.new", "win.close-window"]],
   ["帮助", ["help.keys", "help.proto", "-", "help.about"]]
 ];
 
@@ -2343,11 +2348,11 @@ function persistLine() { /* 原型不落盘：真实实现写入 config.json（A
 /* ================================================================
    15. 连接编辑器
    ================================================================ */
-/* 连接编辑器的「高级」：只按 5 个主题分类，不做 PuTTY 那种三层树
+/* 连接编辑器的「高级」：只按 4 个主题分类、共 12 项覆盖值，不做 PuTTY 那种三层树
    （PuTTY/WindTerm 之所以长，是因为要覆盖 Telnet/Serial/Rlogin 等全协议） */
 const ADV_CATS = [["conn", "连接"], ["auth", "认证"], ["term", "终端"], ["fwd", "转发"]];
 const ADV_NOTES = {
-  conn: "超时、保活与断线行为；未改动的项继承「设置 › 连接」。",
+  conn: "超时、保活与登录后命令；未改动的项继承「设置 › 连接」。断线行为不是覆盖项：网络断开一律保留标签与缓冲（FR-015）。",
   auth: "认证细节。密码只进系统钥匙串，配置文件不落明文。",
   term: "只影响本连接；不设置则跟随全局终端设置。",
   fwd: "转发规则随会话建立、随会话释放，单条失败只影响该规则（FR-022）。"
@@ -2356,27 +2361,24 @@ const ADV_NOTES = {
 function advPane(k) {
   const rows = {
     conn: [
-      ["连接超时", "握手与认证分别计时，超时给 E-NET-000。", `<select><option>继承（20s）</option><option>10s</option><option>30s</option><option>60s</option></select>`],
+      ["连接超时", "握手与认证分别计时，TCP 超时给 E-NET-002。", `<select><option>继承（10s）</option><option>10s</option><option>30s</option><option>60s</option></select>`],
       ["空闲保活", "每个周期发一次带回复的探针，只用于发现连接可疑，不判定断开（FR-056）。", `<select><option>继承（开启 60s）</option><option>开启 30s</option><option>关闭</option></select>`],
       ["静默判定周期", "连续多少个周期无任何入站数据即标记「连接可能已中断」，不断开。", `<select><option>继承（3 个）</option><option>2 个</option><option>3 个</option><option>5 个</option><option>10 个</option></select>`],
-      ["断线后", "按 FR-015 不自动重连，这里只决定断开后的现场。", `<select><option>保留缓冲，等重连</option><option>关闭标签</option></select>`]
+      ["登录后执行", "会话建立后自动发送，失败不影响连接。", `<input type="text" placeholder="例如 cd /app && tail -f app.log" spellcheck="false">`]
     ],
     auth: [
-      ["私钥文件", "留空则自动在 ~/.ssh 里按主机名匹配。", `<input type="text" value="~/.ssh/id_ed25519" spellcheck="false"><button class="btn" data-advact="browse">浏览…</button>`],
-      ["动态码 / 多因子", "Keyboard-interactive 的等待上限。", `<select><option>继承（60s）</option><option>30s</option><option>120s</option></select>`],
-      ["主机密钥", "首次连接确认指纹，变更时阻断（FR-010）。", `<input type="checkbox" checked>`],
+      ["私钥文件", "留空则自动在 ~/.ssh 里按主机名匹配，候选列表由 ssh_list_keys 提供。", `<input type="text" value="~/.ssh/id_ed25519" spellcheck="false"><button class="btn" data-advact="browse">浏览…</button>`],
+      ["动态码 / 多因子", "Keyboard-interactive 的等待上限。", `<select><option>继承（120s）</option><option>30s</option><option>120s</option></select>`],
+      ["主机密钥", "首次连接确认指纹，变更时阻断；不提供自动接受档位（FR-010）。", `<input type="checkbox" checked>`],
       ["保存密码到钥匙串", "取消则每次连接都询问，明文不落配置文件。", `<input type="checkbox" checked>`]
     ],
     term: [
       ["编码", "覆盖全局默认，断线重连后仍生效。", `<select><option>继承（UTF-8）</option><option>UTF-8</option><option>GBK</option></select>`],
       ["TERM 类型", "影响远端颜色与应用行为。", `<select><option>继承（xterm-256color）</option><option>xterm-256color</option><option>xterm</option><option>screen-256color</option><option>vt100</option></select>`],
-      ["回滚行数", "按连接覆盖，过大会计入内存预估。", `<select><option>继承（10000 行）</option><option>1000 行</option><option>5000 行</option><option>50000 行</option></select>`],
-      ["登录后执行", "会话建立后自动发送，失败不影响连接。", `<input type="text" placeholder="例如 cd /app && tail -f app.log" spellcheck="false">`]
+      ["回滚行数", "按连接覆盖；本版本生效上限 30 万行。", `<select><option>继承（100000 行）</option><option>1000 行</option><option>50000 行</option><option>300000 行</option></select>`]
     ],
     fwd: [
-      ["隧道规则", "当前 3 条，其中 1 条端口占用（E-NET-201）。", `<button class="btn" data-advgoto="tunnel">打开隧道页…</button>`],
-      ["默认监听地址", "改为非 127.0.0.1 需二次确认并提示暴露风险（NFR-011）。", `<select><option>127.0.0.1（仅本机）</option><option>0.0.0.0（对局域网暴露）</option></select>`],
-      ["单条失败处理", "固定策略：失败条目不阻塞其它规则。", `<span class="adv-lock">按 FR-022 固定</span>`]
+      ["默认监听地址", "改为非 127.0.0.1 需二次确认并提示暴露风险（NFR-011）。", `<select><option>127.0.0.1（仅本机）</option><option>0.0.0.0（对局域网暴露）</option></select>`]
     ]
   }[k] || [];
   return `<div class="adv-note">${ADV_NOTES[k] || ""}</div>` + rows.map(([t, d, c]) =>
@@ -2654,7 +2656,7 @@ function renderSettingsPane(cat, flashTitle) {
       <div class="set-item"><div class="si-t">回滚行数</div>
         <div class="si-d">默认 10 万行，范围 1 千至 100 万；超出上限按先进先出丢弃（FR-045）。</div>
         <div class="si-c"><select class="mini"><option>10 000</option><option selected>100 000</option><option>300 000</option><option>1 000 000</option></select>
-          <span style="font-size:11.5px;color:var(--fg-3)">预估内存 145 MB · 冷区落盘已加密（ADR-018）</span></div></div>
+          <span style="font-size:11.5px;color:var(--fg-3)">预估内存 145 MB · 本版本生效上限 30 万行，终端内容不落盘（NV-001）</span></div></div>
       <div class="set-item"><div class="si-t">默认编码</div>
         <div class="si-d">会话运行中可切换并重绘缓冲区（FR-044）。</div>
         <div class="si-c"><div class="seg"><button class="on">UTF-8</button><button>GBK</button></div></div></div>`,
@@ -2746,7 +2748,7 @@ const KB_ROWS = [
   { id: "split.next", t: "切换分屏焦点", scope: "全局", keys: ["F6"] },
   { id: "term.find", t: "终端查找", scope: "终端聚焦", keys: ["Ctrl+Shift+F"] },
   { id: "edit.paste", t: "粘贴", scope: "终端聚焦", keys: ["Ctrl+Shift+V"] },
-  { id: "help.keys", t: "命令面板", scope: "全局", keys: ["F1", "Ctrl+Shift+A"] },
+  { id: "app.command-palette", t: "命令面板", scope: "全局", keys: ["F1", "Ctrl+Shift+A"] },
   { id: "view.layout-left", t: "左侧面板开关", scope: "全局", keys: ["Ctrl+Alt+1"] },
   { id: "view.layout-bottom", t: "底部面板开关", scope: "全局", keys: ["Ctrl+Alt+2"] },
   { id: "view.layout-right", t: "右侧面板开关", scope: "全局", keys: ["Ctrl+Alt+3"] },
@@ -2881,13 +2883,13 @@ function openProto() {
         <li><b>二级菜单是浮层</b>：鼠标停在带 <b>›</b> 的条目上，子菜单在右侧浮出，一级菜单保持不动；鼠标离开才收起。</li>
         <li><b>快捷键可多绑</b>：一个动作最多绑 4 个组合键，任意一个命中都触发同一功能，不分主次；点键位重录、✕ 取消、＋ 新增。跨动作冲突仍然拒绝保存（FR-032）。单键只放行 F1–F12。</li>
         <li><b>默认键位避开裸 Ctrl</b>：终端用户用 Ctrl+W 删词、Ctrl+V / Ctrl+F / Ctrl+R 都有 shell 语义，所以默认绑定里没有「Ctrl+单键」——关闭标签是 Ctrl+Shift+W，粘贴是 Ctrl+Shift+V，查找是 Ctrl+Shift+F，切分屏是 F6。唯一的裸 Ctrl 语义是 Ctrl+C：有选区复制、无选区发送中断（FR-033）。</li>
-        <li><b>连接编辑器不照搬 PuTTY / WindTerm</b>：那两家的分类树有几十项，是因为一个程序要覆盖 Telnet / Serial / Rlogin / SUPDUP 全协议与各种极端兼容场景；我们只做 SSH，所以高级页只按 <b>4 类（连接 / 认证 / 终端 / 转发）</b>分栏、共 14 项，且默认「继承全局」，只有确实要按连接覆盖时才改。ssh-agent、跳板机、会话日志本就不在首版范围，不放进编辑器。基本页仍是 6 个字段。</li>
+        <li><b>连接编辑器不照搬 PuTTY / WindTerm</b>：那两家的分类树有几十项，是因为一个程序要覆盖 Telnet / Serial / Rlogin / SUPDUP 全协议与各种极端兼容场景；我们只做 SSH，所以高级页只按 <b>4 类（连接 / 认证 / 终端 / 转发）</b>分栏、共 12 项，且默认「继承全局」，只有确实要按连接覆盖时才改。ssh-agent、跳板机、会话日志本就不在首版范围，不放进编辑器。基本页仍是 6 个字段。</li>
         <li><b>发送范围二选一</b>：当前会话 / 所有会话。取消会话勾选，会话面板只用于定位。</li>
       </ul>
       <h3>来自已确认文档（可直接验收）</h3>
       <ul>
         <li>动作只从菜单栏、右键、命令面板、快捷键四类入口进入（FR-038）；两条常驻工具栏（命令发送、快捷命令）已按 OWNER 确认回写进 FR-026/FR-038。</li>
-        <li>会话四态在三处同步：标签、会话面板、状态栏（FR-014）；断线保留回滚、不自动重连（FR-015）。</li>
+        <li>会话四态在三处同步：标签、会话面板、状态栏（FR-014）；网络断开保留回滚、不自动重连也不自动关标签，远端正常结束（exit / Ctrl+D）才关标签（FR-015）。</li>
         <li>面板可显示/隐藏、宽度可拖拽；面板内视图可互换（FR-035）。</li>
         <li>编码切换、界面主题三态、终端主题 6 套、界面缩放 80–150%（FR-039/040/041/044）。</li>
         <li>错误提示含错误码与下一步建议（FR-011、NFR-018）；主机密钥确认阻断（FR-010）。</li>
@@ -2897,7 +2899,7 @@ function openProto() {
         <li>视觉规格：全部色值、间距、圆角、字号、行高；亮/暗两套配色。</li>
         <li>控件密度：标签高 26px、菜单栏 30px、工具栏 36px、状态栏 26px、左面板 264px。</li>
         <li>分屏动作的措辞：<b>向左 / 向右 / 向上 / 向下分屏</b>（对齐 VSCode 的 Split Left / Right / Up / Down），后缀「并复制会话」只在菜单与命令面板里补全。</li>
-        <li>工具栏的停靠位置（默认底部）、两条工具栏的上下次序与<b>默认锁定</b>（解锁后拖握柄调序）。</li>
+        <li>工具栏的停靠位置（默认顶部，命令发送在上）、两条工具栏的上下次序与<b>默认锁定</b>（解锁后拖握柄调序）；窗口与布局不持久化，重启回到默认单窗口（FR-017）。</li>
         <li>弹窗尺寸策略：<b>带页签的编辑类弹窗固定尺寸</b>（如「编辑连接」700×620），切页签或切分类时窗口边界不动，内容在弹窗内部滚动；单页表单类弹窗（快速连接、重命名等）仍按内容自适应高度。</li>
         <li>命令面板的条目分组顺序；状态栏字段顺序、隧道计数写法（<code>2/3</code> 表示成功/总数）。</li>
       </ul>
@@ -2908,7 +2910,7 @@ function openProto() {
         <li>虚拟滚动与 10 万行性能：原型不承载 NFR-003/004/007 的验证。</li>
       </ul>
       <h3>结论</h3>
-      <p>架构文档（ARCH-0001）足以支撑<strong>结构与交互骨架</strong>，但不足以支撑<strong>视觉定稿</strong>。本版对分区、分屏语义、工具栏的调整需要回写到需求文档的 <b>FR-013 / FR-023 / FR-024 / FR-035</b> 与 Q-004/005/006，否则设计与实现会各按一套理解走。</p>
+      <p>分区、分屏语义与工具栏的调整已回写需求（REQ-0001 v1.7）与实现设计（DD-0001 v0.5）；本原型已按设计校正键位、默认值与错误码。<b>交互语义、键位、默认值以实现设计为准，视觉细节以本原型为准</b>；两者再出现分叉时，先改原型再开工。</p>
     </div>`,
     foot: [{ t: "知道了", primary: 1, run: closeModal }]
   });
@@ -3260,6 +3262,7 @@ function bindChrome() {
       showCtx(e.clientX, e.clientY, [
         { t: "重新连接", k: "Ctrl+Shift+R", disabled: !(t.state === "disconnected" || t.suspect),
           run: () => { const p = PANES[t.panes[0]]; if (p) reconnect(p); } },
+        { t: "在新窗口打开", run: () => notify("在新窗口重建同参数会话，原标签保留（架构 4.4、win.move-tab-to-new-window）", "info") },
         { sep: 1 },
         { t: "重命名标签…", run: () => renameTab(t) },
         { t: "向左分屏，并复制此会话  ←", run: () => { gotoSession(tab.dataset.slot, id); splitGroup("row", tab.dataset.slot, true); } },
