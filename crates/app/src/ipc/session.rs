@@ -84,6 +84,14 @@ impl SessionManager {
             .remove(id);
     }
 
+    /// 结束后的会话仍留在表里，供标签重连读取连接标识；关闭标签时才移除。
+    fn take_info(&self, id: &str) -> Option<SessionInfo> {
+        let inner = self.inner.lock().expect("会话表锁未中毒");
+        let handle = inner.sessions.get(id)?;
+        let info = handle.info.read().ok()?;
+        Some(info.clone())
+    }
+
     fn sender(&self, id: &str) -> Option<mpsc::UnboundedSender<SessionCommand>> {
         self.inner
             .lock()
@@ -381,7 +389,7 @@ pub fn session_open(
     rows: u16,
     channel: Channel<Vec<u8>>,
 ) -> Result<String, AppError> {
-    start_session(&app, &state, &conn_id, cols, rows, channel)
+    start_session(&app, &state, &conn_id, cols, rows, channel, None)
 }
 
 /// API-017：在同一标签内重建会话，返回新会话标识。
@@ -396,16 +404,19 @@ pub fn session_reconnect(
 ) -> Result<String, AppError> {
     let info = state
         .sessions()
-        .snapshot(&id)
+        .take_info(&id)
         .ok_or_else(|| AppError::new(ErrorCode::IpcInvalidArgument).with_hint("会话不存在"))?;
     let conn_id = info.conn_id;
-    start_session(&app, &state, &conn_id, cols, rows, channel)
+    start_session(&app, &state, &conn_id, cols, rows, channel, Some(id))
 }
 
 /// API-016：关闭会话；已关闭视为成功。
 #[tauri::command]
 pub fn session_close(state: State<'_, HostState>, id: String) -> Result<(), AppError> {
-    send(&state, &id, SessionCommand::Close)
+    // 会话可能已自然结束，发送失败不算错；关闭后从会话表移除，标签不再可重连。
+    let _ = send(&state, &id, SessionCommand::Close);
+    state.sessions().remove(&id);
+    Ok(())
 }
 
 /// API-024：中止未完成的连接流程。
@@ -543,6 +554,7 @@ fn start_session(
     cols: u16,
     rows: u16,
     channel: Channel<Vec<u8>>,
+    replaces: Option<String>,
 ) -> Result<String, AppError> {
     let connection = state.config().get(conn_id)?;
     let effective = resolve_connection(&connection, &GlobalSessionDefaults::default());
@@ -603,7 +615,10 @@ fn start_session(
         },
     );
 
-    let manager = Arc::clone(state.sessions_handle());
+    if let Some(previous) = replaces {
+        state.sessions().remove(&previous);
+    }
+
     let task_id = id.clone();
     tauri::async_runtime::spawn(async move {
         let actor = SessionActor::<SshTransport>::new(setup, sink, interactive, Instant::now());
@@ -611,9 +626,8 @@ fn start_session(
         tracing::info!(
             session = task_id.as_str(),
             phase = ?final_info.phase,
-            "会话任务结束"
+            "会话任务结束（条目保留，供标签重连）"
         );
-        manager.remove(&task_id);
     });
 
     Ok(id)

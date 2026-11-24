@@ -14,6 +14,7 @@ import {
   onSessionState,
   sessionClose,
   sessionOpen,
+  sessionReconnect,
   sessionResize,
   termAck,
   termInput,
@@ -24,6 +25,8 @@ import { t } from '../../locales';
 import { AckTracker } from './ack';
 import { parseFrames } from './frame';
 import { createTerminal } from './instance';
+import type { TerminalBundle } from './instance';
+import { shouldCopySelection } from './keys';
 
 /** 尺寸去抖间隔。 */
 const RESIZE_DEBOUNCE_MS = 80;
@@ -31,10 +34,20 @@ const RESIZE_DEBOUNCE_MS = 80;
 interface TerminalViewProps {
   readonly tabKey: string;
   readonly connId: string;
+  /** 是否为当前激活标签；非激活时视图常驻但不显示 */
+  readonly active: boolean;
+  /** 重连来源会话标识；有值时走 `session_reconnect` */
+  readonly reconnectFrom: string | null;
 }
 
-export function TerminalView({ tabKey, connId }: TerminalViewProps): JSX.Element {
+export function TerminalView({
+  tabKey,
+  connId,
+  active,
+  reconnectFrom,
+}: TerminalViewProps): JSX.Element {
   const hostRef = useRef<HTMLDivElement | null>(null);
+  const bundleRef = useRef<TerminalBundle | null>(null);
   const [phase, setPhase] = useState<SessionPhase>('resolving');
   const [notice, setNotice] = useState<string | null>(null);
 
@@ -45,6 +58,7 @@ export function TerminalView({ tabKey, connId }: TerminalViewProps): JSX.Element
     }
 
     const bundle = createTerminal(host);
+    bundleRef.current = bundle;
     const tracker = new AckTracker();
     const channel = new Channel<number[]>();
     let sessionId: string | null = null;
@@ -92,6 +106,22 @@ export function TerminalView({ tabKey, connId }: TerminalViewProps): JSX.Element
       }
     };
 
+    bundle.terminal.attachCustomKeyEventHandler((event) => {
+      const selection = bundle.terminal.getSelection();
+      if (!shouldCopySelection(event, selection)) {
+        return true;
+      }
+      void navigator.clipboard
+        .writeText(selection)
+        .then(() => {
+          bundle.terminal.clearSelection();
+        })
+        .catch((error: unknown) => {
+          console.warn('[term] 复制选区失败', error);
+        });
+      return false;
+    });
+
     const inputDisposable = bundle.terminal.onData((data) => {
       if (sessionId === null) {
         return;
@@ -103,6 +133,10 @@ export function TerminalView({ tabKey, connId }: TerminalViewProps): JSX.Element
     });
 
     const observer = new ResizeObserver(() => {
+      // 标签切到后台时容器为 0 尺寸，此时把 1×1 下发给远端会打断 shell 换行
+      if (host.offsetWidth === 0 || host.offsetHeight === 0) {
+        return;
+      }
       if (resizeTimer !== null) {
         clearTimeout(resizeTimer);
       }
@@ -141,7 +175,10 @@ export function TerminalView({ tabKey, connId }: TerminalViewProps): JSX.Element
       try {
         const cols = Math.max(1, bundle.terminal.cols);
         const rows = Math.max(1, bundle.terminal.rows);
-        const opened = await sessionOpen(connId, cols, rows, channel);
+        const opened =
+          reconnectFrom === null
+            ? await sessionOpen(connId, cols, rows, channel)
+            : await sessionReconnect(reconnectFrom, cols, rows, channel);
         if (disposed) {
           void sessionClose(opened);
           return;
@@ -171,9 +208,27 @@ export function TerminalView({ tabKey, connId }: TerminalViewProps): JSX.Element
         void sessionClose(sessionId);
       }
       bundle.dispose();
+      bundleRef.current = null;
     };
-    // 一个标签固定对应一条连接；重连由标签右键菜单重挂视图。
-  }, [connId, tabKey]);
+    // 一个标签固定对应一条连接；重连由标签右键菜单改 generation 重挂视图。
+  }, [connId, reconnectFrom, tabKey]);
+
+  useEffect(() => {
+    if (!active) {
+      return;
+    }
+    const bundle = bundleRef.current;
+    if (bundle === null) {
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      bundle.fit.fit();
+      bundle.terminal.focus();
+    }, 0);
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, [active]);
 
   const overlay = phase === 'failed' || phase === 'closed';
 
