@@ -5,7 +5,7 @@
 
 ## 1 一句话现状
 
-S3 的前三块（会话状态机、SSH 传输与三类认证、输出批次与背压与原文环）已完成并过离线校验门，S3-04 的两块前置（连接有效值解析、输出流水线）也已落地；核心层 162 条与宿主层 16 条用例、`clippy -D warnings` 全绿；下一步是会话任务与命令层（`ipc/session.rs`），再往后才会在界面上看得出来。
+S3 的前三块（会话状态机、SSH 传输与三类认证、输出批次与背压与原文环）已完成并过离线校验门，S3-04 的三块（连接有效值解析、输出流水线、会话任务）也已落地；核心层 167 条与宿主层 16 条用例、`clippy -D warnings` 全绿；只剩宿主层命令与事件（`ipc/session.rs`），再往后才会在界面上看得出来。
 
 ## 2 上游与依据
 
@@ -33,7 +33,8 @@ S3 的前三块（会话状态机、SSH 传输与三类认证、输出批次与�
 | `known_hosts` 行语义匹配与原子写入、`~/.ssh` 私钥发现 | `crates/core/src/ssh/known_hosts.rs`、`keys.rs` | 单测 19 条 |
 | 连接有效值：连接覆盖 → 全局 → 内置默认，越界夹取，编码只认 UTF-8 | `crates/core/src/config/effective.rs` | 单测 6 条 |
 | 输出流水线：原文环 → 聚合器 → 待发队列，4MB 停读、2MB 在途、ack 回收 | `crates/core/src/session/pipeline.rs` | 单测 8 条 |
-| 校验门 | — | `cargo test -p lithterm-core` 162 条、`-p lithterm-app` 16 条；`clippy -j 1 -D warnings`；`fmt --check` 无差异 |
+| 会话任务：命令邮箱、三路 `select`、相位推进、登录后命令、关闭顺序 | `crates/core/src/session/actor.rs` | 单测 5 条（替身传输） |
+| 校验门 | — | `cargo test -p lithterm-core` 167 条、`-p lithterm-app` 16 条；`clippy -j 1 -D warnings`；`fmt --check` 无差异 |
 
 ## 4 已写但未验证
 
@@ -50,7 +51,7 @@ S3 的前三块（会话状态机、SSH 传输与三类认证、输出批次与�
 
 ## 6 下一步（具体到动作）
 
-1. `crates/app/src/ipc/session.rs`：实现 `session_open`、`session_close`、`session_reconnect`、`session_list`、`session_send_text`、`session_resize`、`term_input`、`term_ack`、`session_auth_reply`、`session_hostkey_reply`、`session_cancel` 与会话事件（`session:state`、`session:exit`、`session:auth-prompt`、`session:hostkey-prompt`）；`session_open` 只返回参数类错误，握手与认证结果经事件推进相位。输出经每会话一个 Tauri `Channel`，帧由核心层批次直接写入。
+1. `crates/app/src/ipc/session.rs`：实现 `session_open`、`session_close`、`session_reconnect`、`session_list`、`session_send_text`、`session_resize`、`term_input`、`term_ack`、`session_auth_reply`、`session_hostkey_reply`、`session_cancel` 与会话事件（`session:state`、`session:exit`、`session:auth-prompt`、`session:hostkey-prompt`）；`session_open` 只返回参数类错误，握手与认证结果经事件推进相位。`SessionActor` 已在核心层就绪：宿主实现 `SessionSink`（发事件 + 写 Channel）与 `InteractivePrompt`/`HostKeyPrompt`（发提示事件 + oneshot 等应答），用 `SessionManager` 管会话表与命令邮箱。
 2. 会话任务装配：每会话一个任务串行处理命令邮箱，内部组合 `SshTransport`（建连、认证、PTY）、`OutputBatcher`（成批）、`OutputCredit`（4MB/2MB 与 ack 结算）、`ReplayRing`（原文环），关闭顺序为「通道 → 连接」。
 3. 之后 S3-05 终端视图（这一步才会在界面上看得出来），最后 S3-06 连真实 sshd 验收。
 

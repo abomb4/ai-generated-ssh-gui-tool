@@ -23,8 +23,9 @@ pub use error::{AppError, ErrorCategory, ErrorCode};
 pub use prefs::{resolve_snapshot, EffectivePrefs, PrefValue, PrefsSnapshot, ThemeMode};
 pub use session::{
     transition, OutputBatch, OutputBatcher, OutputCredit, OutputPipeline, ReadGate, ReplayRing,
-    SessionEvent, SessionExit, SessionInfo, SessionPhase, SessionUiState, Transition, TunnelState,
-    TunnelStatus,
+    SessionActor, SessionChannel, SessionCommand, SessionEvent, SessionExit, SessionInfo,
+    SessionPhase, SessionSetup, SessionSink, SessionTransport, SessionUiState, Transition,
+    TunnelState, TunnelStatus,
 };
 pub use ssh::{
     tier_of, AlgorithmGroup, AlgorithmSelection, AlgorithmTier, AuthMethod, AuthOutcome,

@@ -4,12 +4,14 @@
 
 ## 1 状态摘要
 
-- 当前子任务：TASK-0006/S3-04（会话命令与事件、固定单 `group` 承载）——前置的有效值解析与输出流水线已完成
+- 当前子任务：TASK-0006/S3-04（会话命令与事件、固定单 `group` 承载）——会话任务已落地，剩宿主层命令与事件
 - 已完成并验证：会话相位状态机、`SessionInfo`、四态映射与非法迁移拒绝；SSH 传输与三类认证（`ssh/**` 六个文件，42 条用例）；输出批次、ack 背压与 4MB 原文环（19 条用例）；连接有效值解析（6 条用例）；输出流水线（8 条用例）
 - 已写未验证：无
 - 下一步：写 `crates/app/src/ipc/session.rs` 的会话命令与事件，把 `SshTransport`、`OutputPipeline` 组装成每会话一个任务
 
 ## 2 日志
+
+- [2026-11-24 20:30] [S3] [code-generator-rust] 动作：落 S3-04 主体前半（核心层会话任务）；结果：①新增 `session/actor.rs`——`SessionCommand`（输入、文本、改尺寸、ack、关闭）走邮箱串行处理，`select` 三路等通道事件、邮箱与 16ms 冲刷定时，读闸门同时受 ack 与待发队列约束；②把传输与通道各抽一层 trait（`SessionTransport`/`SessionChannel`），便于用替身做确定性测试，真实实现 `impl SessionTransport for SshTransport` 落在 `ssh/transport.rs`，russh 类型仍不出 ssh 目录；③连接阶段失败统一收敛 `failed` + `exit=error`，就绪后 EOF/Close 判 `remote-normal`、通道失效判 `remote-abnormal`、写失败同样判异常；关闭顺序为「发完余批 → 关通道 → 断连接 → 发事件」；④5 条用例覆盖完整相位序列、建连失败、登录后命令与输入写入、写失败收敛、事件路由与原文环；核心层 167 条全绿，clippy 与 fmt 无差异；下一步：宿主层 `ipc/session.rs` 的命令、事件与 Channel 输出
 
 - [2026-11-24 19:20] [S3] [code-generator-rust] 动作：落 S3-04 的第二块前置（输出流水线）；结果：①新增 `session/pipeline.rs`，把「先写原文环、再进聚合器、成批进待发队列、按 2MB 在途发送、按 ack 回收」的顺序收在一处，时间一律由调用方传入，便于用可暂停时钟做确定性测试；②`flush_ready` 在待发不足 4MB 时返回「可继续读」，越限返回「停读」且把超出部分留在聚合器，避免丢字节；③`OutputCredit` 补 `has_room`，入队前先判容量，杜绝「先取批再入队失败」的丢数据路径；④8 条用例覆盖原文环同步、余量留批、4MB 停读、ack 后恢复、2MB 在途闸门、3s/30s 闸门、序号连续、空输入；核心层 162 条全绿，clippy 与 fmt 无差异；下一步：会话任务与会话命令层
 

@@ -55,6 +55,7 @@ related_tasks: ["TASK-0005"]
 | S3 | `crates/core/src/ssh/**` | done（algorithms、handler、auth、transport、known_hosts、keys 六个文件，42 条用例通过） |
 | S3 | `crates/core/src/config/effective.rs` | done（连接有效值解析，6 条用例通过） |
 | S3 | `crates/core/src/session/pipeline.rs` | done（原文环→聚合器→待发队列，8 条用例通过） |
+| S3 | `crates/core/src/session/actor.rs` | done（会话任务与传输/通道 trait，5 条用例通过） |
 | S3 | `crates/app/src/ipc/session.rs` | 未创建 |
 | S3 | `web/src/shell/terminal/**` | 未创建 |
 
@@ -72,7 +73,7 @@ related_tasks: ["TASK-0005"]
 | TASK-0006/S3-01 | S3 | 会话相位状态机与 `SessionInfo`、四态映射、非法迁移拒绝 | S0 | done | `session/phase.rs`、`session/info.rs` | 2026-11-24 单测通过 |
 | TASK-0006/S3-02 | S3 | SSH 传输与三类认证（russh） | S3-01 | done | `ssh/algorithms.rs`、`ssh/handler.rs`、`ssh/auth.rs`、`ssh/transport.rs`、`ssh/known_hosts.rs`、`ssh/keys.rs` | 2026-11-24 42 条用例与校验门通过；真机路径留 S3-06 |
 | TASK-0006/S3-03 | S3 | 输出批次、ack 背压与原文环（增量解码按仅 UTF-8 直通，不建解码器） | S3-02 | done | `session/batcher.rs`、`session/credit.rs`、`session/replay.rs` | 2026-11-24 19 条用例通过；编码范围由 OWNER 于同日收窄，B-03 关闭 |
-| TASK-0006/S3-04 | S3 | 会话命令与事件、固定单 `group` 承载 | S3-03 | in_progress | `config/effective.rs`、`session/pipeline.rs`、`ipc/session.rs` | 2026-11-24 两块前置（有效值解析 6 条、输出流水线 8 条）已完成；会话任务与命令层待写 |
+| TASK-0006/S3-04 | S3 | 会话命令与事件、固定单 `group` 承载 | S3-03 | in_progress | `config/effective.rs`、`session/pipeline.rs`、`session/actor.rs`、`ipc/session.rs` | 2026-11-24 有效值解析（6 条）、流水线（8 条）、会话任务（5 条）已完成；宿主层命令与事件待写 |
 | TASK-0006/S3-05 | S3 | 终端视图、四态覆盖层、重连入口 | S3-04 | todo | `web/src/shell/terminal/**` | — |
 | TASK-0006/S3-06 | S3 | 连真实 sshd 验收与校验门 | S3-05 | todo | 工作日志 | — |
 

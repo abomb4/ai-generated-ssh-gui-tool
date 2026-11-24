@@ -16,8 +16,12 @@ pub mod transport;
 pub use algorithms::{
     tier_of, AlgorithmGroup, AlgorithmSelection, AlgorithmTier, NegotiatedAlgorithms,
 };
-pub use auth::{AuthMethod, AuthOutcome, InteractivePrompt, PromptItem, PromptRequest};
-pub use handler::{HandshakePhase, HostKeyDecision, HostKeyPrompt, HostKeyRequest};
+pub use auth::{
+    AnswerFuture, AuthMethod, AuthOutcome, InteractivePrompt, PromptItem, PromptRequest,
+};
+pub use handler::{
+    HandshakePhase, HostKeyDecision, HostKeyDecisionFuture, HostKeyPrompt, HostKeyRequest,
+};
 pub use keys::{list_keys, KeyCandidate};
 pub use known_hosts::{HostKeyStatus, RecordedKey};
 pub use transport::{ChannelEvent, ConnectParams, SshChannel, SshTransport};

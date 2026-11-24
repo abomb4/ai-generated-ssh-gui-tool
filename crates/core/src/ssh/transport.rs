@@ -32,6 +32,7 @@ const AUTH_ROUND_TIMEOUT: Duration = Duration::from_secs(30);
 const MIN_DIMENSION: u32 = 1;
 
 /// 建连参数。
+#[derive(Clone)]
 pub struct ConnectParams {
     /// 主机名或 IP
     pub host: String,
@@ -315,6 +316,62 @@ fn pty_failed(error: &russh::Error) -> AppError {
     AppError::new(ErrorCode::NetHandshakeFailed)
         .with_hint("打开终端通道失败，请检查服务端的 PTY 配置")
         .with_detail(format!("{}：{}", mapped.code, error))
+}
+
+impl crate::session::SessionChannel for SshChannel {
+    fn write<'a>(&'a self, data: &'a [u8]) -> crate::session::actor::OutcomeFuture<'a, ()> {
+        Box::pin(async move { SshChannel::write(self, data).await })
+    }
+
+    fn resize<'a>(&'a self, cols: u16, rows: u16) -> crate::session::actor::OutcomeFuture<'a, ()> {
+        Box::pin(async move { SshChannel::resize(self, u32::from(cols), u32::from(rows)).await })
+    }
+
+    fn next_event(&mut self) -> crate::session::actor::EventFuture<'_> {
+        Box::pin(async move { SshChannel::next_event(self).await })
+    }
+
+    fn close<'a>(&'a self) -> crate::session::actor::OutcomeFuture<'a, ()> {
+        Box::pin(async move { SshChannel::close(self).await })
+    }
+}
+
+impl crate::session::SessionTransport for SshTransport {
+    type Channel = SshChannel;
+
+    fn connect(params: ConnectParams) -> crate::session::actor::ConnectFuture<Self> {
+        Box::pin(async move { SshTransport::connect(params).await })
+    }
+
+    fn handshake(&mut self) -> crate::session::actor::HandshakeFuture<'_> {
+        Box::pin(async move { SshTransport::wait_handshake(self, HANDSHAKE_TIMEOUT).await })
+    }
+
+    fn authenticate<'a>(
+        &'a mut self,
+        user: &'a str,
+        method: AuthMethod,
+        interactive: &'a dyn InteractivePrompt,
+    ) -> crate::session::actor::OutcomeFuture<'a, AuthOutcome> {
+        Box::pin(
+            async move { SshTransport::authenticate(self, user, method, Some(interactive)).await },
+        )
+    }
+
+    fn open_pty<'a>(
+        &'a mut self,
+        term: &'a str,
+        cols: u16,
+        rows: u16,
+    ) -> crate::session::actor::ChannelFuture<'a, Self::Channel> {
+        Box::pin(async move {
+            SshTransport::open_pty(self, term, u32::from(cols), u32::from(rows)).await
+        })
+    }
+
+    fn disconnect(&mut self) -> crate::session::actor::OutcomeFuture<'_, ()> {
+        Box::pin(async move { SshTransport::disconnect(self).await })
+    }
 }
 
 #[cfg(test)]
