@@ -1,0 +1,19 @@
+[package]
+name = "lithterm-core"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "LithTerm 核心层：与界面无关的领域实现，不依赖 Tauri"
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+ts-rs.workspace = true
+tracing.workspace = true
+russh = { version = "0.65.4", default-features = false, features = ["ring", "flate2", "rsa"] }
+# 仅用于 known_hosts 的哈希主机名比对（HMAC-SHA1），与 russh 共用同一份依赖
+sha1 = "0.11"
+
+[dev-dependencies]
+tempfile = "3"

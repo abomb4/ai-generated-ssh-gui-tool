@@ -343,7 +343,7 @@ pnpm package -- --flavor portable               # 打免安装包
 
 | 模型 | 字段 | 约束 / 不变量 | 持久化 |
 | --- | --- | --- | --- |
-| `Connection` | `id`、`name`、`host`、`port`、`user`、`auth`、`group_id`、`color`、`note`、`tunnels`、`overrides`、`created_at`、`updated_at`、`last_used_at` | `port` 取 1 至 65535；`name` 非空且同一分组内不重名；`host` 非空；删除连接时同事务删除其凭据引用 | `connections.json` |
+| `Connection` | `id`、`name`、`host`、`port`、`user`、`auth`、`group_id`、`color`、`note`、`tunnels`、`overrides`、`order`、`created_at`、`updated_at`、`last_used_at` | `port` 取 1 至 65535；`name` 非空且同一分组内不重名；`host` 非空；删除连接时同事务删除其凭据引用 | `connections.json` |
 | `Group` | `id`、`name`、`parent_id`、`order`、`collapsed` | 父子关系不成环；层级不限；删除分组时子分组与连接上移到父级，不级联删除 | `connections.json` |
 | `TunnelRule` | `id`、`kind`、`bind_addr`、`bind_port`、`target_host`、`target_port`、`enabled` | `kind` 取 local、remote、dynamic；`bind_addr` 默认 `127.0.0.1`；同一连接内三元组 `kind + bind_addr + bind_port` 唯一 | `connections.json` |
 | `AuthConfig` | `kind`、`password_ref`、`key_path`、`passphrase_ref`、`remember` | `kind` 取 password、publickey；`remember=false` 时引用为空；配置里不出现密文 | `connections.json` |
@@ -962,7 +962,7 @@ App
 | API-005 | win_close | 窗口标识 | 空 | E-IPC-001 | 是 | 只销毁该窗口的布局根与其中会话 |
 | API-006 | win_focus | 窗口标识 | 空 | E-IPC-001 | 是 | 由第二实例转交参数时调用 |
 | API-007 | conn_list | 分组标识、查询串 | 连接视图数组 | 无 | 是 | 过滤在内存索引完成 |
-| API-008 | conn_get | 连接标识 | 连接完整结构 | E-CFG-002 | 是 | 用于编辑器回填 |
+| API-008 | conn_get | 连接标识 | 连接完整结构 | E-CFG-002、E-CFG-004 | 是 | 用于编辑器回填；条目不存在返回 `E-CFG-004` |
 | API-009 | conn_save | 连接结构、是否新建 | 连接标识 | E-CFG-003、E-CFG-004 | 否 | 校验失败返回字段级错误 |
 | API-010 | conn_delete | 连接标识、是否同时删凭据 | 空 | E-CFG-003、E-CRED-003 | 否 | 先删配置再删凭据 |
 | API-011 | conn_move | 连接标识、目标分组、插入位置 | 空 | E-CFG-003 | 否 | 跨组拖拽与排序共用 |
@@ -1484,6 +1484,7 @@ App
 
 | 版本 | 日期 | 变更内容 | 作者 |
 | --- | --- | --- | --- |
+| 0.8 | 2026-11-23 | S2 连接库实现回写：①3.1 的 `Connection` 补 `order` 字段（3.4 要求按 `order` 再按 `name` 排序，字段表原漏列），清单行 `ConnectionView` 同带 `order`；②5.1 的 `conn_get` 错误列补 `E-CFG-004`——条目不存在属条目级错误，`E-CFG-002` 只用于文件损坏；③`Group.collapsed` 暂按运行期记忆，界面折叠不写回配置（契约无对应命令），S7 面板状态统一处理时补；④凭据服务本轮走 4.1.6 第 4 条的进程内降级，系统钥匙串后端与补偿队列落盘待后续任务接入；⑤搜索在核心层内存索引完成，1000 条实测远低于 200ms 预算，错误码沿用 `E-CFG-*` 未新增 | code-generator-rust |
 | 0.7 | 2026-11-20 | 按 OWNER 确认的「一个设置项 = 一个配置键」（FR-058，REQ-0001 v1.9）把配置与设置的对齐关系写死：①4.3.6 设置项索引段补「配置文件一侧」——索引里的配置键与 `config.json` 同名键双向对齐，文件可直接编辑，但写入为整体重写、不保留注释与键序、不热加载、解析失败回退默认值并备份；②设置页底部常显配置文件路径与「可直接编辑、保存会重写」提示；③8.3 新增 NV-007 登记「不做内置 JSONC 编辑器」（保留注释需格式保留式编辑，否则一改就冲掉排版）；④追溯表补 FR-058；⑤`key.preset` 已删、快捷键预设方案不做（OWNER 裁定不重要，无需恢复） | OWNER |
 | 0.6 | 2026-11-20 | 补四个全局体系的空白（不改需求，只把实现口径定死）：①4.3.4 新增「组合键的规范形式」——修饰键固定顺序、主键取物理键位（`KeyboardEvent.code` 归一）、字母不分大小写、存储与显示分离，三条符号键位改写为 `Ctrl+Shift+Backslash` / `Ctrl+Shift+Minus` / `Ctrl+Shift+Comma`；②4.3.5 补「六类视图与标识」与「出厂归属」表（左面板持连接清单、会话、文件并激活连接清单；传输归右；发送记录与通知归底），并把面板头部的移动与关闭视图明确为参数化操作、不进注册表；③4.3.5 新增「焦点归属」——`focus` 单值枚举、当前聚焦会话由焦点分屏的激活标签派生、四类作用域的判定口径；④4.3.6 新增「设置项索引」——条目 ID 取配置键、四个声明字段、构建期汇总与断言、错误码直达映射，命令面板与设置搜索共用定位函数；⑤4.3.4 命令面板补齐四类条目的 ID 与执行语义、不可用项表现与面板归属窗口；⑥S6 与 S9 的边界重划——索引接口在 S6、索引填充与 FR-031 验收在 S9；⑦删无用途配置键 `key.preset`（配置键 39→38），`SessionInfo` 字段补 `suspect`，`UiPrefs` 去掉已删的落盘开关描述；⑧新增 TP-061 焦点归属、TP-062 出厂视图归属，TP-033 增组合键归一断言；⑨连带修正需求 FR-043 的 `Ctrl+F` 为 `Ctrl+Shift+F`（REQ-0001 v1.8，原文与 FR-033、验收清单互相矛盾），并写明滚动与翻页键由 xterm 原生处理、不进注册表 | OWNER |
 | 0.5 | 2026-11-20 | 按评审 B-01 至 B-08 与 OWNER 裁定回写：①4.3.4 补全动作注册表（72 条动作，含菜单归属、默认键位、作用域、启用条件）与「动作域 → 六个菜单」映射，改为五级按键解析顺序（用户绑定优先于裸 Ctrl 下发），裸 Ctrl 冲突改二次确认；②5.1 追加 `group_*`、`snippet_*`、`theme_*`、`key_*`、`ssh_list_keys`、`ssh_forget_host` 共 16 条命令（API-050 至 API-065），并按阅读顺序重排全章接口编号（命令 001 至 065、事件 066 至 088、内部接口 089 至 108、前端 109 至 115），4.1.5 补五个数据文件与写入方的对应表，2.2 目录补 `group.rs`、`snippet.rs`、`keymap.rs`、`theme.rs`、`keys.rs`；③冷区降级为首版不实现（NV-001）：删 spill 机制与 `term.spill_enabled`，回滚上限 30 万行，编码切换改用 4MB 内存原文环（NV-002），新增 8.3「首版不实现的范围」；④删除布局持久化（NV-003）：去 `layout.json`、`win.restore_layout` 与启动恢复步骤，窗口固定默认几何，面板与工具栏只在运行期记忆；⑤断线语义按「正常结束 / 异常断开」二分（`SessionInfo.exit`），删除 `conn.disconnect_action`（NV-005）与 `accept-new` 主机密钥档位（NV-004）；⑥分屏嵌套不设上限（NV-006），TP-031 改测 200 层；⑦高级页覆盖项由 13 项收敛为 12 项，「登录后执行」归连接组，新增 `E-CFG-005`、`E-HOST-005`、`E-PLAT-205`；⑧测试要点重写与扩充：TP-021 至 TP-024、TP-031、TP-033、TP-034、TP-037 改写，新增 TP-048 至 TP-060（其中 TP-056 至 TP-060 补界面侧的多窗口、批量发送、命令面板直达、设置搜索定位与快捷命令发送语义）；⑨8.1 的 S3 注明先用固定单 `group` 承载终端视图 | OWNER |

@@ -1,0 +1,41 @@
+{
+  "name": "lithterm-web",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "LithTerm 界面层（React 19 + TypeScript + Vite）",
+  "engines": {
+    "node": ">=26"
+  },
+  "packageManager": "pnpm@10.34.9",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "lint": "eslint .",
+    "test": "vitest run",
+    "gen:types": "node ../scripts/gen-types.mjs",
+    "gen:types:check": "node ../scripts/gen-types.mjs --check",
+    "check:size": "node ../scripts/check-size.mjs"
+  },
+  "dependencies": {
+    "@tauri-apps/api": "^2.0.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "zustand": "^5.0.0"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.0.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "@vitejs/plugin-react": "^4.3.0",
+    "eslint": "^9.0.0",
+    "typescript": "^5.6.0",
+    "typescript-eslint": "^8.0.0",
+    "vite": "^6.0.0",
+    "vitest": "^2.1.0"
+  },
+  "pnpm": {
+    "onlyBuiltDependencies": ["esbuild"]
+  }
+}

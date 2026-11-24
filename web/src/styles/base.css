@@ -1,0 +1,89 @@
+/*
+ * 基础样式：只做重置与全局排版，不出现具体视觉值。
+ * Ref: TASK-0004 / DD-0001 4.3.7
+ */
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  font-family: var(--font);
+  font-size: var(--fs-ui);
+  color: var(--fg);
+  background: var(--bg-0);
+  overflow: hidden;
+  -webkit-font-smoothing: antialiased;
+  /* 桌面外壳不提供网页式框选：文本只在输入框与显式标记的可选区域里可选中 */
+  user-select: none;
+  cursor: default;
+}
+
+input,
+textarea,
+[contenteditable='true'],
+.selectable {
+  user-select: text;
+  cursor: auto;
+}
+
+button {
+  font-family: inherit;
+  font-size: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+/* 表单控件：桌面观感，数值与文本统一密度；具体值全部来自令牌 */
+input,
+select,
+textarea {
+  font-family: inherit;
+  font-size: var(--fs-ui);
+  color: var(--fg);
+  background: var(--bg-0);
+  border: var(--bd-w) solid var(--bd-2);
+  border-radius: var(--r);
+  padding: var(--sp-1) var(--sp-2);
+  outline: none;
+}
+
+input:focus,
+select:focus,
+textarea:focus {
+  border-color: var(--ac);
+  box-shadow: var(--focus-ring);
+}
+
+input::placeholder,
+textarea::placeholder {
+  color: var(--fg-3);
+}
+
+input[type='checkbox'] {
+  width: auto;
+  accent-color: var(--ac);
+}
+
+input[type='number'] {
+  font-variant-numeric: tabular-nums;
+}
+
+textarea {
+  resize: vertical;
+  min-height: calc(var(--sp-5) * 3);
+}
+
+:disabled {
+  opacity: var(--opacity-disabled);
+  cursor: default;
+}

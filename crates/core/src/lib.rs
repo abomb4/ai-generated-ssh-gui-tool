@@ -1,0 +1,27 @@
+//! `lithterm-core`：与界面无关的领域实现。不依赖 Tauri（NFR-023）。
+//!
+//! 本 crate 是共享模型、核心层服务与错误对象的唯一来源；宿主层与界面层只消费它。
+
+#![forbid(unsafe_code)]
+
+pub mod config;
+pub mod credential;
+pub mod error;
+pub mod prefs;
+pub mod session;
+pub mod ssh;
+pub mod util;
+
+pub use config::{
+    AuthConfig, AuthKind, ConfigSnapshot, ConfigStore, ConnChangeKind, ConnChanged, Connection,
+    ConnectionOverrides, ConnectionView, ConnectionsFile, CredentialKind, HostKeyPolicy,
+    TunnelKind, TunnelRule, CURRENT_SCHEMA_VERSION,
+};
+pub use credential::{CredentialService, MemoryVault, Vault};
+pub use error::{AppError, ErrorCategory, ErrorCode};
+pub use prefs::{resolve_snapshot, EffectivePrefs, PrefValue, PrefsSnapshot, ThemeMode};
+pub use ssh::{HostKeyStatus, KeyCandidate, RecordedKey};
+pub use session::{
+    transition, SessionEvent, SessionExit, SessionInfo, SessionPhase, SessionUiState, Transition,
+    TunnelState, TunnelStatus,
+};

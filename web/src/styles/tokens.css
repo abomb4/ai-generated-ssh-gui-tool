@@ -1,0 +1,122 @@
+/*
+ * 设计令牌：唯一允许出现具体视觉值的文件。
+ * Ref: TASK-0004 / DD-0001 4.3.7「样式与令牌」
+ *
+ * 基线取自 docs/prototype/ui-prototype.html 的 :root；两套主题在同一文件内定义，
+ * 切换只改根节点的 data-theme。界面缩放只改 --ui-zoom 一处倍率，组件不写死数值；
+ * 终端字号独立于界面缩放，随 S4 的终端视图接入。
+ */
+
+:root {
+  color-scheme: dark;
+  --ui-zoom: 1;
+
+  /* 密度：随界面缩放变化 */
+  --sp-1: calc(4px * var(--ui-zoom));
+  --sp-2: calc(6px * var(--ui-zoom));
+  --sp-3: calc(8px * var(--ui-zoom));
+  --sp-4: calc(12px * var(--ui-zoom));
+  --sp-5: calc(16px * var(--ui-zoom));
+  --bar-h: calc(34px * var(--ui-zoom));
+  --tab-h: calc(34px * var(--ui-zoom));
+  --status-h: calc(26px * var(--ui-zoom));
+  --fs-ui: calc(13px * var(--ui-zoom));
+  --fs-sm: calc(12px * var(--ui-zoom));
+  --fs-xs: calc(10px * var(--ui-zoom));
+  --r: calc(6px * var(--ui-zoom));
+  --r-lg: calc(10px * var(--ui-zoom));
+  --ctl-h: calc(24px * var(--ui-zoom));
+  --bd-w: 1px;
+  --focus-ring: 0 0 0 3px var(--ac-soft);
+  --opacity-disabled: 0.5;
+
+  /* 布局尺寸 */
+  --panel-w: calc(264px * var(--ui-zoom));
+  --modal-w: calc(580px * var(--ui-zoom));
+  --modal-h: calc(560px * var(--ui-zoom));
+  --modal-sm-w: calc(400px * var(--ui-zoom));
+  --ctx-w: calc(180px * var(--ui-zoom));
+  --toast-w: calc(320px * var(--ui-zoom));
+
+  /* 背景层级：由外到内逐层变化 */
+  --bg-0: #14161a;
+  --bg-1: #1a1d23;
+  --bg-2: #20242b;
+  --bg-3: #282e37;
+  --bg-4: #333a45;
+
+  /* 文本与边框 */
+  --bd: #2b313a;
+  --bd-2: #3a424e;
+  --fg: #d8dde4;
+  --fg-2: #98a2ae;
+  --fg-3: #68737f;
+
+  /* 强调与语义 */
+  --ac: #4c9aff;
+  --ac-soft: rgba(76, 154, 255, 0.14);
+  --ac-drop: rgba(76, 154, 255, 0.24);
+  --on-ac: #ffffff;
+  --ok: #43b581;
+  --warn: #e0b341;
+  --err: #e5534b;
+
+  /* 浮层 */
+  --shadow: 0 14px 40px rgba(0, 0, 0, 0.5);
+  --mask: rgba(0, 0, 0, 0.38);
+
+  /* 字体 */
+  --font: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Microsoft YaHei', 'PingFang SC',
+    sans-serif;
+  --mono: 'JetBrains Mono', 'Cascadia Mono', Consolas, 'Sarasa Mono SC', 'Microsoft YaHei',
+    monospace;
+
+  /* 终端配色：由主题服务覆盖，S4 起生效 */
+  --t-bg: #17191d;
+  --t-fg: #c9d1d9;
+  --t-cursor: #7ec7ff;
+  --t-sel: rgba(76, 154, 255, 0.28);
+  --c0: #3b4048;
+  --c1: #e5534b;
+  --c2: #4caf6d;
+  --c3: #d6a542;
+  --c4: #4c9aff;
+  --c5: #b07ce8;
+  --c6: #39b7b7;
+  --c7: #c9d1d9;
+  --c8: #6b7683;
+  --c9: #ff7b72;
+  --c10: #7ee787;
+  --c11: #f2cc60;
+  --c12: #79c0ff;
+  --c13: #d2a8ff;
+  --c14: #56d4dd;
+  --c15: #ffffff;
+}
+
+:root[data-theme='light'] {
+  color-scheme: light;
+
+  --bg-0: #f4f5f7;
+  --bg-1: #ffffff;
+  --bg-2: #fafbfc;
+  --bg-3: #eef1f5;
+  --bg-4: #e3e8ef;
+
+  --bd: #dfe4ea;
+  --bd-2: #cbd3dd;
+  --fg: #1e2430;
+  --fg-2: #5e6a78;
+  --fg-3: #8a95a3;
+
+  --ac: #2f6fed;
+  --ac-soft: rgba(47, 111, 237, 0.1);
+  --ac-drop: rgba(47, 111, 237, 0.16);
+  --on-ac: #ffffff;
+  --ok: #1f9d63;
+  --warn: #b3801a;
+  --err: #cf3b34;
+
+  --shadow: 0 14px 40px rgba(20, 30, 50, 0.18);
+  --mask: rgba(20, 30, 50, 0.28);
+}
