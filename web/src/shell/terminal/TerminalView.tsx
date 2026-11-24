@@ -26,7 +26,7 @@ import { AckTracker } from './ack';
 import { parseFrames } from './frame';
 import { createTerminal } from './instance';
 import type { TerminalBundle } from './instance';
-import { shouldCopySelection } from './keys';
+import { isMiddleClick, shouldCopySelection } from './keys';
 
 /** 尺寸去抖间隔。 */
 const RESIZE_DEBOUNCE_MS = 80;
@@ -50,6 +50,9 @@ export function TerminalView({
   const bundleRef = useRef<TerminalBundle | null>(null);
   const [phase, setPhase] = useState<SessionPhase>('resolving');
   const [notice, setNotice] = useState<string | null>(null);
+  const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
+  const reconnect = useSessionsStore((state) => state.reconnect);
+  const closeTab = useSessionsStore((state) => state.close);
 
   useEffect(() => {
     const host = hostRef.current;
@@ -175,10 +178,18 @@ export function TerminalView({
       try {
         const cols = Math.max(1, bundle.terminal.cols);
         const rows = Math.max(1, bundle.terminal.rows);
-        const opened =
-          reconnectFrom === null
-            ? await sessionOpen(connId, cols, rows, channel)
-            : await sessionReconnect(reconnectFrom, cols, rows, channel);
+        let opened: string;
+        if (reconnectFrom === null) {
+          opened = await sessionOpen(connId, cols, rows, channel);
+        } else {
+          // 旧会话可能已被关闭或清理，重连失败就退回新建，避免标签永久卡死。
+          try {
+            opened = await sessionReconnect(reconnectFrom, cols, rows, channel);
+          } catch (error: unknown) {
+            console.warn('[term] 重连失败，改为新建会话', error);
+            opened = await sessionOpen(connId, cols, rows, channel);
+          }
+        }
         if (disposed) {
           void sessionClose(opened);
           return;
@@ -204,7 +215,11 @@ export function TerminalView({
       inputDisposable.dispose();
       stopState?.();
       stopExit?.();
-      if (sessionId !== null) {
+      // 重连接管时旧会话要留给 `session_reconnect` 读取连接信息，不能在这里关掉。
+      const handover = useSessionsStore
+        .getState()
+        .tabs.some((tab) => tab.key === tabKey && tab.reconnectFrom === sessionId);
+      if (sessionId !== null && !handover) {
         void sessionClose(sessionId);
       }
       bundle.dispose();
@@ -230,20 +245,120 @@ export function TerminalView({
     };
   }, [active]);
 
-  const overlay = phase === 'failed' || phase === 'closed';
+  useEffect(() => {
+    if (menu === null) {
+      return;
+    }
+    const dismiss = (): void => {
+      setMenu(null);
+    };
+    window.addEventListener('click', dismiss);
+    window.addEventListener('blur', dismiss);
+    return () => {
+      window.removeEventListener('click', dismiss);
+      window.removeEventListener('blur', dismiss);
+    };
+  }, [menu]);
+
+  const copySelection = (): void => {
+    const terminal = bundleRef.current?.terminal;
+    if (terminal === undefined) {
+      return;
+    }
+    const selection = terminal.getSelection();
+    if (selection === '') {
+      return;
+    }
+    void navigator.clipboard
+      .writeText(selection)
+      .then(() => {
+        terminal.clearSelection();
+      })
+      .catch((error: unknown) => {
+        console.warn('[term] 复制选区失败', error);
+      });
+  };
+
+  const pasteClipboard = (): void => {
+    const terminal = bundleRef.current?.terminal;
+    if (terminal === undefined) {
+      return;
+    }
+    void navigator.clipboard
+      .readText()
+      .then((text) => {
+        if (text !== '') {
+          terminal.paste(text);
+        }
+      })
+      .catch((error: unknown) => {
+        console.warn('[term] 读取剪贴板失败', error);
+      });
+  };
+
+  const disconnected = phase === 'failed' || phase === 'closed';
 
   return (
     <div className="term-host">
-      <div className="term-surface" ref={hostRef} />
-      {overlay ? (
-        <div className="term-overlay" role="status">
-          <p className="term-overlay-title">
+      {disconnected ? (
+        <div className="term-banner" role="status">
+          <span className="term-banner-text">
             {phase === 'failed' ? t('session.failed') : t('session.closed')}
-          </p>
-          {notice === null ? null : <p className="term-overlay-text">{notice}</p>}
-          <p className="term-overlay-hint">{t('session.reconnectHint')}</p>
+            {notice === null ? '' : `：${notice}`}
+          </span>
+          <button type="button" className="term-link" onClick={() => reconnect(tabKey)}>
+            {t('session.banner.reconnect')}
+          </button>
+          <button type="button" className="term-link" onClick={() => closeTab(tabKey)}>
+            {t('session.banner.close')}
+          </button>
         </div>
       ) : null}
+      <div
+        className="term-surface"
+        ref={hostRef}
+        onContextMenu={(event) => {
+          event.preventDefault();
+          setMenu({ x: event.clientX, y: event.clientY });
+        }}
+        onMouseDown={(event) => {
+          if (!isMiddleClick(event)) {
+            return;
+          }
+          event.preventDefault();
+          pasteClipboard();
+        }}
+      />
+      {menu === null ? null : (
+        <div className="tab-menu" style={{ left: menu.x, top: menu.y }} role="menu">
+          <button type="button" role="menuitem" onClick={() => { copySelection(); setMenu(null); }}>
+            {t('term.menu.copy')}
+          </button>
+          <button type="button" role="menuitem" onClick={() => { pasteClipboard(); setMenu(null); }}>
+            {t('term.menu.paste')}
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              bundleRef.current?.terminal.selectAll();
+              setMenu(null);
+            }}
+          >
+            {t('term.menu.selectAll')}
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              bundleRef.current?.terminal.clear();
+              setMenu(null);
+            }}
+          >
+            {t('term.menu.clear')}
+          </button>
+        </div>
+      )}
       <span className="term-status">{phaseLabel(phase)}</span>
     </div>
   );

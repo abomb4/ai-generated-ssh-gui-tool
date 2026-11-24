@@ -36,3 +36,8 @@ export function isCopyChord(event: KeyChord): boolean {
 export function shouldCopySelection(event: KeyChord, selection: string): boolean {
   return isCopyChord(event) && selection !== '';
 }
+
+/** 鼠标事件里中键的 `button` 取值。 */
+export function isMiddleClick(event: { type: string; button: number }): boolean {
+  return event.type === 'mousedown' && event.button === 1;
+}

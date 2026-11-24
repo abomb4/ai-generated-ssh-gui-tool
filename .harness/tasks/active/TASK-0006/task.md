@@ -76,7 +76,7 @@ related_tasks: ["TASK-0005"]
 | TASK-0006/S3-02 | S3 | SSH 传输与三类认证（russh） | S3-01 | done | `ssh/algorithms.rs`、`ssh/handler.rs`、`ssh/auth.rs`、`ssh/transport.rs`、`ssh/known_hosts.rs`、`ssh/keys.rs` | 2026-11-24 42 条用例与校验门通过；真机路径留 S3-06 |
 | TASK-0006/S3-03 | S3 | 输出批次、ack 背压与原文环（增量解码按仅 UTF-8 直通，不建解码器） | S3-02 | done | `session/batcher.rs`、`session/credit.rs`、`session/replay.rs` | 2026-11-24 19 条用例通过；编码范围由 OWNER 于同日收窄，B-03 关闭 |
 | TASK-0006/S3-04 | S3 | 会话命令与事件、固定单 `group` 承载 | S3-03 | done | `config/effective.rs`、`session/pipeline.rs`、`session/actor.rs`、`session/frame.rs`、`ipc/session.rs` | 2026-11-24 关单：核心 32 条 + 宿主 9 条用例；临时目标、保活、隧道不在本单 |
-| TASK-0006/S3-05 | S3 | 终端视图、四态覆盖层、重连入口 | S3-04 | done | `web/src/shell/terminal/**`、`SessionsPane.tsx`、`stores/sessions.ts` | 2026-11-24 真机反馈后修四处交互（切换不再重连、标签序号、Ctrl+C 选区复制、右键重连），前端 49 条用例全绿；主机密钥对话框为占位 |
+| TASK-0006/S3-05 | S3 | 终端视图、四态覆盖层、重连入口 | S3-04 | done | `web/src/shell/terminal/**`、`SessionsPane.tsx`、`stores/sessions.ts` | 2026-11-25 两轮真机反馈后修八处交互（切换不重连、标签序号、Ctrl+C 复制、右键重连、重连交接、重连兜底、终端右键菜单、中键粘贴、顶部提示栏），前端 50 条用例全绿；主机密钥对话框为占位 |
 | TASK-0006/S3-06 | S3 | 连真实 sshd 验收与校验门 | S3-05 | in_progress | 工作日志 | 2026-11-24 待 OWNER 人工验证：连接、输出、输入、尺寸、正常结束与异常断开 |
 
 ## 8 阻塞项

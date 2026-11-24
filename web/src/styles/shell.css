@@ -769,41 +769,50 @@
   background: #11151c;
 }
 
+.term-host {
+  display: flex;
+  flex-direction: column;
+}
+
 .term-surface {
-  position: absolute;
-  inset: 0;
+  position: relative;
+  flex: 1;
+  min-height: 0;
   padding: var(--sp-2);
 }
 
-.term-overlay {
-  position: absolute;
-  inset: 0;
+.term-banner {
   display: flex;
-  flex-direction: column;
+  flex: none;
   align-items: center;
-  justify-content: center;
   gap: var(--sp-2);
-  background: rgba(10, 12, 16, 0.82);
-  color: #d7dde7;
-  text-align: center;
-  padding: var(--sp-5);
-}
-
-.term-overlay-title {
-  margin: 0;
-  font-size: var(--fs-ui);
-}
-
-.term-overlay-text {
-  margin: 0;
-  color: #98a2ae;
+  padding: var(--sp-1) var(--sp-2);
+  background: var(--bg-3);
+  border-bottom: var(--bd-w) solid var(--bd);
+  color: var(--fg);
   font-size: var(--fs-sm);
 }
 
-.term-overlay-hint {
-  margin: 0;
-  color: #68737f;
-  font-size: var(--fs-xs);
+.term-banner-text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.term-link {
+  flex: none;
+  border: 0;
+  background: transparent;
+  color: #7aa2f7;
+  font-size: var(--fs-sm);
+  padding: 0;
+  cursor: pointer;
+}
+
+.term-link:hover {
+  text-decoration: underline;
 }
 
 .term-status {

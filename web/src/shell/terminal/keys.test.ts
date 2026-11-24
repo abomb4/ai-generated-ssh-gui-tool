@@ -1,7 +1,7 @@
 // Ref: TASK-0006 / DD-0001 4.3.3「输入」
 import { describe, expect, it } from 'vitest';
 
-import { isCopyChord, shouldCopySelection } from './keys';
+import { isCopyChord, isMiddleClick, shouldCopySelection } from './keys';
 
 function chord(overrides: Partial<Parameters<typeof isCopyChord>[0]> = {}) {
   return {
@@ -48,5 +48,13 @@ describe('shouldCopySelection', () => {
 
   it('没有组合键时不复制', () => {
     expect(shouldCopySelection(chord(), 'hello')).toBe(false);
+  });
+});
+
+describe('isMiddleClick', () => {
+  it('只有中键按下算粘贴', () => {
+    expect(isMiddleClick({ type: 'mousedown', button: 1 })).toBe(true);
+    expect(isMiddleClick({ type: 'mousedown', button: 0 })).toBe(false);
+    expect(isMiddleClick({ type: 'mouseup', button: 1 })).toBe(false);
   });
 });
