@@ -213,6 +213,11 @@
       "id": "knowledge-curator",
       "stage": "S5",
       "path": "skills/knowledge-curator/SKILL.md"
+    },
+    {
+      "id": "git-commit",
+      "stage": "all",
+      "path": "skills/git-commit/SKILL.md"
     }
   ],
   "standards": {
