@@ -117,7 +117,7 @@ Refs: TASK-0006/S3-02
 1. 读改动面：`git status --short`、`git diff --stat`。
 2. 按上表跑门禁，失败就先修；不修完不提交。
 3. 显式 `git add` 本轮文件。
-4. `git commit -F -` 传入信息（多行用 here-doc 或临时文件，别用多个 `-m` 拼）。
+4. 提交信息先写成 **UTF-8 无 BOM** 的临时文件，再 `git commit -F <文件>`，提交后删除临时文件；不要用多个 `-m` 拼，也不要用 PowerShell here-string 直接管道给 `git commit -F -`——管道会带 BOM，标题首字符被污染。
 5. 回执：贴 `git log --oneline -1` 与 `git status --short`；若仍有未提交改动，说明为什么留着。
 
 ## 6 跨工具兼容
