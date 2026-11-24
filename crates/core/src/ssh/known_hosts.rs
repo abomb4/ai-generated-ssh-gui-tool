@@ -217,12 +217,18 @@ impl<'a> Entry<'a> {
             }
             // 排除项优先：任一 `!` 模式命中即整行不适用，与模式书写顺序无关
             if let Some(rest) = pattern.strip_prefix('!') {
-                if candidates.iter().any(|candidate| host_match(rest, candidate)) {
+                if candidates
+                    .iter()
+                    .any(|candidate| host_match(rest, candidate))
+                {
                     return false;
                 }
                 continue;
             }
-            if candidates.iter().any(|candidate| host_match(pattern, candidate)) {
+            if candidates
+                .iter()
+                .any(|candidate| host_match(pattern, candidate))
+            {
                 positive = true;
             }
         }
@@ -321,7 +327,8 @@ fn hmac_sha1(key: &[u8], data: &[u8]) -> [u8; 20] {
     out
 }
 
-/// 标准字母表 base64 编码，带填充；只供内部与测试使用。
+/// 标准字母表 base64 编码，带填充；只供测试构造哈希行与私钥头使用。
+#[cfg(test)]
 pub(crate) fn b64_encode(input: &[u8]) -> String {
     const TABLE: &[u8] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
     let mut out = String::with_capacity(input.len().div_ceil(3) * 4);
@@ -377,10 +384,8 @@ fn read_optional(path: &Path) -> Result<Option<String>, AppError> {
     match fs::read_to_string(path) {
         Ok(text) => Ok(Some(text)),
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
-        Err(error) => Err(AppError::new(ErrorCode::FileIoFailed).with_detail(format!(
-            "读取 {} 失败：{error}",
-            path.display()
-        ))),
+        Err(error) => Err(AppError::new(ErrorCode::FileIoFailed)
+            .with_detail(format!("读取 {} 失败：{error}", path.display()))),
     }
 }
 
@@ -412,6 +417,8 @@ fn write_failed(path: &Path, detail: impl Into<String>) -> AppError {
 mod tests {
     use super::*;
 
+    const ED25519_BLOB: &str =
+        "AAAAC3NzaC1lZDI1NTE5AAAAIL2h0nH8dQ0m7hV0Yy3sQ0m8m9V0kZ0n5o0m5x5x5x5x";
     const ED25519: &str =
         "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIL2h0nH8dQ0m7hV0Yy3sQ0m8m9V0kZ0n5o0m5x5x5x5x";
     const RSA: &str = "ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABAQC7comment";
@@ -433,8 +440,14 @@ mod tests {
     fn should_trust_after_learn() {
         let (_dir, path) = temp_file();
         learn(&path, "example.com", 22, ED25519).expect("写入");
-        let status = check(&path, "example.com", 22, "ssh-ed25519", ED25519.split(' ').nth(1).unwrap())
-            .expect("判定");
+        let status = check(
+            &path,
+            "example.com",
+            22,
+            "ssh-ed25519",
+            ED25519.split(' ').nth(1).unwrap(),
+        )
+        .expect("判定");
         assert_eq!(status, HostKeyStatus::Trusted);
     }
 
@@ -465,7 +478,7 @@ mod tests {
     fn should_match_wildcard_and_case_insensitive() {
         let (_dir, path) = temp_file();
         fs::write(&path, format!("*.Example.COM {ED25519}")).expect("写入");
-        let status = check(&path, "a.example.com", 22, "ssh-ed25519", "AAAAC3Nza").expect("判定");
+        let status = check(&path, "a.example.com", 22, "ssh-ed25519", ED25519_BLOB).expect("判定");
         assert_eq!(status, HostKeyStatus::Trusted);
     }
 
@@ -473,10 +486,15 @@ mod tests {
     fn should_separate_port_specific_entry() {
         let (_dir, path) = temp_file();
         learn(&path, "example.com", 2222, ED25519).expect("写入");
-        let by_port = check(&path, "example.com", 2222, "ssh-ed25519", "AAAAC3Nza").expect("判定");
+        let by_port = check(&path, "example.com", 2222, "ssh-ed25519", ED25519_BLOB).expect("判定");
         assert_eq!(by_port, HostKeyStatus::Trusted);
-        let by_default = check(&path, "example.com", 22, "ssh-ed25519", "AAAAC3Nza").expect("判定");
-        assert_eq!(by_default, HostKeyStatus::Unknown, "22 端口不应命中 [host]:2222");
+        let by_default =
+            check(&path, "example.com", 22, "ssh-ed25519", ED25519_BLOB).expect("判定");
+        assert_eq!(
+            by_default,
+            HostKeyStatus::Unknown,
+            "22 端口不应命中 [host]:2222"
+        );
     }
 
     #[test]
@@ -507,9 +525,11 @@ mod tests {
         let digest = hmac_sha1(salt, b"secret.example.com");
         let hashed = format!("|1|{}|{}", b64_encode(salt), b64_encode(&digest));
         fs::write(&path, format!("{hashed} {ED25519}")).expect("写入");
-        let status = check(&path, "secret.example.com", 22, "ssh-ed25519", "AAAAC3Nza").expect("判定");
+        let status =
+            check(&path, "secret.example.com", 22, "ssh-ed25519", ED25519_BLOB).expect("判定");
         assert_eq!(status, HostKeyStatus::Trusted);
-        let other = check(&path, "other.example.com", 22, "ssh-ed25519", "AAAAC3Nza").expect("判定");
+        let other =
+            check(&path, "other.example.com", 22, "ssh-ed25519", ED25519_BLOB).expect("判定");
         assert_eq!(other, HostKeyStatus::Unknown);
     }
 
@@ -536,9 +556,11 @@ mod tests {
     fn should_respect_negation_pattern() {
         let (_dir, path) = temp_file();
         fs::write(&path, format!("*.example.com,!bad.example.com {ED25519}")).expect("写入");
-        let blocked = check(&path, "bad.example.com", 22, "ssh-ed25519", "AAAAC3").expect("判定");
+        let blocked =
+            check(&path, "bad.example.com", 22, "ssh-ed25519", ED25519_BLOB).expect("判定");
         assert_eq!(blocked, HostKeyStatus::Unknown);
-        let allowed = check(&path, "ok.example.com", 22, "ssh-ed25519", "AAAAC3").expect("判定");
+        let allowed =
+            check(&path, "ok.example.com", 22, "ssh-ed25519", ED25519_BLOB).expect("判定");
         assert_eq!(allowed, HostKeyStatus::Trusted);
     }
 
@@ -548,5 +570,4 @@ mod tests {
         assert!(!glob_match(b"host?", b"host12"));
         assert!(glob_match(b"*", b""));
     }
-
 }

@@ -45,7 +45,11 @@ pub fn list_keys(ssh_dir: &Path) -> Vec<KeyCandidate> {
         if name.ends_with(".pub") || !name.starts_with("id_") {
             continue;
         }
-        if !entry.file_type().map(|kind| kind.is_file()).unwrap_or(false) {
+        if !entry
+            .file_type()
+            .map(|kind| kind.is_file())
+            .unwrap_or(false)
+        {
             continue;
         }
         let Some(candidate) = inspect(&path) else {
@@ -69,7 +73,10 @@ pub fn list_keys(ssh_dir: &Path) -> Vec<KeyCandidate> {
 }
 
 fn rank(path: &Path) -> usize {
-    let name = path.file_name().and_then(|value| value.to_str()).unwrap_or("");
+    let name = path
+        .file_name()
+        .and_then(|value| value.to_str())
+        .unwrap_or("");
     PREFERRED_NAMES
         .iter()
         .position(|candidate| *candidate == name)
@@ -150,8 +157,8 @@ fn public_algorithm(path: &Path) -> Option<String> {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
     use super::super::known_hosts::b64_encode;
+    use super::*;
 
     fn write(dir: &Path, name: &str, content: &[u8]) {
         fs::write(dir.join(name), content).expect("写入测试文件");
@@ -167,7 +174,11 @@ mod tests {
     #[test]
     fn should_detect_pem_rsa_and_encryption() {
         let dir = tempfile::tempdir().expect("临时目录");
-        write(dir.path(), "id_rsa", b"-----BEGIN RSA PRIVATE KEY-----\nProc-Type: 4,ENCRYPTED\n");
+        write(
+            dir.path(),
+            "id_rsa",
+            b"-----BEGIN RSA PRIVATE KEY-----\nProc-Type: 4,ENCRYPTED\n",
+        );
         let keys = list_keys(dir.path());
         assert_eq!(keys.len(), 1);
         assert_eq!(keys[0].algorithm, "ssh-rsa");
@@ -183,9 +194,15 @@ mod tests {
         raw.extend_from_slice(&4u32.to_be_bytes());
         raw.extend_from_slice(b"none");
         let encoded = b64_encode(&raw);
-        let body = format!("-----BEGIN OPENSSH PRIVATE KEY-----\n{encoded}\n-----END OPENSSH PRIVATE KEY-----\n");
+        let body = format!(
+            "-----BEGIN OPENSSH PRIVATE KEY-----\n{encoded}\n-----END OPENSSH PRIVATE KEY-----\n"
+        );
         write(dir.path(), "id_ed25519", body.as_bytes());
-        write(dir.path(), "id_ed25519.pub", b"ssh-ed25519 AAAAC3 comment\n");
+        write(
+            dir.path(),
+            "id_ed25519.pub",
+            b"ssh-ed25519 AAAAC3 comment\n",
+        );
 
         let keys = list_keys(dir.path());
         assert_eq!(keys.len(), 1, ".pub 不应进候选");
@@ -201,7 +218,9 @@ mod tests {
         raw.extend_from_slice(&11u32.to_be_bytes());
         raw.extend_from_slice(b"aes256-ctr");
         let encoded = b64_encode(&raw);
-        let body = format!("-----BEGIN OPENSSH PRIVATE KEY-----\n{encoded}\n-----END OPENSSH PRIVATE KEY-----\n");
+        let body = format!(
+            "-----BEGIN OPENSSH PRIVATE KEY-----\n{encoded}\n-----END OPENSSH PRIVATE KEY-----\n"
+        );
         write(dir.path(), "id_ed25519", body.as_bytes());
 
         let keys = list_keys(dir.path());

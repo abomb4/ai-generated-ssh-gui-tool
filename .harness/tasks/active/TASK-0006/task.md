@@ -51,8 +51,10 @@ related_tasks: ["TASK-0005"]
 
 | 阶段 | 文件 | 状态 |
 | --- | --- | --- |
-| S3 | `crates/core/src/session/**` | done（phase.rs、info.rs；87 条用例通过） |
-| S3 | `crates/core/src/ssh/**` | in_progress（known_hosts.rs、keys.rs 已写，20 条用例待验证；transport/auth 未建） |
+| S3 | `crates/core/src/session/**` | done（phase、info、batcher、credit、replay 五个文件，36 条用例通过；编码按仅 UTF-8 直通，不建独立解码器） |
+| S3 | `crates/core/src/ssh/**` | done（algorithms、handler、auth、transport、known_hosts、keys 六个文件，42 条用例通过） |
+| S3 | `crates/core/src/config/effective.rs` | done（连接有效值解析，6 条用例通过） |
+| S3 | `crates/core/src/session/pipeline.rs` | done（原文环→聚合器→待发队列，8 条用例通过） |
 | S3 | `crates/app/src/ipc/session.rs` | 未创建 |
 | S3 | `web/src/shell/terminal/**` | 未创建 |
 
@@ -60,7 +62,7 @@ related_tasks: ["TASK-0005"]
 
 | 阶段 | 状态 | 门禁 | 确认人 / 日期 |
 | --- | --- | --- | --- |
-| S3 编码 | in_progress | 最终门禁为连上真实 sshd 验收；S3-01 已过全部校验门，S3-02 离线部分待 OWNER 跑单测（B-02） | — |
+| S3 编码 | in_progress | 最终门禁为连上真实 sshd 验收；S3-01 至 S3-03 已过离线校验门（核心层 148 条、宿主层 16 条、clippy 与 fmt 全绿）；编码按 OWNER 决定收窄为仅 UTF-8，DD 条款待同步 | — |
 
 ## 7 任务分解
 
@@ -68,9 +70,9 @@ related_tasks: ["TASK-0005"]
 | --- | --- | --- | --- | --- | --- | --- |
 | TASK-0006/S0 | S0 | 建任务与交接文件 | — | done | 本文件、handoff-context.md、work-log.md | 2026-11-23 |
 | TASK-0006/S3-01 | S3 | 会话相位状态机与 `SessionInfo`、四态映射、非法迁移拒绝 | S0 | done | `session/phase.rs`、`session/info.rs` | 2026-11-24 单测通过 |
-| TASK-0006/S3-02 | S3 | SSH 传输与三类认证（russh） | S3-01 | in_progress | `ssh/known_hosts.rs`、`ssh/keys.rs` | 离线部分已写完，等 OWNER 跑单测；握手与认证待接 |
-| TASK-0006/S3-03 | S3 | 输出批次、ack 背压、增量解码与原文环 | S3-02 | todo | `session/batcher.rs` 等 | — |
-| TASK-0006/S3-04 | S3 | 会话命令与事件、固定单 `group` 承载 | S3-03 | todo | `ipc/session.rs` | — |
+| TASK-0006/S3-02 | S3 | SSH 传输与三类认证（russh） | S3-01 | done | `ssh/algorithms.rs`、`ssh/handler.rs`、`ssh/auth.rs`、`ssh/transport.rs`、`ssh/known_hosts.rs`、`ssh/keys.rs` | 2026-11-24 42 条用例与校验门通过；真机路径留 S3-06 |
+| TASK-0006/S3-03 | S3 | 输出批次、ack 背压与原文环（增量解码按仅 UTF-8 直通，不建解码器） | S3-02 | done | `session/batcher.rs`、`session/credit.rs`、`session/replay.rs` | 2026-11-24 19 条用例通过；编码范围由 OWNER 于同日收窄，B-03 关闭 |
+| TASK-0006/S3-04 | S3 | 会话命令与事件、固定单 `group` 承载 | S3-03 | in_progress | `config/effective.rs`、`session/pipeline.rs`、`ipc/session.rs` | 2026-11-24 两块前置（有效值解析 6 条、输出流水线 8 条）已完成；会话任务与命令层待写 |
 | TASK-0006/S3-05 | S3 | 终端视图、四态覆盖层、重连入口 | S3-04 | todo | `web/src/shell/terminal/**` | — |
 | TASK-0006/S3-06 | S3 | 连真实 sshd 验收与校验门 | S3-05 | todo | 工作日志 | — |
 
@@ -79,7 +81,8 @@ related_tasks: ["TASK-0005"]
 | ID | 原因 | 影响子任务 | 解除条件 | 状态 |
 | --- | --- | --- | --- | --- |
 | B-01 | 构建与测试在本机并行运行时被沙箱终止（SIGTERM）：单人手动在终端里 8 秒完成 `cargo build`，而经工具并行拉起 rustc/测试线程会被杀；根因是沙箱对并行子进程的限制，不是代码、不是工具链、不是磁盘或内存 | S3 全部子任务 | 已解除：Rust 构建与测试一律加 `-j 1`，测试加 `--test-threads=1`；不修改环境 | closed |
-| B-02 | 2026-11-24 起，沙箱在编译阶段直接终止 rustc（退出码 143），连单作业也如此；改用绕过沙箱的方式被安全策略拒绝（未返回具体资源，禁止重试）。因此**本会话无法自行完成任何编译或测试验证** | S3-02 及之后全部子任务 | OWNER 在终端执行 `cargo test -p lithterm-core ssh:: -- --test-threads=1` 并回贴结果；或换会话/放宽沙箱规则后由工具执行。不自行修改环境 | open |
+| B-02 | 2026-11-24 起，沙箱在编译阶段直接终止 rustc（退出码 143），连单作业也如此；改用绕过沙箱的方式被安全策略拒绝。因此当时**本会话无法自行完成任何编译或测试验证** | S3-02 及之后全部子任务 | 已解除：同会话内 `-j 1` + `--test-threads=1` 恢复可用，ssh 42 条与核心层 129 条均已由工具跑通 | closed |
+| B-03 | 增量解码需要一个 GBK 解码实现，本地 cargo registry 没有 `encoding_rs` 缓存；新增依赖需联网拉取或改用其它方案，属环境与依赖决定，不由实现方假设 | S3-03（编码）、S3-04 起 | OWNER 2026-11-24 选择方案③：首版只支持 UTF-8，GBK 延后，待下次设计变更统一；核心层不建独立解码器，原始字节直通前端 | closed |
 
 ## 9 变更记录
 
@@ -88,6 +91,10 @@ related_tasks: ["TASK-0005"]
 | 2026-11-23 | 初始建任务，按 8.1 的 S3 范围拆分 | task-coordinator |
 | 2026-11-24 | S3-01 收尾：查清「编译卡死」实为沙箱终止并行子进程，改单作业/单线程后核心层 87 条、宿主层 16 条用例与 clippy 全绿 | code-generator-rust |
 | 2026-11-24 | S3-02 离线部分落地：`ssh/known_hosts.rs`、`ssh/keys.rs`、引入 russh 与 sha1；20 条用例待 OWNER 在终端验证，登记 B-02 | code-generator-rust |
+| 2026-11-24 | S3-02 收尾：修正 4 条用例的截断 blob 后 ssh 19 条全过，解除 B-02；补 `algorithms`、`handler`、`auth`、`transport` 四文件与 `tokio` 依赖，`ssh` 共 42 条用例；核心层 129 条、宿主层 16 条、clippy 与 fmt 全绿；Windows 私钥 ACL 未细查登记为跨任务遗留 | code-generator-rust |
+| 2026-11-24 | S3-03 部分交付：`batcher` 三道批次口径、`credit` 4MB/2MB 信用与 3s/30s 闸门、`replay` 4MB 原文环，新增 19 条用例，核心层 148 条全绿；GBK 解码依赖未定，登记 B-03 | code-generator-rust |
+| 2026-11-24 | 范围决定：OWNER 定编码首版仅 UTF-8、GBK 延后，B-03 关闭，S3-03 关单；Windows 私钥 ACL 检查暂不做，登记为已知限制并给出三个选项待 OWNER 最终选择 | OWNER / code-generator-rust |
+| 2026-11-24 | ACL 决定落账：OWNER 接受「少提醒」，按「改设计 + 登记限制」处理，不改代码，DD 4.1.2 的 ACL 条款与编码条款同批做文档同步；S3-04 前置 `config/effective.rs` 完成（6 条用例），核心层 154 条全绿 | OWNER / code-generator-rust |
 
 ## 10 模板变更记录
 

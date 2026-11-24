@@ -10,6 +10,11 @@ use std::collections::HashSet;
 use crate::error::{AppError, ErrorCode};
 
 use super::model::{Connection, ConnectionsFile, Group, TunnelKind};
+use super::{
+    AUTH_PROMPT_TIMEOUT_MAX_S, AUTH_PROMPT_TIMEOUT_MIN_S, CONNECT_TIMEOUT_MAX_S,
+    CONNECT_TIMEOUT_MIN_S, KEEPALIVE_MAX_S, KEEPALIVE_SILENT_CYCLES_MAX,
+    KEEPALIVE_SILENT_CYCLES_MIN, SCROLLBACK_MAX_LINES, SCROLLBACK_MIN_LINES,
+};
 
 /// 收集字段级错误，最后一次性转成 `AppError`。
 #[derive(Default)]
@@ -87,17 +92,17 @@ fn check_connection(data: &ConnectionsFile, conn: &Connection, fields: &mut Fiel
 fn check_overrides(conn: &Connection, fields: &mut Fields) {
     let overrides = &conn.overrides;
     if let Some(value) = overrides.connect_timeout_s {
-        if !(3..=120).contains(&value) {
+        if !(CONNECT_TIMEOUT_MIN_S..=CONNECT_TIMEOUT_MAX_S).contains(&value) {
             fields.push("overrides.connect_timeout_s", "连接超时取 3 至 120 秒");
         }
     }
     if let Some(value) = overrides.keepalive_s {
-        if value > 600 {
+        if value > KEEPALIVE_MAX_S {
             fields.push("overrides.keepalive_s", "保活间隔取 0 至 600 秒");
         }
     }
     if let Some(value) = overrides.keepalive_silent_cycles {
-        if !(1..=10).contains(&value) {
+        if !(KEEPALIVE_SILENT_CYCLES_MIN..=KEEPALIVE_SILENT_CYCLES_MAX).contains(&value) {
             fields.push(
                 "overrides.keepalive_silent_cycles",
                 "静默判定周期取 1 至 10 个周期",
@@ -105,7 +110,7 @@ fn check_overrides(conn: &Connection, fields: &mut Fields) {
         }
     }
     if let Some(value) = overrides.auth_prompt_timeout_s {
-        if !(30..=600).contains(&value) {
+        if !(AUTH_PROMPT_TIMEOUT_MIN_S..=AUTH_PROMPT_TIMEOUT_MAX_S).contains(&value) {
             fields.push(
                 "overrides.auth_prompt_timeout_s",
                 "质询等待上限取 30 至 600 秒",
@@ -113,7 +118,7 @@ fn check_overrides(conn: &Connection, fields: &mut Fields) {
         }
     }
     if let Some(value) = overrides.scrollback_lines {
-        if !(1_000..=1_000_000).contains(&value) {
+        if !(SCROLLBACK_MIN_LINES..=SCROLLBACK_MAX_LINES).contains(&value) {
             fields.push("overrides.scrollback_lines", "回滚行数取 1000 至 1000000");
         }
     }

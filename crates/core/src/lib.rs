@@ -13,15 +13,22 @@ pub mod ssh;
 pub mod util;
 
 pub use config::{
-    AuthConfig, AuthKind, ConfigSnapshot, ConfigStore, ConnChangeKind, ConnChanged, Connection,
-    ConnectionOverrides, ConnectionView, ConnectionsFile, CredentialKind, HostKeyPolicy,
-    TunnelKind, TunnelRule, CURRENT_SCHEMA_VERSION,
+    resolve_connection, AuthConfig, AuthKind, ConfigSnapshot, ConfigStore, ConnChangeKind,
+    ConnChanged, Connection, ConnectionOverrides, ConnectionView, ConnectionsFile, CredentialKind,
+    EffectiveConnection, GlobalSessionDefaults, HostKeyPolicy, TunnelKind, TunnelRule,
+    CURRENT_SCHEMA_VERSION,
 };
 pub use credential::{CredentialService, MemoryVault, Vault};
 pub use error::{AppError, ErrorCategory, ErrorCode};
 pub use prefs::{resolve_snapshot, EffectivePrefs, PrefValue, PrefsSnapshot, ThemeMode};
-pub use ssh::{HostKeyStatus, KeyCandidate, RecordedKey};
 pub use session::{
-    transition, SessionEvent, SessionExit, SessionInfo, SessionPhase, SessionUiState, Transition,
-    TunnelState, TunnelStatus,
+    transition, OutputBatch, OutputBatcher, OutputCredit, OutputPipeline, ReadGate, ReplayRing,
+    SessionEvent, SessionExit, SessionInfo, SessionPhase, SessionUiState, Transition, TunnelState,
+    TunnelStatus,
+};
+pub use ssh::{
+    tier_of, AlgorithmGroup, AlgorithmSelection, AlgorithmTier, AuthMethod, AuthOutcome,
+    ChannelEvent, ConnectParams, HandshakePhase, HostKeyDecision, HostKeyPrompt, HostKeyRequest,
+    HostKeyStatus, InteractivePrompt, KeyCandidate, NegotiatedAlgorithms, PromptItem,
+    PromptRequest, RecordedKey, SshChannel, SshTransport,
 };

@@ -12,8 +12,10 @@ serde_json.workspace = true
 ts-rs.workspace = true
 tracing.workspace = true
 russh = { version = "0.65.4", default-features = false, features = ["ring", "flate2", "rsa"] }
+tokio.workspace = true
 # 仅用于 known_hosts 的哈希主机名比对（HMAC-SHA1），与 russh 共用同一份依赖
 sha1 = "0.11"
 
 [dev-dependencies]
 tempfile = "3"
+tokio = { workspace = true, features = ["macros", "rt"] }
