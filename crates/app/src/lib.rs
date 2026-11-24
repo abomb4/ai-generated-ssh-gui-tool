@@ -174,6 +174,8 @@ pub fn run(args: Vec<OsString>) -> Result<(), AppError> {
 
     // 6. 运行时与窗口
     tauri::Builder::default()
+        // 终端复制/粘贴走原生剪贴板：WebView2 的 navigator.clipboard 会弹站点权限提示
+        .plugin(tauri_plugin_clipboard_manager::init())
         .setup(move |app| {
             let window = window::create_main(app, &paths.webview_dir, paths.portable)?;
             let system_dark = platform::theme::is_dark(&window);

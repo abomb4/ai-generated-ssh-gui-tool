@@ -23,6 +23,7 @@ import type { SessionPhase } from '../../ipc/session';
 import { useSessionsStore } from '../../stores/sessions';
 import { t } from '../../locales';
 import { AckTracker } from './ack';
+import { copyText, pasteText } from './clipboard';
 import { parseFrames } from './frame';
 import { createTerminal } from './instance';
 import type { TerminalBundle } from './instance';
@@ -114,8 +115,7 @@ export function TerminalView({
       if (!shouldCopySelection(event, selection)) {
         return true;
       }
-      void navigator.clipboard
-        .writeText(selection)
+      void copyText(selection)
         .then(() => {
           bundle.terminal.clearSelection();
         })
@@ -269,8 +269,7 @@ export function TerminalView({
     if (selection === '') {
       return;
     }
-    void navigator.clipboard
-      .writeText(selection)
+    void copyText(selection)
       .then(() => {
         terminal.clearSelection();
       })
@@ -284,8 +283,7 @@ export function TerminalView({
     if (terminal === undefined) {
       return;
     }
-    void navigator.clipboard
-      .readText()
+    void pasteText()
       .then((text) => {
         if (text !== '') {
           terminal.paste(text);

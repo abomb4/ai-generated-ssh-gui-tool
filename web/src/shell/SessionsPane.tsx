@@ -25,6 +25,7 @@ export function SessionsPane(): JSX.Element {
   const activate = useSessionsStore((state) => state.activate);
   const close = useSessionsStore((state) => state.close);
   const reconnect = useSessionsStore((state) => state.reconnect);
+  const open = useSessionsStore((state) => state.open);
   const [menu, setMenu] = useState<TabMenu | null>(null);
 
   useEffect(() => {
@@ -61,6 +62,19 @@ export function SessionsPane(): JSX.Element {
             className={tab.key === activeKey ? 'tab-item active' : 'tab-item'}
             onClick={() => {
               activate(tab.key);
+            }}
+            onDoubleClick={() => {
+              open(tab.connId, tab.title);
+            }}
+            onMouseDown={(event) => {
+              if (event.button === 1) {
+                event.preventDefault();
+              }
+            }}
+            onAuxClick={(event) => {
+              if (event.button === 1) {
+                close(tab.key);
+              }
             }}
             onContextMenu={(event) => {
               event.preventDefault();
@@ -101,6 +115,19 @@ export function SessionsPane(): JSX.Element {
       </div>
       {menu === null ? null : (
         <div className="tab-menu" style={{ left: menu.x, top: menu.y }} role="menu">
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              const tab = tabs.find((item) => item.key === menu.key);
+              if (tab !== undefined) {
+                open(tab.connId, tab.title);
+              }
+              setMenu(null);
+            }}
+          >
+            {t('session.menu.duplicate')}
+          </button>
           <button
             type="button"
             role="menuitem"

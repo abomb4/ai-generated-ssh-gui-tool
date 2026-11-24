@@ -14,6 +14,7 @@
   "session.closed": "会话已结束",
   "session.reconnectHint": "可在标签右键菜单中重新连接",
   "session.tab.close": "关闭标签",
+  "session.menu.duplicate": "复制当前连接",
   "session.menu.reconnect": "重新连接",
   "session.menu.close": "关闭标签",
   "session.banner.reconnect": "重新连接",
