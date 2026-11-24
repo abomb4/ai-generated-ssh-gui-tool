@@ -22,14 +22,15 @@ pub use credential::{CredentialService, MemoryVault, Vault};
 pub use error::{AppError, ErrorCategory, ErrorCode};
 pub use prefs::{resolve_snapshot, EffectivePrefs, PrefValue, PrefsSnapshot, ThemeMode};
 pub use session::{
-    transition, OutputBatch, OutputBatcher, OutputCredit, OutputPipeline, ReadGate, ReplayRing,
-    SessionActor, SessionChannel, SessionCommand, SessionEvent, SessionExit, SessionInfo,
-    SessionPhase, SessionSetup, SessionSink, SessionTransport, SessionUiState, Transition,
-    TunnelState, TunnelStatus,
+    frame::encode as encode_frame, transition, OutputBatch, OutputBatcher, OutputCredit,
+    OutputPipeline, ReadGate, ReplayRing, SessionActor, SessionChannel, SessionCommand,
+    SessionEvent, SessionExit, SessionInfo, SessionPhase, SessionSetup, SessionSink,
+    SessionTransport, SessionUiState, Transition, TunnelState, TunnelStatus,
 };
 pub use ssh::{
-    tier_of, AlgorithmGroup, AlgorithmSelection, AlgorithmTier, AuthMethod, AuthOutcome,
-    ChannelEvent, ConnectParams, HandshakePhase, HostKeyDecision, HostKeyPrompt, HostKeyRequest,
-    HostKeyStatus, InteractivePrompt, KeyCandidate, NegotiatedAlgorithms, PromptItem,
-    PromptRequest, RecordedKey, SshChannel, SshTransport,
+    list_keys, tier_of, AlgorithmGroup, AlgorithmSelection, AlgorithmTier, AnswerFuture,
+    AuthMethod, AuthOutcome, ChannelEvent, ConnectParams, HandshakePhase, HostKeyDecision,
+    HostKeyDecisionFuture, HostKeyPrompt, HostKeyRequest, HostKeyStatus, InteractivePrompt,
+    KeyCandidate, NegotiatedAlgorithms, PromptItem, PromptRequest, RecordedKey, SshChannel,
+    SshTransport,
 };

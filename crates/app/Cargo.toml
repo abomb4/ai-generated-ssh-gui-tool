@@ -21,7 +21,9 @@ custom-protocol = ["tauri/custom-protocol"]
 [dependencies]
 lithterm-core = { path = "../core" }
 tauri = { version = "2.12", features = [] }
+tokio.workspace = true
 serde.workspace = true
+serde_json.workspace = true
 ts-rs.workspace = true
 tracing.workspace = true
 tracing-subscriber = { version = "0.3", features = ["fmt", "std"] }

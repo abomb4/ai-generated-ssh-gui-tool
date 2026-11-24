@@ -8,6 +8,7 @@ pub mod app;
 pub mod conn;
 pub mod cred;
 pub mod pref;
+pub mod session;
 
 pub use app::{app_info, AppInfo};
 pub use pref::pref_snapshot;

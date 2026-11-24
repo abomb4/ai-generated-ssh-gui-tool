@@ -9,6 +9,7 @@
 pub mod actor;
 pub mod batcher;
 pub mod credit;
+pub mod frame;
 pub mod info;
 pub mod phase;
 pub mod pipeline;

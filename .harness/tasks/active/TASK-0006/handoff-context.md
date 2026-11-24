@@ -5,7 +5,7 @@
 
 ## 1 一句话现状
 
-S3 的前三块（会话状态机、SSH 传输与三类认证、输出批次与背压与原文环）已完成并过离线校验门，S3-04 的三块（连接有效值解析、输出流水线、会话任务）也已落地；核心层 167 条与宿主层 16 条用例、`clippy -D warnings` 全绿；只剩宿主层命令与事件（`ipc/session.rs`），再往后才会在界面上看得出来。
+S3-01 至 S3-04 全部关单：会话状态机、SSH 传输与三类认证、输出批次与背压与原文环、连接有效值解析、输出流水线、会话任务、帧编码与宿主层 12 条命令 / 4 个事件；核心层 169 条与宿主层 25 条用例、`clippy -D warnings` 全绿。下一步 S3-05 终端视图，这是第一个可人工验证的节点。
 
 ## 2 上游与依据
 
@@ -34,7 +34,9 @@ S3 的前三块（会话状态机、SSH 传输与三类认证、输出批次与�
 | 连接有效值：连接覆盖 → 全局 → 内置默认，越界夹取，编码只认 UTF-8 | `crates/core/src/config/effective.rs` | 单测 6 条 |
 | 输出流水线：原文环 → 聚合器 → 待发队列，4MB 停读、2MB 在途、ack 回收 | `crates/core/src/session/pipeline.rs` | 单测 8 条 |
 | 会话任务：命令邮箱、三路 `select`、相位推进、登录后命令、关闭顺序 | `crates/core/src/session/actor.rs` | 单测 5 条（替身传输） |
-| 校验门 | — | `cargo test -p lithterm-core` 167 条、`-p lithterm-app` 16 条；`clippy -j 1 -D warnings`；`fmt --check` 无差异 |
+| 输出帧：10 字节小端头（版本、标志、序号、长度） | `crates/core/src/session/frame.rs` | 单测 2 条 |
+| 宿主层：会话表、12 条命令、4 个事件、每会话一个 Channel、质询一次消费 | `crates/app/src/ipc/session.rs` | 单测 9 条 |
+| 校验门 | — | `cargo test -p lithterm-core` 169 条、`-p lithterm-app` 25 条；`clippy -j 1 -D warnings`；`fmt --check` 无差异 |
 
 ## 4 已写但未验证
 
@@ -51,9 +53,9 @@ S3 的前三块（会话状态机、SSH 传输与三类认证、输出批次与�
 
 ## 6 下一步（具体到动作）
 
-1. `crates/app/src/ipc/session.rs`：实现 `session_open`、`session_close`、`session_reconnect`、`session_list`、`session_send_text`、`session_resize`、`term_input`、`term_ack`、`session_auth_reply`、`session_hostkey_reply`、`session_cancel` 与会话事件（`session:state`、`session:exit`、`session:auth-prompt`、`session:hostkey-prompt`）；`session_open` 只返回参数类错误，握手与认证结果经事件推进相位。`SessionActor` 已在核心层就绪：宿主实现 `SessionSink`（发事件 + 写 Channel）与 `InteractivePrompt`/`HostKeyPrompt`（发提示事件 + oneshot 等应答），用 `SessionManager` 管会话表与命令邮箱。
-2. 会话任务装配：每会话一个任务串行处理命令邮箱，内部组合 `SshTransport`（建连、认证、PTY）、`OutputBatcher`（成批）、`OutputCredit`（4MB/2MB 与 ack 结算）、`ReplayRing`（原文环），关闭顺序为「通道 → 连接」。
-3. 之后 S3-05 终端视图（这一步才会在界面上看得出来），最后 S3-06 连真实 sshd 验收。
+1. `web/src/shell/terminal/**`：装配 xterm 与 fit/search/unicode11 插件，按 10 字节帧头解析 Channel 帧、128KB 一批写入、`requestAnimationFrame` 里发累计 `term_ack`；`onData` 直接发 `term_input`；`ResizeObserver` → 80ms 去抖 → `session_resize`。
+2. 四态覆盖层与重连入口：`failed` 与 `remote-abnormal` 显示只读说明卡；`session.reconnect` 走 `session_reconnect`；`remote-normal` 直接关标签。
+3. 标签与会话视图先按固定单 `group` 承载，多分屏留到后续切片；之后 S3-06 连真实 sshd 验收。
 
 ## 7 跨任务遗留（不在 S3 范围，勿丢）
 
@@ -62,6 +64,8 @@ S3 的前三块（会话状态机、SSH 传输与三类认证、输出批次与�
 3. `devUrl` 已移除、窗口由宿主在页面加载完成时显示、`AppError` 可选文本字段改 `Box<str>` —— S1 的三处实现偏离，已记但未回写 ARCH/DD 的对应条款。
 4. 编码首版仅 UTF-8：OWNER 2026-11-24 决定 GBK 与编码切换延后，核心层不建独立解码器、原始字节直通前端；DD 4.1.1 的编码条款与 `term.encoding` 的取值校验需在下次文档变更时同步。
 5. Windows 私钥 ACL 未检查：Unix 已检查组与其他位；Windows 只确认文件可读并记一条 debug 日志。OWNER 2026-11-24 决定接受「少提醒」，按「改设计 + 登记限制」处理，DD 4.1.2 的 ACL 条款待同批同步。
+6. S3-04 未覆盖、需后续子任务承接的三项：①临时目标入口（`conn_quick`，`session_open` 目前只认连接库标识）；②保活与 `suspect` 标记（4.1.1 第 6 条，尚无看门狗任务）；③隧道绑定与 `tunnel:state`（CMP-009）。三项都不阻塞 S3-05 的终端视图。
+7. 宿主层事件载荷尚未导出 TS 类型（`StatePayload` 等只派生 `Serialize`），随 S3-05 前端契约一起补 `#[derive(TS)]` 与 `export_bindings` 测试。
 
 ## 8 环境与命令口径（踩过的坑）
 

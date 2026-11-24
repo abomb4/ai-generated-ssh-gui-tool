@@ -4,12 +4,15 @@
 
 ## 1 状态摘要
 
-- 当前子任务：TASK-0006/S3-04（会话命令与事件、固定单 `group` 承载）——会话任务已落地，剩宿主层命令与事件
+- 当前子任务：TASK-0006/S3-05（终端视图、四态覆盖层、重连入口）——S3-04 已关单
+- 下一步：前端 `web/src/shell/terminal/**` 装配 xterm、消费 Channel 帧、输入与 ack；这是第一个可人工验证的节点
 - 已完成并验证：会话相位状态机、`SessionInfo`、四态映射与非法迁移拒绝；SSH 传输与三类认证（`ssh/**` 六个文件，42 条用例）；输出批次、ack 背压与 4MB 原文环（19 条用例）；连接有效值解析（6 条用例）；输出流水线（8 条用例）
 - 已写未验证：无
 - 下一步：写 `crates/app/src/ipc/session.rs` 的会话命令与事件，把 `SshTransport`、`OutputPipeline` 组装成每会话一个任务
 
 ## 2 日志
+
+- [2026-11-24 21:40] [S3] [code-generator-rust] 动作：落 S3-04 后半（宿主层命令与事件）并关单；结果：①新增 `ipc/session.rs`——会话表（`s-0001` 递增、快照索引）、12 条命令（open/reconnect/close/cancel/list/send_text/resize/set_encoding/auth_reply/hostkey_reply/term_input/term_ack）、4 个事件（state/exit/hostkey-prompt/auth-prompt），输出经每会话一个 `Channel`；②主机密钥与质询用「发事件 + oneshot」承接，应答按质询标识一次性消费，超时或重复应答报错；③认证按连接配置取凭据（密码取 `CredentialKind::Password`，公钥优先用有效值里的路径、否则取 `~/.ssh` 首个候选），`known_hosts` 固定 `~/.ssh/known_hosts`；④新增核心层 `session/frame.rs`，帧头 10 字节小端（版本、标志、序号、长度）并有 2 条用例；⑤用例：宿主层 9 条（标识分配、登记/移除、两类质询一次性消费、未知质询、状态载荷序列化、端口夹取、缺失会话），核心层 2 条；宿主层 25 条、核心层 169 条全绿，clippy 与 fmt 无差异；⑥本子任务的边界：临时目标入口（`conn_quick`）、保活、隧道不在本单，已在交接摘要登记；下一步 S3-05 终端视图
 
 - [2026-11-24 20:30] [S3] [code-generator-rust] 动作：落 S3-04 主体前半（核心层会话任务）；结果：①新增 `session/actor.rs`——`SessionCommand`（输入、文本、改尺寸、ack、关闭）走邮箱串行处理，`select` 三路等通道事件、邮箱与 16ms 冲刷定时，读闸门同时受 ack 与待发队列约束；②把传输与通道各抽一层 trait（`SessionTransport`/`SessionChannel`），便于用替身做确定性测试，真实实现 `impl SessionTransport for SshTransport` 落在 `ssh/transport.rs`，russh 类型仍不出 ssh 目录；③连接阶段失败统一收敛 `failed` + `exit=error`，就绪后 EOF/Close 判 `remote-normal`、通道失效判 `remote-abnormal`、写失败同样判异常；关闭顺序为「发完余批 → 关通道 → 断连接 → 发事件」；④5 条用例覆盖完整相位序列、建连失败、登录后命令与输入写入、写失败收敛、事件路由与原文环；核心层 167 条全绿，clippy 与 fmt 无差异；下一步：宿主层 `ipc/session.rs` 的命令、事件与 Channel 输出
 

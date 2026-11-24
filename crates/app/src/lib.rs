@@ -48,6 +48,7 @@ pub struct HostState {
     prefs: PrefsSnapshot,
     config: Arc<ConfigStore>,
     credentials: Arc<CredentialService>,
+    sessions: Arc<ipc::session::SessionManager>,
 }
 
 impl HostState {
@@ -63,6 +64,7 @@ impl HostState {
             prefs,
             config,
             credentials,
+            sessions: Arc::new(ipc::session::SessionManager::new()),
         }
     }
 
@@ -84,6 +86,16 @@ impl HostState {
     /// 凭据服务
     pub fn credentials(&self) -> &CredentialService {
         &self.credentials
+    }
+
+    /// 会话表
+    pub fn sessions(&self) -> &ipc::session::SessionManager {
+        &self.sessions
+    }
+
+    /// 会话表的共享句柄，供会话任务结束时注销自身。
+    pub fn sessions_handle(&self) -> &Arc<ipc::session::SessionManager> {
+        &self.sessions
     }
 }
 
@@ -196,7 +208,19 @@ pub fn run(args: Vec<OsString>) -> Result<(), AppError> {
             ipc::conn::group_move,
             ipc::cred::cred_store,
             ipc::cred::cred_delete,
-            ipc::cred::cred_exists
+            ipc::cred::cred_exists,
+            ipc::session::session_open,
+            ipc::session::session_reconnect,
+            ipc::session::session_close,
+            ipc::session::session_cancel,
+            ipc::session::session_list,
+            ipc::session::session_send_text,
+            ipc::session::session_resize,
+            ipc::session::session_set_encoding,
+            ipc::session::session_auth_reply,
+            ipc::session::session_hostkey_reply,
+            ipc::session::term_input,
+            ipc::session::term_ack
         ])
         .run(tauri::generate_context!())
         .map_err(|error| {
