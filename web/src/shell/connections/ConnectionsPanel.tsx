@@ -17,6 +17,7 @@ import {
 } from '../../ipc/gateway';
 import { t } from '../../locales';
 import { useConnectionsStore } from '../../stores/connections';
+import { useSessionsStore } from '../../stores/sessions';
 import { useToastStore } from '../../stores/toasts';
 import type { ConnectionView } from '../../types/generated/ConnectionView';
 import type { Group } from '../../types/generated/Group';
@@ -177,7 +178,7 @@ export function ConnectionsPanel(): JSX.Element {
         setSelected(row.id);
       }}
       onDoubleClick={() => {
-        setEditor({ kind: 'edit', id: row.id });
+        useSessionsStore.getState().open(row.id, row.name);
       }}
       onContextMenu={(event) => {
         openMenu(event, { kind: 'conn', row });

@@ -5,7 +5,7 @@
 
 ## 1 一句话现状
 
-S3-01 至 S3-04 全部关单：会话状态机、SSH 传输与三类认证、输出批次与背压与原文环、连接有效值解析、输出流水线、会话任务、帧编码与宿主层 12 条命令 / 4 个事件；核心层 169 条与宿主层 25 条用例、`clippy -D warnings` 全绿。下一步 S3-05 终端视图，这是第一个可人工验证的节点。
+S3-01 至 S3-05 全部完成：后端从会话状态机到 12 条会话命令 / 4 个事件，前端从 xterm 装配、帧解析、ack 节流到标签条与四态覆盖层都已就位；核心层 169 条、宿主层 25 条、前端 36 条用例与 clippy/eslint/构建/体积门禁全绿。**现在可以人工验证**：构建前端 → 启动应用 → 建连接存密码 → 双击连接。
 
 ## 2 上游与依据
 
@@ -36,7 +36,8 @@ S3-01 至 S3-04 全部关单：会话状态机、SSH 传输与三类认证、输
 | 会话任务：命令邮箱、三路 `select`、相位推进、登录后命令、关闭顺序 | `crates/core/src/session/actor.rs` | 单测 5 条（替身传输） |
 | 输出帧：10 字节小端头（版本、标志、序号、长度） | `crates/core/src/session/frame.rs` | 单测 2 条 |
 | 宿主层：会话表、12 条命令、4 个事件、每会话一个 Channel、质询一次消费 | `crates/app/src/ipc/session.rs` | 单测 9 条 |
-| 校验门 | — | `cargo test -p lithterm-core` 169 条、`-p lithterm-app` 25 条；`clippy -j 1 -D warnings`；`fmt --check` 无差异 |
+| 前端：帧解析、ack 节流、xterm 装配、标签条、四态覆盖层 | `web/src/shell/terminal/**`、`SessionsPane.tsx`、`stores/sessions.ts` | 单测 10 条；tsc/eslint/build/check:size 全过 |
+| 校验门 | — | `cargo test -p lithterm-core` 169 条、`-p lithterm-app` 25 条、`vitest` 36 条；`clippy -j 1 -D warnings`；`fmt --check`；`eslint`；`check:size` 189.9KB/500KB |
 
 ## 4 已写但未验证
 
@@ -53,9 +54,9 @@ S3-01 至 S3-04 全部关单：会话状态机、SSH 传输与三类认证、输
 
 ## 6 下一步（具体到动作）
 
-1. `web/src/shell/terminal/**`：装配 xterm 与 fit/search/unicode11 插件，按 10 字节帧头解析 Channel 帧、128KB 一批写入、`requestAnimationFrame` 里发累计 `term_ack`；`onData` 直接发 `term_input`；`ResizeObserver` → 80ms 去抖 → `session_resize`。
-2. 四态覆盖层与重连入口：`failed` 与 `remote-abnormal` 显示只读说明卡；`session.reconnect` 走 `session_reconnect`；`remote-normal` 直接关标签。
-3. 标签与会话视图先按固定单 `group` 承载，多分屏留到后续切片；之后 S3-06 连真实 sshd 验收。
+1. 人工验证（S3-05 判据）：`pnpm --dir web build` → 启动应用 → 新建连接并保存密码 → 双击连接 → 看到 shell 输出并可输入；再验证关标签、改窗口尺寸、错误主机名报 `E-NET-003`。
+2. 验证通过后进 S3-06：连真实 sshd 跑通正常结束（`exit` 命令）与异常断开（断网/杀 sshd）两条路径，确认 `exit=remote-normal` 关标签、`remote-abnormal` 保留标签并显示覆盖层。
+3. 随后补两处占位：主机密钥正式对话框（4.3.6）与 `session.reconnect` 的标签右键入口；保活、临时目标、隧道仍留后续子任务。
 
 ## 7 跨任务遗留（不在 S3 范围，勿丢）
 
@@ -65,7 +66,10 @@ S3-01 至 S3-04 全部关单：会话状态机、SSH 传输与三类认证、输
 4. 编码首版仅 UTF-8：OWNER 2026-11-24 决定 GBK 与编码切换延后，核心层不建独立解码器、原始字节直通前端；DD 4.1.1 的编码条款与 `term.encoding` 的取值校验需在下次文档变更时同步。
 5. Windows 私钥 ACL 未检查：Unix 已检查组与其他位；Windows 只确认文件可读并记一条 debug 日志。OWNER 2026-11-24 决定接受「少提醒」，按「改设计 + 登记限制」处理，DD 4.1.2 的 ACL 条款待同批同步。
 6. S3-04 未覆盖、需后续子任务承接的三项：①临时目标入口（`conn_quick`，`session_open` 目前只认连接库标识）；②保活与 `suspect` 标记（4.1.1 第 6 条，尚无看门狗任务）；③隧道绑定与 `tunnel:state`（CMP-009）。三项都不阻塞 S3-05 的终端视图。
-7. 宿主层事件载荷尚未导出 TS 类型（`StatePayload` 等只派生 `Serialize`），随 S3-05 前端契约一起补 `#[derive(TS)]` 与 `export_bindings` 测试。
+7. 宿主层事件载荷尚未导出 TS 类型（`StatePayload` 等只派生 `Serialize`），前端 `ipc/session.ts` 手写了同名接口；等 4.3.6 的对话框任务一并补 `#[derive(TS)]` 与 `export_bindings` 测试。
+8. 主机密钥与质询暂用 `window.confirm` / `window.prompt` 承接（`web/src/shell/terminal/prompts.ts` 已标注占位），正式对话框、记住选项与「移除旧记录」归 4.3.6。
+9. 连接清单双击语义从「打开编辑器」改为「打开会话」，编辑器改走右键菜单；与 S2 实现不同，是有意调整。
+10. 终端主题与字号取固定值，偏好接入归 S9；`session.reconnect` 的标签右键入口尚未接，覆盖层只提示去菜单。
 
 ## 8 环境与命令口径（踩过的坑）
 

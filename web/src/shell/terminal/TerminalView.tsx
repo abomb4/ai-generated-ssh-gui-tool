@@ -1,0 +1,215 @@
+// 终端视图：通道消费、输入、尺寸与四态覆盖层。
+// Ref: TASK-0006 / DD-0001 4.3.3
+//
+// 装配：xterm + fit/search/unicode11；输出按帧解析后写入，写完在动画帧里发累计 ack；
+// 输入直发 `term_input`；尺寸变化 80ms 去抖后 `session_resize`。
+
+import { Channel } from '@tauri-apps/api/core';
+import { useEffect, useRef, useState } from 'react';
+import type { JSX } from 'react';
+
+import { describeError } from '../../ipc/errors';
+import {
+  onSessionExit,
+  onSessionState,
+  sessionClose,
+  sessionOpen,
+  sessionResize,
+  termAck,
+  termInput,
+} from '../../ipc/session';
+import type { SessionPhase } from '../../ipc/session';
+import { useSessionsStore } from '../../stores/sessions';
+import { t } from '../../locales';
+import { AckTracker } from './ack';
+import { parseFrames } from './frame';
+import { createTerminal } from './instance';
+
+/** 尺寸去抖间隔。 */
+const RESIZE_DEBOUNCE_MS = 80;
+
+interface TerminalViewProps {
+  readonly tabKey: string;
+  readonly connId: string;
+}
+
+export function TerminalView({ tabKey, connId }: TerminalViewProps): JSX.Element {
+  const hostRef = useRef<HTMLDivElement | null>(null);
+  const [phase, setPhase] = useState<SessionPhase>('resolving');
+  const [notice, setNotice] = useState<string | null>(null);
+
+  useEffect(() => {
+    const host = hostRef.current;
+    if (host === null) {
+      return;
+    }
+
+    const bundle = createTerminal(host);
+    const tracker = new AckTracker();
+    const channel = new Channel<number[]>();
+    let sessionId: string | null = null;
+    let rest: Uint8Array<ArrayBufferLike> = new Uint8Array(0);
+    let ackFrame: number | null = null;
+    let resizeTimer: ReturnType<typeof setTimeout> | null = null;
+    let disposed = false;
+    let stopState: (() => void) | null = null;
+    let stopExit: (() => void) | null = null;
+
+    const scheduleAck = (): void => {
+      if (ackFrame !== null || sessionId === null) {
+        return;
+      }
+      ackFrame = requestAnimationFrame(() => {
+        ackFrame = null;
+        const point = tracker.take();
+        if (point === null || sessionId === null) {
+          return;
+        }
+        void termAck(sessionId, point.seq, point.bytes).catch(() => {
+          // ack 失败不阻断消费，后端超时后会停读
+        });
+      });
+    };
+
+    channel.onmessage = (message: number[]) => {
+      const chunk = new Uint8Array(message);
+      const merged = new Uint8Array(rest.byteLength + chunk.byteLength);
+      merged.set(rest);
+      merged.set(chunk, rest.byteLength);
+
+      const parsed = parseFrames(merged);
+      rest = parsed.rest;
+      for (const frame of parsed.frames) {
+        const size = frame.payload.byteLength;
+        tracker.enqueue(frame.seq, size);
+        bundle.terminal.write(frame.payload, () => {
+          tracker.written(frame.seq, size);
+          scheduleAck();
+        });
+      }
+      if (parsed.dropped > 0) {
+        console.warn(`[term] 丢弃 ${parsed.dropped} 个异常帧`);
+      }
+    };
+
+    const inputDisposable = bundle.terminal.onData((data) => {
+      if (sessionId === null) {
+        return;
+      }
+      const bytes = Array.from(new TextEncoder().encode(data));
+      void termInput(sessionId, bytes).catch((error: unknown) => {
+        setNotice(describeError(error, t));
+      });
+    });
+
+    const observer = new ResizeObserver(() => {
+      if (resizeTimer !== null) {
+        clearTimeout(resizeTimer);
+      }
+      resizeTimer = setTimeout(() => {
+        resizeTimer = null;
+        bundle.fit.fit();
+        if (sessionId === null) {
+          return;
+        }
+        const cols = Math.max(1, bundle.terminal.cols);
+        const rows = Math.max(1, bundle.terminal.rows);
+        void sessionResize(sessionId, cols, rows).catch(() => {
+          // 尺寸下发失败不阻断输入输出，下次变化会重试
+        });
+      }, RESIZE_DEBOUNCE_MS);
+    });
+    observer.observe(host);
+
+    void (async () => {
+      stopState = await onSessionState((event) => {
+        if (event.session_id !== sessionId) {
+          return;
+        }
+        setPhase(event.phase);
+        if (event.error !== null) {
+          setNotice(event.error.message);
+        }
+      });
+      stopExit = await onSessionExit((event) => {
+        if (event.session_id !== sessionId) {
+          return;
+        }
+        setNotice(event.reason === '' ? null : event.reason);
+      });
+
+      try {
+        const cols = Math.max(1, bundle.terminal.cols);
+        const rows = Math.max(1, bundle.terminal.rows);
+        const opened = await sessionOpen(connId, cols, rows, channel);
+        if (disposed) {
+          void sessionClose(opened);
+          return;
+        }
+        sessionId = opened;
+        useSessionsStore.getState().attach(tabKey, opened);
+      } catch (error: unknown) {
+        setPhase('failed');
+        setNotice(describeError(error, t));
+        useSessionsStore.getState().fail(tabKey, describeError(error, t));
+      }
+    })();
+
+    return () => {
+      disposed = true;
+      if (ackFrame !== null) {
+        cancelAnimationFrame(ackFrame);
+      }
+      if (resizeTimer !== null) {
+        clearTimeout(resizeTimer);
+      }
+      observer.disconnect();
+      inputDisposable.dispose();
+      stopState?.();
+      stopExit?.();
+      if (sessionId !== null) {
+        void sessionClose(sessionId);
+      }
+      bundle.dispose();
+    };
+    // 一个标签固定对应一条连接；重连由标签右键菜单重挂视图。
+  }, [connId, tabKey]);
+
+  const overlay = phase === 'failed' || phase === 'closed';
+
+  return (
+    <div className="term-host">
+      <div className="term-surface" ref={hostRef} />
+      {overlay ? (
+        <div className="term-overlay" role="status">
+          <p className="term-overlay-title">
+            {phase === 'failed' ? t('session.failed') : t('session.closed')}
+          </p>
+          {notice === null ? null : <p className="term-overlay-text">{notice}</p>}
+          <p className="term-overlay-hint">{t('session.reconnectHint')}</p>
+        </div>
+      ) : null}
+      <span className="term-status">{phaseLabel(phase)}</span>
+    </div>
+  );
+}
+
+function phaseLabel(phase: SessionPhase): string {
+  switch (phase) {
+    case 'resolving':
+    case 'tcp':
+    case 'handshake':
+    case 'auth':
+    case 'pty':
+      return t('session.connecting');
+    case 'ready':
+      return t('session.connected');
+    case 'closing':
+    case 'closed':
+      return t('session.disconnected');
+    case 'failed':
+      return t('session.failed');
+    default:
+      return '';
+  }
+}

@@ -4,13 +4,16 @@
 
 ## 1 状态摘要
 
-- 当前子任务：TASK-0006/S3-05（终端视图、四态覆盖层、重连入口）——S3-04 已关单
-- 下一步：前端 `web/src/shell/terminal/**` 装配 xterm、消费 Channel 帧、输入与 ack；这是第一个可人工验证的节点
+- 当前子任务：TASK-0006/S3-05（终端视图、四态覆盖层、重连入口）——代码完成，等 OWNER 真机人工验证
+- 人工验证步骤：`pnpm --dir web build` → 启动应用 → 新建连接并保存密码 → 双击连接看终端输出
+- 下一步：S3-06 连真实 sshd 验收（含断线/重连语义），完成后 S3 关单
 - 已完成并验证：会话相位状态机、`SessionInfo`、四态映射与非法迁移拒绝；SSH 传输与三类认证（`ssh/**` 六个文件，42 条用例）；输出批次、ack 背压与 4MB 原文环（19 条用例）；连接有效值解析（6 条用例）；输出流水线（8 条用例）
 - 已写未验证：无
 - 下一步：写 `crates/app/src/ipc/session.rs` 的会话命令与事件，把 `SshTransport`、`OutputPipeline` 组装成每会话一个任务
 
 ## 2 日志
+
+- [2026-11-24 22:30] [S3] [code-generator-ui] 动作：落 S3-05 终端视图；结果：①装 `@xterm/xterm 6` 与 fit/search/unicode11 三个 addon（用项目锁定的 pnpm 10.34.9，锁文件保持不变）；②`ipc/session.ts` 暴露 12 条命令与 4 个事件订阅，载荷按 Rust 侧 snake_case 原样对接；③`terminal/frame.ts` 解析 10 字节小端帧头，错版本/超长帧丢弃计数，`ack.ts` 按动画帧发累计位点、待写超 1MB 停发，各有单测；④`terminal/instance.ts` 装配 xterm（fixed 主题与字号，偏好接入留 S9），`TerminalView.tsx` 完成帧消费→写入→ack、`onData` 直发 `term_input`、`ResizeObserver` 80ms 去抖发 `session_resize`、失败与结束显示只读覆盖层；⑤`stores/sessions.ts` 管标签与事件回填，`SessionsPane` 做固定单分屏的标签条，双击连接改为打开会话（编辑器走右键菜单）；⑥主机密钥与质询暂用 `window.confirm`/`window.prompt` 承接，正式对话框归 4.3.6；⑦校验门：`tsc --noEmit` 通过、`vitest` 36 条（新增 frame 5 条与 ack 5 条）、`eslint` 0 error、`vite build` 成功（gzip 189.9KB，预算 500KB）；下一步：OWNER 真机人工验证，随后 S3-06
 
 - [2026-11-24 21:40] [S3] [code-generator-rust] 动作：落 S3-04 后半（宿主层命令与事件）并关单；结果：①新增 `ipc/session.rs`——会话表（`s-0001` 递增、快照索引）、12 条命令（open/reconnect/close/cancel/list/send_text/resize/set_encoding/auth_reply/hostkey_reply/term_input/term_ack）、4 个事件（state/exit/hostkey-prompt/auth-prompt），输出经每会话一个 `Channel`；②主机密钥与质询用「发事件 + oneshot」承接，应答按质询标识一次性消费，超时或重复应答报错；③认证按连接配置取凭据（密码取 `CredentialKind::Password`，公钥优先用有效值里的路径、否则取 `~/.ssh` 首个候选），`known_hosts` 固定 `~/.ssh/known_hosts`；④新增核心层 `session/frame.rs`，帧头 10 字节小端（版本、标志、序号、长度）并有 2 条用例；⑤用例：宿主层 9 条（标识分配、登记/移除、两类质询一次性消费、未知质询、状态载荷序列化、端口夹取、缺失会话），核心层 2 条；宿主层 25 条、核心层 169 条全绿，clippy 与 fmt 无差异；⑥本子任务的边界：临时目标入口（`conn_quick`）、保活、隧道不在本单，已在交接摘要登记；下一步 S3-05 终端视图
 

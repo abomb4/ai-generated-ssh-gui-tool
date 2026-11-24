@@ -1,13 +1,16 @@
 // 应用外壳：菜单栏、左侧面板与窗格区、状态栏。
-// Ref: TASK-0004 / DD-0001 4.3.1「应用外壳与状态切片」、TASK-0005 连接清单
+// Ref: TASK-0004 / DD-0001 4.3.1「应用外壳与状态切片」、TASK-0005 连接清单、TASK-0006 会话窗格
 
+import { useEffect } from 'react';
 import type { JSX } from 'react';
 
-import { t } from '../locales';
 import type { AppInfo } from '../types/generated/AppInfo';
+import { initSessionEvents } from '../stores/sessions';
 import { ConnectionsPanel } from './connections/ConnectionsPanel';
 import { MenuBar } from './MenuBar';
+import { SessionsPane } from './SessionsPane';
 import { StatusBar } from './StatusBar';
+import { initSessionPrompts } from './terminal/prompts';
 import { Toasts } from './Toasts';
 
 interface ShellProps {
@@ -15,14 +18,36 @@ interface ShellProps {
 }
 
 export function Shell({ info }: ShellProps): JSX.Element {
+  useEffect(() => {
+    let disposeEvents: (() => void) | null = null;
+    let disposePrompts: (() => void) | null = null;
+    let cancelled = false;
+
+    void (async () => {
+      const events = await initSessionEvents();
+      const prompts = await initSessionPrompts();
+      if (cancelled) {
+        events();
+        prompts();
+        return;
+      }
+      disposeEvents = events;
+      disposePrompts = prompts;
+    })();
+
+    return () => {
+      cancelled = true;
+      disposeEvents?.();
+      disposePrompts?.();
+    };
+  }, []);
+
   return (
     <div className="shell">
       <MenuBar />
       <div className="shell-body">
         <ConnectionsPanel />
-        <main className="workspace">
-          <p className="workspace-empty">{t('shell.empty')}</p>
-        </main>
+        <SessionsPane />
       </div>
       <StatusBar info={info} />
       <Toasts />
