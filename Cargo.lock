@@ -2470,11 +2470,14 @@ dependencies = [
  "tauri-build",
  "tauri-plugin-clipboard-manager",
  "tempfile",
+ "thiserror 2.0.21",
  "time",
  "tokio",
  "tracing",
  "tracing-subscriber",
  "ts-rs",
+ "webview2-com",
+ "windows-core",
  "windows-sys 0.59.0",
 ]
 

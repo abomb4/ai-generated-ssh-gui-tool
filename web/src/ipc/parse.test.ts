@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   parseAppInfo,
+  parseAppMem,
   parseConnection,
   parseConnectionViews,
   parsePrefsSnapshot,
@@ -44,6 +45,42 @@ describe('parseAppInfo', () => {
 
   it('shouldThrowWhenPayloadIsNotObject', () => {
     expect(() => parseAppInfo('ok')).toThrow(TypeError);
+  });
+});
+
+const APP_MEM = {
+  status: 'ok',
+  platform_supported: true,
+  self_bytes: 43_000_000,
+  webview_bytes: 210_000_000,
+  total_bytes: 253_000_000,
+  process_count: 3,
+  sampled_at_ms: 1_764_000_000_000,
+};
+
+describe('parseAppMem', () => {
+  it('shouldKeepAllFieldsWhenPayloadIsValid', () => {
+    expect(parseAppMem(APP_MEM)).toEqual(APP_MEM);
+  });
+
+  it('shouldThrowWhenFieldIsMissing', () => {
+    const broken: Record<string, unknown> = { ...APP_MEM };
+    delete broken.total_bytes;
+    expect(() => parseAppMem(broken)).toThrow(TypeError);
+  });
+
+  it('shouldThrowWhenStatusIsUnknown', () => {
+    expect(() => parseAppMem({ ...APP_MEM, status: 'pending' })).toThrow(TypeError);
+  });
+
+  it('shouldThrowWhenNumberIsNotFinite', () => {
+    expect(() => parseAppMem({ ...APP_MEM, self_bytes: Number.POSITIVE_INFINITY })).toThrow(
+      TypeError,
+    );
+  });
+
+  it('shouldThrowWhenPayloadIsNotObject', () => {
+    expect(() => parseAppMem('ok')).toThrow(TypeError);
   });
 });
 

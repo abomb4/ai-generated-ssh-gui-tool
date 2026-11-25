@@ -1,5 +1,5 @@
 // 边界校验：把 IPC 返回的 unknown 收窄成内部类型。
-// Ref: TASK-0004 / TASK-0003 ARCH-0001 8.3「类型契约」、.harness/standards/js-ts.md
+// Ref: TASK-0004、TASK-0014 / FR-059、FR-060、API-116、ARCH-0001 8.3「类型契约」、.harness/standards/js-ts.md
 //
 // 类型只存在于编译期，跨进程回来的 JSON 必须先运行时校验再当内部类型使用。
 
@@ -11,6 +11,7 @@ import type { ConnectionOverrides } from '../types/generated/ConnectionOverrides
 import type { ConnectionView } from '../types/generated/ConnectionView';
 import type { Group } from '../types/generated/Group';
 import type { HostKeyPolicy } from '../types/generated/HostKeyPolicy';
+import type { MemorySnapshot } from '../types/generated/MemorySnapshot';
 import type { TunnelRule } from '../types/generated/TunnelRule';
 import type { EffectivePrefs } from '../types/generated/EffectivePrefs';
 import type { PrefValue } from '../types/generated/PrefValue';
@@ -46,6 +47,24 @@ function asNumber(value: unknown, where: string): number {
     throw new TypeError(`${where} 必须是有限数字`);
   }
   return value;
+}
+
+/** 校验 `app:mem` 载荷；字段缺失、状态非法或数字非有限时抛 `TypeError`。 */
+export function parseAppMem(value: unknown): MemorySnapshot {
+  const record = asRecord(value, 'app:mem');
+  const status = asString(record.status, 'app:mem.status');
+  if (status !== 'ok' && status !== 'failed' && status !== 'unsupported') {
+    throw new TypeError(`app:mem.status 取值非法：${status}`);
+  }
+  return {
+    status,
+    platform_supported: asBoolean(record.platform_supported, 'app:mem.platform_supported'),
+    self_bytes: asNumber(record.self_bytes, 'app:mem.self_bytes'),
+    webview_bytes: asNumber(record.webview_bytes, 'app:mem.webview_bytes'),
+    total_bytes: asNumber(record.total_bytes, 'app:mem.total_bytes'),
+    process_count: asNumber(record.process_count, 'app:mem.process_count'),
+    sampled_at_ms: asNumber(record.sampled_at_ms, 'app:mem.sampled_at_ms'),
+  };
 }
 
 function asPrefValue(value: unknown, where: string): PrefValue {

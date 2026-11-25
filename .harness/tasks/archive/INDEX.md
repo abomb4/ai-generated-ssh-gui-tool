@@ -13,3 +13,6 @@
 | TASK-0008 | 实现计划与进度跟踪：PL-0001 与 104 模板 | 2026-11-25 | `tasks/archive/TASK-0008/` | 无（口径已写入 SDLC 与 task-coordinator 技能） |
 | TASK-0009 | AI 临时文件使用规范与安全清理脚本 | 2026-11-25 | `tasks/archive/TASK-0009/` | 无（口径已写入规范与 README） |
 | TASK-0010 | 任务归档流程脚本化 | 2026-11-25 | `tasks/archive/TASK-0010/` | 无（待沉淀） |
+| TASK-0011 | 需求变更：状态栏展示本程序内存占用（三平台设计、Windows 先实现） | 2026-11-25 | `tasks/archive/TASK-0011/` | 待沉淀（S2 设计验证后抽取） |
+| TASK-0012 | S2 架构设计增量：状态栏总内存的三平台归属与降级 | 2026-11-25 | `tasks/archive/TASK-0012/` | 无（待沉淀） |
+| TASK-0013 | S2 实现设计增量：状态栏总内存（Windows 实现与双平台预留） | 2026-11-25 | `tasks/archive/TASK-0013/` | 无（待沉淀） |

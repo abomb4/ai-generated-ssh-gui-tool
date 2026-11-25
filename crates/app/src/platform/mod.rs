@@ -2,6 +2,7 @@
 //!
 //! Ref: TASK-0004 / ARCH-0001 4.1「数据目录与便携模式」、FR-053
 
+pub mod memory;
 pub mod paths;
 pub mod theme;
 

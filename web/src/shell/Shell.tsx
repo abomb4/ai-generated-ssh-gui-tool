@@ -5,6 +5,7 @@ import { useEffect } from 'react';
 import type { JSX } from 'react';
 
 import type { AppInfo } from '../types/generated/AppInfo';
+import { initMemEvents } from '../stores/mem';
 import { initSessionEvents } from '../stores/sessions';
 import { ConnectionsPanel } from './connections/ConnectionsPanel';
 import { LayoutView } from './layout/LayoutView';
@@ -23,24 +24,29 @@ export function Shell({ info }: ShellProps): JSX.Element {
   useEffect(() => {
     let disposeEvents: (() => void) | null = null;
     let disposePrompts: (() => void) | null = null;
+    let disposeMem: (() => void) | null = null;
     let cancelled = false;
 
     void (async () => {
       const events = await initSessionEvents();
       const prompts = await initSessionPrompts();
+      const mem = await initMemEvents();
       if (cancelled) {
         events();
         prompts();
+        mem();
         return;
       }
       disposeEvents = events;
       disposePrompts = prompts;
+      disposeMem = mem;
     })();
 
     return () => {
       cancelled = true;
       disposeEvents?.();
       disposePrompts?.();
+      disposeMem?.();
     };
   }, []);
 

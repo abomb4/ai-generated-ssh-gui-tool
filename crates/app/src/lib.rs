@@ -1,6 +1,6 @@
 //! 宿主层装配：启动序列、状态注入与 Tauri 运行时。
 //!
-//! Ref: TASK-0004 / DD-0001 4.2「宿主层」、ARCH-0001 4.3「实例模型与配置隔离」
+//! Ref: TASK-0004、TASK-0014 / FR-059、FR-060、DD-0001 4.2「宿主层」、ARCH-0001 4.3「实例模型与配置隔离」
 
 pub mod diag;
 pub mod ipc;
@@ -190,6 +190,7 @@ pub fn run(args: Vec<OsString>) -> Result<(), AppError> {
                 Arc::new(credentials),
             ));
             app.manage(instance);
+            platform::memory::start(app.handle().clone());
             window::schedule_failsafe_show(app.handle().clone());
             Ok(())
         })

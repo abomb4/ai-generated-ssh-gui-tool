@@ -1,6 +1,6 @@
 /*
  * 外壳骨架：菜单栏、窗格区、状态栏三段。
- * Ref: TASK-0004 / DD-0001 4.3.1「应用外壳与状态切片」、4.3.5「状态栏」
+ * Ref: TASK-0004、TASK-0014 / FR-059、FR-060、DD-0001 4.3.1「应用外壳与状态切片」、4.3.5「状态栏」
  *
  * 工具栏与三块面板随 S7 接入，本切片只保留三段结构与空状态。
  */
@@ -69,6 +69,15 @@
   color: var(--fg-2);
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.status-item--stale {
+  opacity: 0.55;
+}
+
+/* 末项是总内存：不参与收缩，长数据目录只压缩前面的字段 */
+.status-item:last-child {
+  flex-shrink: 0;
 }
 
 .fatal {

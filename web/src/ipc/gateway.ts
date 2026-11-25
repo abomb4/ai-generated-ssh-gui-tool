@@ -1,5 +1,5 @@
 // 命令网关：唯一的 IPC 入口，调用后立即做边界校验。
-// Ref: TASK-0004、TASK-0006 / FR-014、FR-015、DD-0001 5.4 API-114、5.1「跨层命令」
+// Ref: TASK-0004、TASK-0006、TASK-0014 / FR-014、FR-015、FR-059、FR-060、DD-0001 5.1、5.2 API-114、API-116
 //
 // 命令名与 Rust 侧的 `#[tauri::command]` 一一对应；入参键用 camelCase，
 // Tauri 会映射到 Rust 的 snake_case 参数。
@@ -11,6 +11,7 @@ import type { Channel } from '@tauri-apps/api/core';
 import type { AuthPayload } from '../types/generated/AuthPayload';
 import type { ExitPayload } from '../types/generated/ExitPayload';
 import type { HostKeyPayload } from '../types/generated/HostKeyPayload';
+import type { MemorySnapshot } from '../types/generated/MemorySnapshot';
 import type { SessionInfo } from '../types/generated/SessionInfo';
 import type { StatePayload } from '../types/generated/StatePayload';
 
@@ -22,6 +23,7 @@ import type { CredentialKind } from '../types/generated/CredentialKind';
 import type { PrefsSnapshot } from '../types/generated/PrefsSnapshot';
 import {
   parseAppInfo,
+  parseAppMem,
   parseConfigSnapshot,
   parseConnection,
   parseConnectionViews,
@@ -320,5 +322,12 @@ export function onHostKeyPrompt(
 export function onAuthPrompt(handler: (payload: AuthPromptPayload) => void): Promise<() => void> {
   return listen<unknown>('session:auth-prompt', (event) => {
     handler(parseAuthPrompt(event.payload));
+  });
+}
+
+/** 订阅 `app:mem`，载荷先校验再交给界面。 */
+export function onAppMem(handler: (payload: MemorySnapshot) => void): Promise<() => void> {
+  return listen<unknown>('app:mem', (event) => {
+    handler(parseAppMem(event.payload));
   });
 }
