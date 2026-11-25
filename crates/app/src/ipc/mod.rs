@@ -7,6 +7,7 @@
 pub mod app;
 pub mod conn;
 pub mod cred;
+pub mod dialog;
 pub mod pref;
 pub mod session;
 

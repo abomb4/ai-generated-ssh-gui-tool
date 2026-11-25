@@ -15,7 +15,7 @@ use std::sync::Arc;
 
 use lithterm_core::{AppError, ConfigStore, CredentialService, ErrorCode, PrefsSnapshot};
 use serde::Serialize;
-use tauri::Manager;
+use tauri::{Manager, WindowEvent};
 use ts_rs::TS;
 
 /// 路径令牌：数据目录、缓存目录、钥匙串服务名统一用它（DD-0001 2.1）
@@ -176,6 +176,11 @@ pub fn run(args: Vec<OsString>) -> Result<(), AppError> {
     tauri::Builder::default()
         // 终端复制/粘贴走原生剪贴板：WebView2 的 navigator.clipboard 会弹站点权限提示
         .plugin(tauri_plugin_clipboard_manager::init())
+        .on_window_event(|window, event| {
+            if matches!(event, WindowEvent::Destroyed) {
+                ipc::dialog::on_window_destroyed(window.app_handle(), window.label());
+            }
+        })
         .setup(move |app| {
             let window = window::create_main(app, &paths.webview_dir, paths.portable)?;
             let system_dark = platform::theme::is_dark(&window);
@@ -189,6 +194,7 @@ pub fn run(args: Vec<OsString>) -> Result<(), AppError> {
                 Arc::new(config),
                 Arc::new(credentials),
             ));
+            app.manage(ipc::dialog::DialogRegistry::default());
             app.manage(instance);
             platform::memory::start(app.handle().clone());
             window::schedule_failsafe_show(app.handle().clone());
@@ -223,7 +229,10 @@ pub fn run(args: Vec<OsString>) -> Result<(), AppError> {
             ipc::session::session_auth_reply,
             ipc::session::session_hostkey_reply,
             ipc::session::term_input,
-            ipc::session::term_ack
+            ipc::session::term_ack,
+            ipc::dialog::dialog_open,
+            ipc::dialog::dialog_answer,
+            ipc::dialog::dialog_current
         ])
         .run(tauri::generate_context!())
         .map_err(|error| {

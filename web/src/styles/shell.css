@@ -626,6 +626,37 @@
   line-height: 1.6;
 }
 
+/* 确认子窗口存活期间盖在父窗口上的透明遮罩，拦截指针交互（DD-0001 4.3.1） */
+.confirm-blocker {
+  position: fixed;
+  inset: 0;
+  z-index: 960;
+}
+
+/* 确认子窗口的页面内容：无遮罩，标题、正文与按钮纵向排布 */
+.confirm-window {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  height: 100vh;
+  padding: var(--sp-4);
+  background: var(--bg-1);
+}
+
+.confirm-title {
+  margin: 0;
+  font-size: var(--fs-ui);
+  font-weight: 600;
+  color: var(--fg);
+}
+
+.confirm-actions {
+  margin-top: auto;
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--sp-2);
+}
+
 /* 隧道规则表 */
 .rules {
   border: var(--bd-w) solid var(--bd);

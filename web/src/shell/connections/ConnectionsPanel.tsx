@@ -23,7 +23,7 @@ import type { MenuEntry } from '../menu/menu';
 import { useToastStore } from '../../stores/toasts';
 import type { ConnectionView } from '../../types/generated/ConnectionView';
 import type { Group } from '../../types/generated/Group';
-import { ConfirmDialog } from '../ui/ConfirmDialog';
+import { confirmThen } from '../ui/confirm-window';
 import { ConnectionEditor } from './ConnectionEditor';
 import type { EditorTarget } from './ConnectionEditor';
 import { GroupNameDialog } from './GroupNameDialog';
@@ -38,13 +38,6 @@ type MenuTarget =
 type GroupDialogState =
   | { readonly mode: 'create'; readonly parentId: string | null }
   | { readonly mode: 'rename'; readonly group: Group };
-
-interface Confirmation {
-  readonly title: string;
-  readonly message: string;
-  readonly confirmText: string;
-  readonly action: () => Promise<void>;
-}
 
 export function ConnectionsPanel(): JSX.Element {
   const groups = useConnectionsStore((state) => state.groups);
@@ -62,7 +55,6 @@ export function ConnectionsPanel(): JSX.Element {
   const [selected, setSelected] = useState<string | null>(null);
   const [editor, setEditor] = useState<EditorTarget | null>(null);
   const [groupDialog, setGroupDialog] = useState<GroupDialogState | null>(null);
-  const [confirmation, setConfirmation] = useState<Confirmation | null>(null);
   const openContextMenu = useMenuStore((state) => state.openMenu);
 
   const searching = query.trim() !== '';
@@ -107,27 +99,39 @@ export function ConnectionsPanel(): JSX.Element {
   };
 
   const removeConnection = (row: ConnectionView): void => {
-    setConfirmation({
-      title: t('dialog.delete.title'),
-      message: `${row.name}：${t('dialog.delete.message')}`,
-      confirmText: t('common.delete'),
-      action: async () => {
+    void confirmThen(
+      {
+        title: t('dialog.delete.title'),
+        message: `${row.name}：${t('dialog.delete.message')}`,
+        confirmText: t('common.delete'),
+        cancelText: t('common.cancel'),
+      },
+      async () => {
         await connDelete(row.id, true);
         await afterMutation(t('toast.deleted'));
       },
-    });
+      (cause: unknown) => {
+        pushToast(describeError(cause, t));
+      },
+    );
   };
 
   const removeGroup = (group: Group): void => {
-    setConfirmation({
-      title: t('dialog.deleteGroup.title'),
-      message: `${group.name}：${t('dialog.deleteGroup.message')}`,
-      confirmText: t('common.delete'),
-      action: async () => {
+    void confirmThen(
+      {
+        title: t('dialog.deleteGroup.title'),
+        message: `${group.name}：${t('dialog.deleteGroup.message')}`,
+        confirmText: t('common.delete'),
+        cancelText: t('common.cancel'),
+      },
+      async () => {
         await groupDelete(group.id);
         await afterMutation(t('toast.deleted'));
       },
-    });
+      (cause: unknown) => {
+        pushToast(describeError(cause, t));
+      },
+    );
   };
 
   const submitGroupName = async (name: string): Promise<void> => {
@@ -404,21 +408,6 @@ export function ConnectionsPanel(): JSX.Element {
             setGroupDialog(null);
           }}
           onSubmit={submitGroupName}
-        />
-      ) : null}
-
-      {confirmation !== null ? (
-        <ConfirmDialog
-          title={confirmation.title}
-          message={confirmation.message}
-          confirmText={confirmation.confirmText}
-          onCancel={() => {
-            setConfirmation(null);
-          }}
-          onConfirm={async () => {
-            await confirmation.action();
-            setConfirmation(null);
-          }}
         />
       ) : null}
     </section>

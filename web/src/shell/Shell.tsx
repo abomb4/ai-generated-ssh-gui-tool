@@ -7,6 +7,7 @@ import type { JSX } from 'react';
 import type { AppInfo } from '../types/generated/AppInfo';
 import { initMemEvents } from '../stores/mem';
 import { initSessionEvents } from '../stores/sessions';
+import { isConfirmBlocked, useConfirmBlockStore } from '../stores/confirm';
 import { ConnectionsPanel } from './connections/ConnectionsPanel';
 import { LayoutView } from './layout/LayoutView';
 import { ContextMenu } from './menu/ContextMenu';
@@ -18,6 +19,15 @@ import { WindowCloseGuard } from './WindowCloseGuard';
 
 interface ShellProps {
   readonly info: AppInfo | null;
+}
+
+/** 确认子窗口存活期间的透明遮罩：拦截父窗口的指针交互，配合子窗口形成模态语义。 */
+function ConfirmBlocker(): JSX.Element | null {
+  const blocked = useConfirmBlockStore(isConfirmBlocked);
+  if (!blocked) {
+    return null;
+  }
+  return <div className="confirm-blocker" />;
 }
 
 export function Shell({ info }: ShellProps): JSX.Element {
@@ -60,6 +70,7 @@ export function Shell({ info }: ShellProps): JSX.Element {
       <StatusBar info={info} />
       <ContextMenu />
       <WindowCloseGuard />
+      <ConfirmBlocker />
       <Toasts />
     </div>
   );

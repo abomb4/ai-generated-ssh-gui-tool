@@ -1,8 +1,8 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "LithTerm 主窗口的最小权限集：窗口显示与标题、终端复制粘贴用的剪贴板读写；不开通用 shell、通用文件系统、任意 URL 打开与窗口状态",
-  "windows": ["main"],
+  "description": "LithTerm 主窗口与确认子窗口的最小权限集：窗口显示与标题、终端复制粘贴用的剪贴板读写；确认子窗口（confirm-*）只开事件与核心默认能力；不开通用 shell、通用文件系统、任意 URL 打开与窗口状态",
+  "windows": ["main", "confirm-*"],
   "permissions": [
     "core:default",
     "core:window:allow-show",

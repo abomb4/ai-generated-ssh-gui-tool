@@ -14,7 +14,7 @@ import type { SplitSide } from '../../stores/layout';
 import { shouldConfirmGroupClose } from '../close-guard';
 import { useMenuStore } from '../menu/menu';
 import type { MenuEntry } from '../menu/menu';
-import { ConfirmDialog } from '../ui/ConfirmDialog';
+import { openConfirm } from '../ui/confirm-window';
 import { insertionIndex, TAB_DRAG_TYPE } from './drop';
 
 /** 可重连的相位：异常断开或失败后保留标签，由菜单重建。 */
@@ -71,7 +71,6 @@ export function TabStrip({
 
   const stripRef = useRef<HTMLDivElement | null>(null);
   const [editingKey, setEditingKey] = useState<string | null>(null);
-  const [confirmClose, setConfirmClose] = useState(false);
 
   const tabMidpoints = (): number[] => {
     const strip = stripRef.current;
@@ -118,11 +117,23 @@ export function TabStrip({
   };
 
   const requestCloseGroup = (): void => {
-    if (shouldConfirmGroupClose(tabs.length)) {
-      setConfirmClose(true);
+    if (!shouldConfirmGroupClose(tabs.length)) {
+      closeGroup(groupId);
       return;
     }
-    closeGroup(groupId);
+    void requestGroupCloseConfirm();
+  };
+
+  const requestGroupCloseConfirm = async (): Promise<void> => {
+    const confirmed = await openConfirm({
+      title: t('split.close.title'),
+      message: t('split.close.confirm'),
+      confirmText: t('common.close'),
+      cancelText: t('common.cancel'),
+    });
+    if (confirmed) {
+      closeGroup(groupId);
+    }
   };
 
   const showTabMenu = (event: MouseEvent, tab: SessionTab): void => {
@@ -298,20 +309,6 @@ export function TabStrip({
           </button>
         </div>
       </div>
-      {confirmClose ? (
-        <ConfirmDialog
-          title={t('split.close.title')}
-          message={t('split.close.confirm')}
-          confirmText={t('common.close')}
-          onCancel={() => {
-            setConfirmClose(false);
-          }}
-          onConfirm={async () => {
-            setConfirmClose(false);
-            closeGroup(groupId);
-          }}
-        />
-      ) : null}
     </>
   );
 }

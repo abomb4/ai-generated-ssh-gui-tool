@@ -9,8 +9,10 @@
 use std::time::Duration;
 
 use lithterm_core::{AppError, ErrorCode};
-use tauri::webview::PageLoadEvent;
+use tauri::webview::{PageLoadEvent, PageLoadPayload};
 use tauri::{App, AppHandle, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
+
+use crate::ipc::dialog::{confirm_height, ConfirmRequest};
 
 /// 主窗口标识；能力文件的 `windows` 字段与之一致。
 pub const MAIN_WINDOW_LABEL: &str = "main";
@@ -29,6 +31,16 @@ const MIN_WIDTH: f64 = 900.0;
 const MIN_HEIGHT: f64 = 560.0;
 /// 兜底显示延迟
 const FAILSAFE_DELAY: Duration = Duration::from_secs(3);
+/// 确认子窗口标题
+const CONFIRM_TITLE: &str = "LithTerm";
+/// 确认子窗口宽度（DD-0001 4.3.1）
+pub const CONFIRM_WIDTH: f64 = 380.0;
+/// 确认子窗口低档高度
+pub const CONFIRM_HEIGHT_SHORT: f64 = 160.0;
+/// 确认子窗口高档高度
+pub const CONFIRM_HEIGHT_TALL: f64 = 240.0;
+/// 确认子窗口加载的页面地址，前端按该哈希只渲染确认内容
+const CONFIRM_URL: &str = "index.html#/dialog-confirm";
 
 /// 创建主窗口。
 pub fn create_main(
@@ -100,5 +112,57 @@ pub fn schedule_failsafe_show(app: AppHandle) {
 fn show(window: &WebviewWindow) {
     if let Err(error) = window.show() {
         tracing::error!(%error, "显示主窗口失败");
+    }
+}
+
+/// 创建确认子窗口：无边框、置顶、不进任务栏，居中于父窗口。
+/// 三平台都设置 `parent`（Windows 为 owner，macOS 为子窗口，Linux 为 transient），
+/// 保证子窗口恒在父窗口之上；父窗口的交互阻塞由前端透明遮罩实现（DD-0001 4.3.1）。
+pub fn create_confirm_window(app: &AppHandle, request: &ConfirmRequest) -> Result<(), AppError> {
+    let parent = app.get_webview_window(&request.parent_label);
+    let Some(parent) = parent else {
+        let detail = format!("确认子窗口的父窗口不存在：{}", request.parent_label);
+        return Err(AppError::new(ErrorCode::IpcInvalidArgument).with_detail(detail));
+    };
+    let height = confirm_height(&request.payload.message);
+    let url = WebviewUrl::App(CONFIRM_URL.into());
+    let builder = WebviewWindowBuilder::new(app, request.payload.request_id.clone(), url)
+        .title(CONFIRM_TITLE)
+        .inner_size(CONFIRM_WIDTH, height)
+        .decorations(false)
+        .resizable(false)
+        .always_on_top(true)
+        .skip_taskbar(true)
+        .visible(false)
+        .on_page_load(show_when_loaded);
+    let builder = match (parent.outer_position(), parent.outer_size()) {
+        (Ok(position), Ok(size)) => {
+            let x = f64::from(position.x) + (f64::from(size.width) - CONFIRM_WIDTH) / 2.0;
+            let y = f64::from(position.y) + (f64::from(size.height) - height) / 2.0;
+            builder.position(x, y)
+        }
+        _ => builder,
+    };
+    let builder = match builder.parent(&parent) {
+        Ok(builder) => builder,
+        Err(error) => {
+            let detail = format!("确认子窗口设置父窗口失败：{error}");
+            return Err(AppError::new(ErrorCode::IpcInvalidArgument).with_detail(detail));
+        }
+    };
+    builder.build().map_err(|error| {
+        let detail = format!("确认子窗口创建失败：{error}");
+        AppError::new(ErrorCode::IpcInvalidArgument).with_detail(detail)
+    })?;
+    Ok(())
+}
+
+/// 页面加载完成后显示窗口；隐藏窗口里 rAF 与定时器被冻结，只能由该事件驱动。
+fn show_when_loaded(webview: WebviewWindow, payload: PageLoadPayload<'_>) {
+    if payload.event() != PageLoadEvent::Finished {
+        return;
+    }
+    if let Err(error) = webview.show() {
+        tracing::error!(%error, "确认子窗口页面加载完成后显示失败");
     }
 }

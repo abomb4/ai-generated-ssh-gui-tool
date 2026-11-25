@@ -8,6 +8,9 @@ import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import type { Channel } from '@tauri-apps/api/core';
 
+import type { ConfirmAnswer } from '../types/generated/ConfirmAnswer';
+import type { ConfirmPayload } from '../types/generated/ConfirmPayload';
+
 import type { AuthPayload } from '../types/generated/AuthPayload';
 import type { ExitPayload } from '../types/generated/ExitPayload';
 import type { HostKeyPayload } from '../types/generated/HostKeyPayload';
@@ -330,4 +333,71 @@ export function onAppMem(handler: (payload: MemorySnapshot) => void): Promise<()
   return listen<unknown>('app:mem', (event) => {
     handler(parseAppMem(event.payload));
   });
+}
+
+// ---------- 确认对话框子窗口（API-118、API-119） ----------
+
+/** `dialog:answer.result` 的确认取值。 */
+export const ANSWER_CONFIRMED = 'confirmed';
+/** `dialog:answer.result` 的取消取值。 */
+export const ANSWER_CANCELLED = 'cancelled';
+
+/** API-118 的入参：确认子窗口的文案。 */
+export interface ConfirmInput {
+  readonly title: string;
+  readonly message: string;
+  readonly confirmText: string;
+  readonly cancelText: string;
+}
+
+/** API-118：打开确认子窗口，返回请求标识；父窗口已有未应答子窗口时按序排队。 */
+export async function dialogOpen(input: ConfirmInput): Promise<string> {
+  const requestId = await invoke<unknown>('dialog_open', {
+    title: input.title,
+    message: input.message,
+    confirmText: input.confirmText,
+    cancelText: input.cancelText,
+  });
+  if (typeof requestId !== 'string') {
+    throw new TypeError('dialog_open 必须返回请求标识');
+  }
+  return requestId;
+}
+
+/** 校验并返回 `dialog:answer` 载荷。 */
+export function parseDialogAnswer(value: unknown): ConfirmAnswer {
+  const record = asRecord(value, 'dialog:answer');
+  asString(record, 'request_id', 'dialog:answer');
+  const result = asString(record, 'result', 'dialog:answer');
+  const known = result === ANSWER_CONFIRMED || result === ANSWER_CANCELLED;
+  if (!known) {
+    throw new TypeError('dialog:answer.result 取值非法');
+  }
+  return value as ConfirmAnswer;
+}
+
+/** 订阅 `dialog:answer`，载荷先校验再交给界面。 */
+export function onDialogAnswer(
+  handler: (payload: ConfirmAnswer) => void,
+): Promise<() => void> {
+  return listen<unknown>('dialog:answer', (event) => {
+    handler(parseDialogAnswer(event.payload));
+  });
+}
+
+/** 子窗口取回本窗口的确认载荷；非确认子窗口调用会收到参数错误。 */
+export async function dialogCurrent(): Promise<ConfirmPayload> {
+  const payload = await invoke<unknown>('dialog_current');
+  const record = asRecord(payload, 'dialog_current');
+  asString(record, 'request_id', 'dialog_current');
+  asString(record, 'title', 'dialog_current');
+  asString(record, 'message', 'dialog_current');
+  asString(record, 'confirm_text', 'dialog_current');
+  asString(record, 'cancel_text', 'dialog_current');
+  return payload as ConfirmPayload;
+}
+
+/** 子窗口提交用户应答；宿主随后销毁子窗口并推进队列。 */
+export async function dialogAnswer(requestId: string, confirmed: boolean): Promise<void> {
+  await invoke('dialog_answer', { requestId, confirmed });
 }
