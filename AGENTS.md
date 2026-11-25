@@ -20,7 +20,7 @@ AI 在本仓库工作的**唯一入口**。规范优先于习惯；与用户当�
 6. **代码有法**：S3 按 `.harness/workflow/coding.md` 执行。规范分两层——`standards/_common.md` 是语言无关的通用要求，`standards/<语言>.md` 只做落地与特化，**语言规范不得放宽通用条款**；不符合规范视为未完成。
 7. **编号交给脚本**：标题**禁止手写编号**，也禁止手改已生成的编号。写完一律运行 `python .harness/scripts/markdown-number-fix.py <文件>`。同理，引用章节用标题名或 ID，**禁止「第 N 节」**这类硬引用。
 8. **改完自检**：改动 `.harness` 任何资产后运行 `python .harness/scripts/harness-check.py`，有 error 先修资产再继续。
-9. **文档合规**：需求 / 设计文档放在 `docs/`，文件名带两位数字前缀（`01-requirements.md`），编号只表示软件工程阶段顺序，规则见 `docs/README.md`。写完必须运行 `python .harness/scripts/doc-lint.py <文档...>`；请求 G1 / G2 前用 `--gate`，**0 error 才能请用户确认**。它按模板校验章节、表格列、ID 体系、追溯链与模糊表述——模板即 schema，不需要另维护规则清单。
+9. **文档合规**：需求 / 设计 / 实现计划文档放在 `docs/`，文件名带两位数字前缀（`01-requirements.md`），编号只表示软件工程阶段顺序，规则见 `docs/README.md`。写完必须运行 `python .harness/scripts/doc-lint.py <文档...>`；请求 G1 / G2 前用 `--gate`，**0 error 才能请用户确认**。它按模板校验章节、表格列、ID 体系、追溯链与模糊表述——模板即 schema，不需要另维护规则清单。
 10. **拷问需求**：需求分析必须追问到无歧义（每条关键需求至少 3 轮），不接受模糊答复，不自行假设。
 11. **最小范围**：不擅自扩大改动；不确定就记入「待确认问题」并询问用户，不自行假设。
 12. **换行交给 git，不要手工处理**：文本一律 **LF**，只有 Windows 专用脚本（`.ps1` / `.bat` / `.cmd`）用 CRLF，由 `.gitattributes` 在 add / checkout 时强制。**不必检查、也不必转换工作区换行**——即使某个脚本把文件写成了 CRLF，提交进仓库的仍是 LF，检出时自动还原。新增扩展名时在 `.gitattributes` 补一行即可。
@@ -30,7 +30,7 @@ AI 在本仓库工作的**唯一入口**。规范优先于习惯；与用户当�
 
 | 路径 | 内容 |
 | --- | --- |
-| `docs/` | 项目级正式文档：需求、架构、模块设计；命名与编号见 `docs/README.md` |
+| `docs/` | 项目级正式文档：需求、架构、实现设计、实现计划；命名与编号见 `docs/README.md` |
 | `.harness/manifest.json` | 机器可读的资产清单与阶段定义 |
 | `.harness/workflow/` | 阶段门禁、编码流程、任务接手协议、角色定义 |
 | `.harness/standards/` | 通用与分语言代码规范 |

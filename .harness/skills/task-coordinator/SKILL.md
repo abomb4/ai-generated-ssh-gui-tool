@@ -49,6 +49,7 @@ allowed-tools:
 5. 用 `templates/203-work-log.md` 建日志，写第一条接手记录。
 6. 仅当子任务需独立交接、含 3 个以上可独立验收产物、或产物超过 3 个文件时，才建 `<子任务ID>/` 子目录并复用对应模板。
 7. 在 `tasks/INDEX.md` 登记新任务。
+8. 在 `docs/04-implementation-plan.md` 的「交付单元」登记：开工的单元从「待开始」移入「进行中」并填本任务编号；临时任务新增一个单元行并取未占用的单元编号；未开始单元不预填任务编号。
 
 ### 4.3 执行中
 
@@ -60,9 +61,10 @@ allowed-tools:
 
 1. 判断关单条件：文档类任务看对应门禁（G1 / G2）已由 `OWNER` 确认；编码任务看模块测试通过且自查完成；评审任务看 G4 通过、blocking 数为 0。
 2. `task.md` 的 `status` 置 `archived`、`stage` 停在完成阶段，在变更记录写明移交去向；S2 及以后的内容不得留在已关单的任务卡里。
-3. 整个任务目录移到 `tasks/archive/<TASK-ID>/`。
-4. 从 `tasks/INDEX.md` 移除，登记到 `tasks/archive/INDEX.md`。
-5. 有可复用结论时调用 `knowledge-curator` 抽取经验；无新结论不强行造条目。
+3. 把 `docs/04-implementation-plan.md` 中对应单元置「已完成」并补验证证据与遗留；临时任务建的单元同样处理。
+4. 整个任务目录移到 `tasks/archive/<TASK-ID>/`。
+5. 从 `tasks/INDEX.md` 移除，登记到 `tasks/archive/INDEX.md`。
+6. 有可复用结论时调用 `knowledge-curator` 抽取经验；无新结论不强行造条目。
 
 ## 5 输出
 

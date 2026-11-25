@@ -12,7 +12,7 @@
 4. 匹配到任务后，按以下顺序读该任务目录：
    1. `handoff-context.md` —— 先读这个，拿到现状与下一步；
    2. `task.md` —— 原始诉求、验收标准与「任务分解」一节，找到第一个未完成且依赖已满足的子任务；
-   3. `docs/01-requirements.md` / `docs/02-architecture-design.md` / `docs/03-module-design-*.md` —— 项目级正式文档在仓库根 `docs/`，只读到当前阶段为止；
+   3. `docs/01-requirements.md` / `docs/02-architecture-design.md` / `docs/03-implementation-design.md` —— 项目级正式文档在仓库根 `docs/`，只读到当前阶段为止；进度与剩余单元看 `docs/04-implementation-plan.md`；
    4. `work-log.md` —— 只读**最前面若干条**（最新记录写在最前），了解最近动作。
 5. 若任务目录下存在 `<子任务ID>/` 子目录，说明该子任务需独立交接：按同样顺序读子目录内的 `task.md` 与 `work-log.md`。
 6. 若需要领域背景，再按 `knowledge/INDEX.md` 定向读取条目。

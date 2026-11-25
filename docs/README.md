@@ -22,6 +22,7 @@
 | 01 | 需求 | `01-requirements.md` |
 | 02 | 架构 | `02-architecture-design.md` |
 | 03 | 实现设计 | `03-implementation-design.md` |
+| 04 | 实现计划与进度 | `04-implementation-plan.md` |
 
 规则：
 
@@ -30,6 +31,7 @@
 3. **编号不复用**。删除的文档其编号作废。
 4. `README.md` 不带编号，它不是交付物，只用于说明约定。
 5. 文档标题编号（`## 1`、`## 2`）由 `markdown-number-fix.py` 生成，与文件名编号无关，禁止手写。
+6. 实现计划（`04`）是**活文档**：`status` 固定为 `living`，随单元开工与关单更新，不要求 `confirmed`，不进 G1 / G2 门禁；结构性调整才升版本号。
 
 ## 2 文档清单
 
@@ -38,6 +40,7 @@
 | 01 | `01-requirements.md` | S1 | G1 | confirmed | `101-requirements.md` | REQ-0001 |
 | 02 | `02-architecture-design.md` | S2 | G2 | review | `102-architecture-design.md` | ARCH-0001 |
 | 03 | `03-implementation-design.md` | S2 | G2 | review | `103-implementation-design.md` | DD-0001 |
+| 04 | `04-implementation-plan.md` | S3 | 无（活文档） | living | `104-implementation-plan.md` | PL-0001 |
 
 > 新增文档必须在此表登记，否则接手时无法发现。
 
@@ -48,6 +51,7 @@
 - 任务区 `.harness/tasks/active/<TASK-ID>/` 只放 `task.md`、`handoff-context.md`、`work-log.md` 与 `review.md`。
 - 需求与设计改动走文档版本号：`version` +0.1、`status` 退回 `review`、重走对应门禁，并在文档的变更记录写明原因与受影响的 ID。
 - 一个任务可以同时关联多份项目文档，关联关系记在文档 frontmatter 的 `related_tasks`，不在任务卡里复制文档内容。
+- 任务开工与关单时同步 `04-implementation-plan.md` 的交付单元：计划只记结果（做没做完、证据是什么），过程留在任务的工作日志。
 
 ## 4 校验
 

@@ -5,7 +5,7 @@
     "name": "Lithium Terminal",
     "short_name": "LithTerm",
     "purpose": "跨平台桌面 SSH 终端客户端：连接管理、隧道、SFTP、多标签分屏、命令面板、主题定制，内存与启动开销显著低于 Electron 方案",
-    "stage": "s2-design",
+    "stage": "s3-coding",
     "languages": [
       "java",
       "cpp",
@@ -252,6 +252,7 @@
     "requirements": ".harness/templates/101-requirements.md",
     "architecture_design": ".harness/templates/102-architecture-design.md",
     "implementation_design": ".harness/templates/103-implementation-design.md",
+    "implementation_plan": ".harness/templates/104-implementation-plan.md",
     "task": ".harness/templates/201-task.md",
     "handoff_context": ".harness/templates/202-handoff-context.md",
     "work_log": ".harness/templates/203-work-log.md",
@@ -309,6 +310,8 @@
     "requirements_doc": "REQ-0001",
     "architecture_doc": "ARCH-0001",
     "implementation_doc": "DD-0001",
+    "plan_doc": "PL-0001",
+    "plan_unit": "PU-001",
     "review_doc": "RV-0001",
     "functional_requirement": "FR-001",
     "nonfunctional_requirement": "NFR-001",
@@ -331,6 +334,7 @@
       "draft",
       "review",
       "confirmed",
+      "living",
       "archived"
     ],
     "task": [
@@ -364,14 +368,16 @@
     "numbering": {
       "01": "需求",
       "02": "架构设计",
-      "03": "实现设计（默认一份；超大切片按语义后缀拆分）"
+      "03": "实现设计（默认一份；超大切片按语义后缀拆分）",
+      "04": "实现计划与进度跟踪（活文档，status 为 living）"
     },
     "rules": [
       "编号由阶段决定，新增文档取当前阶段编号，同阶段多份用语义后缀区分",
       "已发布文档的编号不重排，插入新阶段时取未占用数字",
       "编号不复用，删除文档的编号作废",
       "README.md 不带编号，它不是交付物",
-      "新增文档必须登记到 docs/README.md 的文档清单表"
+      "新增文档必须登记到 docs/README.md 的文档清单表",
+      "实现计划是活文档：status 为 living，随单元开工与关单更新，不要求 confirmed，不进 G1 / G2 门禁"
     ]
   }
 }

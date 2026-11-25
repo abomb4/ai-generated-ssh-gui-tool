@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""校验正式的「需求 / 设计」文档是否符合模板结构与追溯要求。
+"""校验正式的「需求 / 设计 / 实现计划」文档是否符合模板结构与追溯要求。
 
 模板即 schema：章节清单与表格列直接从 templates/10x-*.md 推导，不另建配置，
 因此模板一改，校验规则自动跟着改，不存在第二份事实源。
@@ -46,7 +46,11 @@ TEMPLATE_BY_KIND = {
     ('requirements', None): '101-requirements.md',
     ('design', 'architecture'): '102-architecture-design.md',
     ('design', 'implementation'): '103-implementation-design.md',
+    ('plan', None): '104-implementation-plan.md',
 }
+
+# 无门禁的文档类型：活文档随任务开工与关单更新，不要求 status=confirmed
+UNGATED_KINDS = {('plan', None)}
 
 # 每种文档里「哪些章节定义 ID」。键按章节标题前缀匹配，值为 (前缀, 位数)
 ID_SECTIONS = {
@@ -68,6 +72,9 @@ ID_SECTIONS = {
         '接口契约': ('API', 3),
         '测试要点': ('TP', 3),
     },
+    ('plan', None): {
+        '交付单元': ('PU', 3),
+    },
 }
 
 # ID 前缀归属的文档类型，用于判断跨文档引用是否可解析
@@ -77,6 +84,7 @@ PREFIX_HOME = {
     'CMP': 'architecture', 'IF': 'architecture', 'ADR': 'architecture', 'T': 'architecture',
     'API': 'implementation', 'DD': 'implementation', 'TP': 'implementation',
     'REQ': 'requirements', 'ARCH': 'architecture',
+    'PL': 'plan', 'PU': 'plan',
 }
 
 # 模板写明「可整节删除」的章节：不出现不算缺，出现则必须填内容
@@ -94,6 +102,7 @@ RECOMMENDED_FIELDS = {
     'design': ('doc_id', 'doc_type', 'stage', 'status', 'stakeholder', 'version', 'updated', 'based_on', 'confirmed_by'),
     'implementation': ('doc_id', 'doc_type', 'design_level', 'stage', 'status', 'stakeholder',
                        'version', 'updated', 'based_on', 'confirmed_by'),
+    'plan': ('doc_id', 'doc_type', 'stage', 'status', 'stakeholder', 'version', 'updated', 'based_on'),
 }
 
 PLACEHOLDER_PATTERNS = [
@@ -333,6 +342,8 @@ class DocLinter:
         return kind
 
     def _load_template(self):
+        if not self.kind:
+            return Section(0, '', 0)
         name = TEMPLATE_BY_KIND[self.kind]
         text = (TEMPLATES / name).read_text(encoding='utf-8')
         _, body, start = split_frontmatter(text)
@@ -522,6 +533,8 @@ class DocLinter:
 
     def check_gate_status(self):
         if not self.gate:
+            return
+        if self.kind in UNGATED_KINDS:
             return
         status = self.meta.get('status', '')
         if status != 'confirmed':
