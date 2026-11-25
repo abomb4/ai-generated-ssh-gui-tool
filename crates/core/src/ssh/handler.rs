@@ -1,6 +1,6 @@
 //! russh 客户端回调（CMP-008）。
 //!
-//! Ref: DD-0001 4.1.2「主机密钥」第 2 条、「边界与错误」
+//! Ref: TASK-0006 / FR-010、DD-0001 4.1.2「主机密钥」第 2 条、「边界与错误」
 //!
 //! 本模块只做三件事：把服务端公钥交给 `known_hosts::check` 判定、把需要用户确认的
 //! 情形交回引擎等待应答、把协商结果与失败原因写进握手状态。russh 的类型不外传。
@@ -10,6 +10,7 @@ use std::future::Future;
 use std::path::PathBuf;
 use std::pin::Pin;
 use std::sync::Arc;
+use std::time::Duration;
 
 use russh::client;
 use russh::keys::{HashAlg, PublicKeyOrCertificate};
@@ -131,6 +132,7 @@ pub struct ClientHandler {
     known_hosts_path: PathBuf,
     policy: HostKeyPolicy,
     prompt: Option<Arc<dyn HostKeyPrompt>>,
+    prompt_timeout: Duration,
     phase: watch::Sender<HandshakePhase>,
 }
 
@@ -144,6 +146,7 @@ impl ClientHandler {
         known_hosts_path: PathBuf,
         policy: HostKeyPolicy,
         prompt: Option<Arc<dyn HostKeyPrompt>>,
+        prompt_timeout: Duration,
     ) -> (Self, watch::Receiver<HandshakePhase>) {
         let (phase, receiver) = watch::channel(HandshakePhase::Pending);
         let handler = Self {
@@ -152,6 +155,7 @@ impl ClientHandler {
             known_hosts_path,
             policy,
             prompt,
+            prompt_timeout,
             phase,
         };
         (handler, receiver)
@@ -217,7 +221,17 @@ impl ClientHandler {
             fingerprint: fingerprint.clone(),
             status: HostKeyStatus::Unknown,
         };
-        match prompt.decide(request).await {
+        let decision = match tokio::time::timeout(self.prompt_timeout, prompt.decide(request)).await
+        {
+            Err(_) => {
+                return Err(TransportFailure::new(
+                    AppError::new(ErrorCode::HostKeyUnknown)
+                        .with_hint("等待主机密钥确认超时，已按拒绝处理"),
+                ));
+            }
+            Ok(decision) => decision,
+        };
+        match decision {
             HostKeyDecision::Accept { remember: false } => Ok(true),
             HostKeyDecision::Accept { remember: true } => {
                 let line = format!("{key_type} {blob}");

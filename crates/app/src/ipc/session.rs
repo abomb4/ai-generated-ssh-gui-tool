@@ -1,6 +1,6 @@
 //! 会话命令与事件（CMP-007）。
 //!
-//! Ref: DD-0001 5.1 API-015 至 API-026、API-066 至 API-069、4.2.3「输出通道」
+//! Ref: TASK-0006 / FR-012、FR-014、FR-015、FR-018、DD-0001 5.1 API-015 至 API-026、API-066 至 API-069、4.2.3「输出通道」
 //!
 //! 命令只做参数校验与会话表转发；连接、认证与输出都由核心层 `SessionActor` 完成。
 //! 输出经每会话一个 `Channel` 下发，帧由核心层编码；失败一律经 `session:state` 回传，
@@ -23,6 +23,7 @@ use serde::Serialize;
 use tauri::ipc::Channel;
 use tauri::{AppHandle, Emitter, State};
 use tokio::sync::{mpsc, oneshot};
+use ts_rs::TS;
 
 use crate::HostState;
 
@@ -199,8 +200,9 @@ impl PromptRegistry {
 }
 
 /// `session:state` 载荷。
-#[derive(Debug, Clone, Serialize)]
-struct StatePayload {
+#[derive(Debug, Clone, Serialize, TS)]
+#[ts(export)]
+pub struct StatePayload {
     session_id: String,
     phase: SessionPhase,
     ui_state: lithterm_core::SessionUiState,
@@ -225,16 +227,18 @@ impl StatePayload {
 }
 
 /// `session:exit` 载荷。
-#[derive(Debug, Clone, Serialize)]
-struct ExitPayload {
+#[derive(Debug, Clone, Serialize, TS)]
+#[ts(export)]
+pub struct ExitPayload {
     session_id: String,
     exit: Option<SessionExit>,
     reason: String,
 }
 
 /// `session:hostkey-prompt` 载荷。
-#[derive(Debug, Clone, Serialize)]
-struct HostKeyPayload {
+#[derive(Debug, Clone, Serialize, TS)]
+#[ts(export)]
+pub struct HostKeyPayload {
     session_id: String,
     challenge_id: String,
     host: String,
@@ -245,15 +249,17 @@ struct HostKeyPayload {
 }
 
 /// `session:auth-prompt` 载荷里的单个提示。
-#[derive(Debug, Clone, Serialize)]
-struct PromptPayloadItem {
+#[derive(Debug, Clone, Serialize, TS)]
+#[ts(export)]
+pub struct PromptPayloadItem {
     text: String,
     echo: bool,
 }
 
 /// `session:auth-prompt` 载荷。
-#[derive(Debug, Clone, Serialize)]
-struct AuthPayload {
+#[derive(Debug, Clone, Serialize, TS)]
+#[ts(export)]
+pub struct AuthPayload {
     session_id: String,
     challenge_id: String,
     name: String,
@@ -577,6 +583,7 @@ fn start_session(
     let mut params = ConnectParams::new(connection.host.clone(), port_of(&connection), known_hosts);
     params.timeout = effective.connect_timeout;
     params.hostkey_policy = effective.hostkey_policy;
+    params.prompt_timeout = effective.auth_prompt_timeout;
     params.prompt = Some(Arc::new(HostKeyBridge {
         app: app.clone(),
         session_id: id.clone(),
@@ -592,6 +599,7 @@ fn start_session(
         cols,
         rows,
         login_command: effective.login_command.clone(),
+        auth_prompt_timeout: effective.auth_prompt_timeout,
     };
     let sink = Arc::new(EventSink {
         app: app.clone(),

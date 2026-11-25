@@ -1,5 +1,5 @@
 // 会话标签切片：标签、激活项与后端会话标识的映射。
-// Ref: TASK-0006 / DD-0001 4.3.1「状态切片」、4.3.2「标签条」、API-066、API-067
+// Ref: TASK-0006 / FR-012、FR-015、DD-0001 4.3.1「状态切片」、4.3.2「标签条」、API-066、API-067
 //
 // 标签只在三种情况下销毁：用户关闭、关闭窗口、`exit=remote-normal`；
 // 异常断开只更新提示，标签与缓冲保留。切换标签不销毁会话——视图常驻挂载，
@@ -7,8 +7,9 @@
 
 import { create } from 'zustand';
 
-import { onSessionExit, onSessionState } from '../ipc/session';
-import type { SessionExit, SessionPhase } from '../ipc/session';
+import { onSessionExit, onSessionState } from '../ipc/gateway';
+import type { SessionExit } from '../types/generated/SessionExit';
+import type { SessionPhase } from '../types/generated/SessionPhase';
 
 /** 一个标签。 */
 export interface SessionTab {
@@ -22,10 +23,8 @@ export interface SessionTab {
   readonly ordinal: number;
   /** 后端会话标识；建立中为 null */
   readonly sessionId: string | null;
-  /** 重连时上一会话的标识；有值时视图走 `session_reconnect` */
-  readonly reconnectFrom: string | null;
-  /** 重连代数，用于重建视图 */
-  readonly generation: number;
+  /** 重连计数器；自增时终端在同一实例上重建会话，历史输出保留 */
+  readonly reconnectTick: number;
   /** 最近一次相位 */
   readonly phase: SessionPhase;
   /** 结束类型；未结束为 null */
@@ -71,8 +70,7 @@ export const useSessionsStore = create<SessionsState>((set) => ({
           title,
           ordinal,
           sessionId: null,
-          reconnectFrom: null,
-          generation: 0,
+          reconnectTick: 0,
           phase: 'resolving',
           exit: null,
           notice: null,
@@ -99,21 +97,18 @@ export const useSessionsStore = create<SessionsState>((set) => ({
 
   attach: (key, sessionId) => {
     set((state) => ({
-      tabs: state.tabs.map((tab) =>
-        tab.key === key ? { ...tab, sessionId, reconnectFrom: null } : tab,
-      ),
+      tabs: state.tabs.map((tab) => (tab.key === key ? { ...tab, sessionId } : tab)),
     }));
   },
 
   reconnect: (key) => {
+    // 不清 sessionId：新会话要用它调 `session_reconnect`，终端也据此保留历史。
     set((state) => ({
       tabs: state.tabs.map((tab) =>
         tab.key === key
           ? {
               ...tab,
-              reconnectFrom: tab.sessionId,
-              sessionId: null,
-              generation: tab.generation + 1,
+              reconnectTick: tab.reconnectTick + 1,
               phase: 'resolving',
               exit: null,
               notice: null,

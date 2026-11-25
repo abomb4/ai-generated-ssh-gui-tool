@@ -46,26 +46,24 @@ describe('会话标签', () => {
     expect(useSessionsStore.getState().activeKey).toBeNull();
   });
 
-  it('重连记录来源标识、清空当前标识并提升代数', () => {
+  it('重连保留会话标识并提升计数（终端不重建）', () => {
     const key = useSessionsStore.getState().open('c1', 'a');
     useSessionsStore.getState().attach(key, 's-0001');
     useSessionsStore.getState().reconnect(key);
     const tab = tabOf(key);
-    expect(tab.reconnectFrom).toBe('s-0001');
-    expect(tab.sessionId).toBeNull();
-    expect(tab.generation).toBe(1);
+    expect(tab.sessionId).toBe('s-0001');
+    expect(tab.reconnectTick).toBe(1);
     expect(tab.phase).toBe('resolving');
   });
 
-  it('重连成功后清空来源标识', () => {
+  it('重连完成后标识换新、计数不变', () => {
     const key = useSessionsStore.getState().open('c1', 'a');
     useSessionsStore.getState().attach(key, 's-0001');
     useSessionsStore.getState().reconnect(key);
     useSessionsStore.getState().attach(key, 's-0002');
     const tab = tabOf(key);
     expect(tab.sessionId).toBe('s-0002');
-    expect(tab.reconnectFrom).toBeNull();
-    expect(tab.generation).toBe(1);
+    expect(tab.reconnectTick).toBe(1);
   });
 
   it('切换激活项不改变标签数量与会话标识', () => {

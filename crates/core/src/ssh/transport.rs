@@ -1,6 +1,6 @@
 //! SSH 传输、认证入口与 PTY 通道（CMP-008）。
 //!
-//! Ref: DD-0001 4.1.2「建立」「通道」「释放」、5.1 API-088 至 API-092
+//! Ref: TASK-0006 / FR-007、FR-010、FR-011、FR-018、DD-0001 4.1.2「建立」「通道」「释放」、5.1 API-088 至 API-092
 //!
 //! 建连只做三件事：解析地址、按超时建立 TCP、把流交给 russh 开始握手；握手结果与
 //! 主机密钥请求经 `handler` 的共享状态与回调交回引擎。认证与通道操作都从这里进出，
@@ -22,11 +22,14 @@ use super::handler::{classify, ClientHandler, HandshakePhase, HostKeyPrompt, Tra
 use crate::config::HostKeyPolicy;
 use crate::error::{AppError, ErrorCode};
 
-/// 握手等待上限；超过后按超时处理。
-const HANDSHAKE_TIMEOUT: Duration = Duration::from_secs(30);
+/// 握手等待上限（DD 6.3 的 15s 口径）。
+const HANDSHAKE_TIMEOUT: Duration = Duration::from_secs(15);
 
-/// 单轮认证往返上限；等待用户应答的时间不计入。
-const AUTH_ROUND_TIMEOUT: Duration = Duration::from_secs(30);
+/// 认证往返上限（DD 6.3 的 60s 口径）；等待用户应答的时间不计入。
+const AUTH_ROUND_TIMEOUT: Duration = Duration::from_secs(60);
+
+/// 主机密钥确认与质询应答的默认等待上限（`conn.auth_prompt_timeout_s` 缺省值）。
+pub const DEFAULT_PROMPT_TIMEOUT: Duration = Duration::from_secs(120);
 
 /// 列与行的最小取值。
 const MIN_DIMENSION: u32 = 1;
@@ -48,6 +51,8 @@ pub struct ConnectParams {
     pub hostkey_policy: HostKeyPolicy,
     /// 主机密钥确认入口；`None` 时未知主机一律拒绝
     pub prompt: Option<Arc<dyn HostKeyPrompt>>,
+    /// 主机密钥确认的等待上限，超时按拒绝处理
+    pub prompt_timeout: Duration,
 }
 
 impl ConnectParams {
@@ -61,6 +66,7 @@ impl ConnectParams {
             known_hosts_path,
             hostkey_policy: HostKeyPolicy::Ask,
             prompt: None,
+            prompt_timeout: DEFAULT_PROMPT_TIMEOUT,
         }
     }
 }
@@ -87,6 +93,7 @@ impl SshTransport {
             params.known_hosts_path,
             params.hostkey_policy,
             params.prompt,
+            params.prompt_timeout,
         );
 
         let config = client::Config {
@@ -149,6 +156,7 @@ impl SshTransport {
         user: &str,
         method: AuthMethod,
         interactive: Option<&dyn InteractivePrompt>,
+        prompt_timeout: Duration,
     ) -> Result<AuthOutcome, AppError> {
         self.wait_handshake(HANDSHAKE_TIMEOUT).await?;
         auth::authenticate(
@@ -157,6 +165,7 @@ impl SshTransport {
             method,
             interactive,
             AUTH_ROUND_TIMEOUT,
+            prompt_timeout,
         )
         .await
     }
@@ -352,10 +361,11 @@ impl crate::session::SessionTransport for SshTransport {
         user: &'a str,
         method: AuthMethod,
         interactive: &'a dyn InteractivePrompt,
+        prompt_timeout: Duration,
     ) -> crate::session::actor::OutcomeFuture<'a, AuthOutcome> {
-        Box::pin(
-            async move { SshTransport::authenticate(self, user, method, Some(interactive)).await },
-        )
+        Box::pin(async move {
+            SshTransport::authenticate(self, user, method, Some(interactive), prompt_timeout).await
+        })
     }
 
     fn open_pty<'a>(

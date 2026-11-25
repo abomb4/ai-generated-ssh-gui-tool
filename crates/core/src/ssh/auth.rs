@@ -1,6 +1,6 @@
 //! 三类 SSH 认证（CMP-008）。
 //!
-//! Ref: DD-0001 4.1.2「认证」第 4 条、「边界与错误」
+//! Ref: TASK-0006 / FR-007、FR-009、FR-011、FR-055、DD-0001 4.1.2「认证」第 4 条、「边界与错误」
 //!
 //! 密码与私钥由配置指定；keyboard-interactive 由服务端在会话中发起，提示原文交给
 //! 界面，每轮提交一次应答。等待用户应答的时长不计入认证超时，只有与服务端交互的
@@ -153,6 +153,7 @@ pub(crate) async fn authenticate(
     method: AuthMethod,
     interactive: Option<&dyn InteractivePrompt>,
     round_timeout: Duration,
+    prompt_timeout: Duration,
 ) -> Result<AuthOutcome, AppError> {
     let attempted = match &method {
         AuthMethod::Password { .. } => AuthOutcome::Password,
@@ -184,7 +185,14 @@ pub(crate) async fn authenticate(
             let offers_interactive = remaining_methods.contains(&MethodKind::KeyboardInteractive);
             if offers_interactive {
                 if let Some(prompt) = interactive {
-                    return authenticate_interactive(handle, user, prompt, round_timeout).await;
+                    return authenticate_interactive(
+                        handle,
+                        user,
+                        prompt,
+                        round_timeout,
+                        prompt_timeout,
+                    )
+                    .await;
                 }
             }
             Err(map_failure(attempted, &remaining_methods))
@@ -206,6 +214,7 @@ async fn authenticate_interactive(
     user: &str,
     prompt: &dyn InteractivePrompt,
     round_timeout: Duration,
+    prompt_timeout: Duration,
 ) -> Result<AuthOutcome, AppError> {
     let start = handle.authenticate_keyboard_interactive_start(user, None);
     let mut response = await_interactive_round(start, round_timeout).await?;
@@ -240,7 +249,15 @@ async fn authenticate_interactive(
                     instructions,
                     prompts: items,
                 };
-                let answers = prompt.answer(request).await?;
+                // 等待用户应答受 `conn.auth_prompt_timeout_s` 约束，超时按认证超时处理。
+                let answers =
+                    match tokio::time::timeout(prompt_timeout, prompt.answer(request)).await {
+                        Err(_) => {
+                            return Err(AppError::new(ErrorCode::AuthTimeout)
+                                .with_hint("等待质询应答超时，请重新连接"));
+                        }
+                        Ok(result) => result?,
+                    };
                 let next = handle.authenticate_keyboard_interactive_respond(answers);
                 response = await_interactive_round(next, round_timeout).await?;
             }
@@ -291,8 +308,9 @@ fn map_failure(attempted: AuthOutcome, remaining: &MethodSet) -> AppError {
             .with_hint("服务端不接受该认证方式，请在连接设置里改用其它方式");
     }
     match attempted {
+        // `E-AUTH-003` 专指私钥口令错误（DD 6.1 错误码表），密码错误归 `E-AUTH-001`。
         AuthOutcome::Password => {
-            AppError::new(ErrorCode::AuthPassphraseWrong).with_hint("密码不正确，请重新输入")
+            AppError::new(ErrorCode::AuthFailed).with_hint("密码不正确，请重新输入")
         }
         AuthOutcome::PublicKey => AppError::new(ErrorCode::AuthFailed)
             .with_hint("服务端拒绝了该公钥，请确认公钥已加入 authorized_keys"),
@@ -343,10 +361,15 @@ mod tests {
     }
 
     #[test]
-    fn should_mark_password_wrong_when_password_is_still_offered() {
+    fn should_mark_auth_failed_when_password_is_still_offered() {
         let remaining = MethodSet::from(&[MethodKind::Password, MethodKind::PublicKey][..]);
         let error = map_failure(AuthOutcome::Password, &remaining);
-        assert_eq!(error.code, ErrorCode::AuthPassphraseWrong.as_str());
+        assert_eq!(error.code, ErrorCode::AuthFailed.as_str());
+        assert_ne!(
+            error.code,
+            ErrorCode::AuthPassphraseWrong.as_str(),
+            "密码错误不得报私钥口令错误"
+        );
     }
 
     #[test]

@@ -1,5 +1,5 @@
 // 窗格区：固定单分屏的标签条与终端视图。
-// Ref: TASK-0006 / DD-0001 4.3.1、4.3.2「标签条与右键菜单」、8.1「S3 先用固定单 group 承载」
+// Ref: TASK-0006 / FR-012、FR-014、FR-015、DD-0001 4.3.1、4.3.2「标签条与右键菜单」、8.1
 //
 // 所有标签的视图常驻挂载，只切显隐；卸载会触发会话关闭，切标签不该重连。
 
@@ -104,11 +104,11 @@ export function SessionsPane(): JSX.Element {
             className={tab.key === activeKey ? 'tab-pane active' : 'tab-pane'}
           >
             <TerminalView
-              key={`${tab.key}-${tab.generation}`}
+              key={tab.key}
               tabKey={tab.key}
               connId={tab.connId}
               active={tab.key === activeKey}
-              reconnectFrom={tab.reconnectFrom}
+              reconnectTick={tab.reconnectTick}
             />
           </div>
         ))}

@@ -55,6 +55,15 @@ describe('parseFrames', () => {
     expect(result.dropped).toBe(1);
   });
 
+  it('坏帧之后应能恢复解析后续好帧', () => {
+    const bad = frame(9, new Uint8Array([1]), 7);
+    const good = frame(10, new TextEncoder().encode('ok'));
+    const result = parseFrames(concat([bad, good]));
+    expect(result.dropped).toBe(1);
+    expect(result.frames.map((item) => item.seq)).toContain(10);
+    expect(result.rest.byteLength).toBe(0);
+  });
+
   it('应丢弃声明长度超上限的帧', () => {
     const buffer = new Uint8Array(HEADER_BYTES);
     const view = new DataView(buffer.buffer);

@@ -1,6 +1,6 @@
 //! 会话任务：把传输、输出流水线与相位串起来（CMP-007）。
 //!
-//! Ref: DD-0001 4.1.1 关键流程第 1 至 5 条、第 9 条，3.2「会话状态机」
+//! Ref: TASK-0006 / FR-014、FR-015、FR-018、DD-0001 4.1.1 关键流程第 1 至 5 条、第 9 条，3.2「会话状态机」
 //!
 //! 一个会话一个任务，命令统一走邮箱串行处理，任务内部不需要锁。传输与通道各抽一层
 //! trait，测试用替身驱动，不依赖真实 sshd；真实实现见 `impl SessionTransport for SshTransport`。
@@ -8,7 +8,7 @@
 use std::future::Future;
 use std::pin::Pin;
 use std::sync::Arc;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use tokio::sync::mpsc::UnboundedReceiver;
 
@@ -94,6 +94,7 @@ pub trait SessionTransport: Send {
         user: &'a str,
         method: AuthMethod,
         interactive: &'a dyn InteractivePrompt,
+        prompt_timeout: Duration,
     ) -> OutcomeFuture<'a, crate::ssh::AuthOutcome>;
     /// 开 PTY 与登录 shell
     fn open_pty<'a>(
@@ -136,6 +137,8 @@ pub struct SessionSetup {
     pub rows: u16,
     /// 登录后命令
     pub login_command: Option<String>,
+    /// 主机密钥确认与质询应答的等待上限
+    pub auth_prompt_timeout: Duration,
 }
 
 /// 会话任务。
@@ -148,6 +151,7 @@ pub struct SessionActor<T: SessionTransport> {
     cols: u16,
     rows: u16,
     login_command: Option<String>,
+    auth_prompt_timeout: Duration,
     sink: Arc<dyn SessionSink>,
     interactive: Arc<dyn InteractivePrompt>,
     pipeline: OutputPipeline,
@@ -172,6 +176,7 @@ impl<T: SessionTransport> SessionActor<T> {
             cols: setup.cols.max(MIN_DIMENSION),
             rows: setup.rows.max(MIN_DIMENSION),
             login_command: setup.login_command,
+            auth_prompt_timeout: setup.auth_prompt_timeout,
             sink,
             interactive,
             pipeline: OutputPipeline::new(now),
@@ -182,7 +187,7 @@ impl<T: SessionTransport> SessionActor<T> {
 
     /// 运行到会话结束，返回最终快照。
     pub async fn run(mut self, mut commands: UnboundedReceiver<SessionCommand>) -> SessionInfo {
-        if let Err(error) = self.open().await {
+        if let Err(error) = self.open(&mut commands).await {
             self.finish_with_error(error);
             return self.info;
         }
@@ -200,28 +205,35 @@ impl<T: SessionTransport> SessionActor<T> {
     }
 
     /// 按「解析 → 建连 → 握手 → 认证 → PTY」推进相位。
-    async fn open(&mut self) -> Result<(), AppError> {
+    async fn open(
+        &mut self,
+        commands: &mut UnboundedReceiver<SessionCommand>,
+    ) -> Result<(), AppError> {
         self.advance(SessionEvent::Resolved)?;
-        let transport = T::connect(self.params.clone()).await?;
+        let transport = await_step(T::connect(self.params.clone()), commands).await?;
         self.transport = Some(transport);
         self.advance(SessionEvent::TcpConnected)?;
 
-        let negotiated = self.transport_mut()?.handshake().await?;
+        let handshake = self.transport_mut()?.handshake();
+        let negotiated = await_step(handshake, commands).await?;
         self.info.set_algo_risk(negotiated.risk());
         self.advance(SessionEvent::HandshakeDone)?;
 
         let user = self.user.clone();
         let auth = self.auth.clone();
         let interactive = Arc::clone(&self.interactive);
-        self.transport_mut()?
-            .authenticate(&user, auth, interactive.as_ref())
-            .await?;
+        let prompt_timeout = self.auth_prompt_timeout;
+        let authenticate =
+            self.transport_mut()?
+                .authenticate(&user, auth, interactive.as_ref(), prompt_timeout);
+        await_step(authenticate, commands).await?;
         self.advance(SessionEvent::AuthSucceeded)?;
 
         let term = self.term.clone();
         let cols = self.cols;
         let rows = self.rows;
-        let channel = self.transport_mut()?.open_pty(&term, cols, rows).await?;
+        let open_pty = self.transport_mut()?.open_pty(&term, cols, rows);
+        let channel = await_step(open_pty, commands).await?;
         self.channel = Some(channel);
         self.advance(SessionEvent::PtyReady)?;
         Ok(())
@@ -421,6 +433,35 @@ impl<T: SessionTransport> SessionActor<T> {
     }
 }
 
+/// 等一个连接步骤，同时留意命令邮箱里的取消。
+///
+/// 连接阶段没有主循环，若不在这里读邮箱，`session_cancel` 只能等任务建连完成才生效，
+/// 慢网络下会留下悬挂的 TCP 与任务。
+async fn await_step<F, T>(
+    step: F,
+    commands: &mut UnboundedReceiver<SessionCommand>,
+) -> Result<T, AppError>
+where
+    F: Future<Output = Result<T, AppError>>,
+{
+    tokio::pin!(step);
+    loop {
+        tokio::select! {
+            result = &mut step => return result,
+            command = commands.recv() => {
+                match command {
+                    None | Some(SessionCommand::Close) => {
+                        return Err(AppError::new(ErrorCode::AuthCancelled)
+                            .with_hint("用户取消了连接"));
+                    }
+                    // 未就绪前的输入、尺寸、ack 没有意义，直接忽略。
+                    Some(_) => continue,
+                }
+            }
+        }
+    }
+}
+
 /// 主循环的结束原因。
 enum PumpExit {
     /// 正常事件收敛（远端结束或用户关闭）
@@ -546,6 +587,7 @@ mod tests {
             _user: &'a str,
             _method: AuthMethod,
             _interactive: &'a dyn InteractivePrompt,
+            _prompt_timeout: Duration,
         ) -> OutcomeFuture<'a, AuthOutcome> {
             Box::pin(async move { Ok(AuthOutcome::Password) })
         }
@@ -651,6 +693,7 @@ mod tests {
             cols: 0,
             rows: 0,
             login_command: login_command.map(str::to_owned),
+            auth_prompt_timeout: Duration::from_secs(120),
         }
     }
 
@@ -782,6 +825,70 @@ mod tests {
             }
             _ => panic!("写失败必须结束会话并带错误"),
         }
+    }
+
+    /// 建连迟迟不返回的替身，用来验证连接阶段的取消。
+    struct SlowTransport;
+
+    impl SessionTransport for SlowTransport {
+        type Channel = FakeChannel;
+
+        fn connect(_params: ConnectParams) -> ConnectFuture<Self> {
+            Box::pin(async move {
+                tokio::time::sleep(Duration::from_secs(30)).await;
+                Ok(SlowTransport)
+            })
+        }
+
+        fn handshake(&mut self) -> HandshakeFuture<'_> {
+            Box::pin(async { Err(AppError::new(ErrorCode::NetDisconnected)) })
+        }
+
+        fn authenticate<'a>(
+            &'a mut self,
+            _user: &'a str,
+            _method: AuthMethod,
+            _interactive: &'a dyn InteractivePrompt,
+            _prompt_timeout: Duration,
+        ) -> OutcomeFuture<'a, AuthOutcome> {
+            Box::pin(async { Err(AppError::new(ErrorCode::NetDisconnected)) })
+        }
+
+        fn open_pty<'a>(
+            &'a mut self,
+            _term: &'a str,
+            _cols: u16,
+            _rows: u16,
+        ) -> ChannelFuture<'a, Self::Channel> {
+            Box::pin(async { Err(AppError::new(ErrorCode::NetDisconnected)) })
+        }
+
+        fn disconnect(&mut self) -> OutcomeFuture<'_, ()> {
+            Box::pin(async { Ok(()) })
+        }
+    }
+
+    #[tokio::test]
+    async fn should_abort_connect_when_cancelled() {
+        let sink = FakeSink::new();
+        let actor = SessionActor::<SlowTransport>::new(
+            setup(None),
+            sink.clone(),
+            Arc::new(NoPrompt),
+            Instant::now(),
+        );
+        let (tx, rx) = mpsc::unbounded_channel();
+        let handle = tokio::spawn(actor.run(rx));
+        tx.send(SessionCommand::Close).expect("发送取消");
+
+        let outcome = tokio::time::timeout(Duration::from_secs(2), handle).await;
+        let info = outcome.expect("取消应尽快结束").expect("任务结束");
+        assert_eq!(info.phase, SessionPhase::Failed);
+        assert_eq!(sink.exit(), Some(SessionExit::Error));
+        assert_eq!(
+            info.error.expect("必须带错误").code,
+            ErrorCode::AuthCancelled.as_str()
+        );
     }
 
     #[test]

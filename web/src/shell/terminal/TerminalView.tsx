@@ -1,8 +1,7 @@
-// 终端视图：通道消费、输入、尺寸与四态覆盖层。
-// Ref: TASK-0006 / DD-0001 4.3.3
+// 终端视图：通道消费、输入、尺寸与断线提示。
+// Ref: TASK-0006 / FR-014、FR-015、FR-018、FR-033、FR-046、DD-0001 4.3.3
 //
-// 装配：xterm + fit/search/unicode11；输出按帧解析后写入，写完在动画帧里发累计 ack；
-// 输入直发 `term_input`；尺寸变化 80ms 去抖后 `session_resize`。
+// 一个标签只创建一次 xterm；重连在同一个实例上换会话，历史输出因此保留（FR-015）。
 
 import { Channel } from '@tauri-apps/api/core';
 import { useEffect, useRef, useState } from 'react';
@@ -18,8 +17,8 @@ import {
   sessionResize,
   termAck,
   termInput,
-} from '../../ipc/session';
-import type { SessionPhase } from '../../ipc/session';
+} from '../../ipc/gateway';
+import type { SessionPhase } from '../../types/generated/SessionPhase';
 import { useSessionsStore } from '../../stores/sessions';
 import { t } from '../../locales';
 import { AckTracker } from './ack';
@@ -37,18 +36,19 @@ interface TerminalViewProps {
   readonly connId: string;
   /** 是否为当前激活标签；非激活时视图常驻但不显示 */
   readonly active: boolean;
-  /** 重连来源会话标识；有值时走 `session_reconnect` */
-  readonly reconnectFrom: string | null;
+  /** 重连计数器；每次自增触发在同一终端上重建会话 */
+  readonly reconnectTick: number;
 }
 
 export function TerminalView({
   tabKey,
   connId,
   active,
-  reconnectFrom,
+  reconnectTick,
 }: TerminalViewProps): JSX.Element {
   const hostRef = useRef<HTMLDivElement | null>(null);
   const bundleRef = useRef<TerminalBundle | null>(null);
+  const reconnectRef = useRef<(() => void) | null>(null);
   const [phase, setPhase] = useState<SessionPhase>('resolving');
   const [notice, setNotice] = useState<string | null>(null);
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
@@ -63,13 +63,12 @@ export function TerminalView({
 
     const bundle = createTerminal(host);
     bundleRef.current = bundle;
-    const tracker = new AckTracker();
-    const channel = new Channel<number[]>();
-    let sessionId: string | null = null;
+    let tracker = new AckTracker();
     let rest: Uint8Array<ArrayBufferLike> = new Uint8Array(0);
+    let sessionId: string | null = null;
+    let disposed = false;
     let ackFrame: number | null = null;
     let resizeTimer: ReturnType<typeof setTimeout> | null = null;
-    let disposed = false;
     let stopState: (() => void) | null = null;
     let stopExit: (() => void) | null = null;
 
@@ -89,25 +88,70 @@ export function TerminalView({
       });
     };
 
-    channel.onmessage = (message: number[]) => {
-      const chunk = new Uint8Array(message);
-      const merged = new Uint8Array(rest.byteLength + chunk.byteLength);
-      merged.set(rest);
-      merged.set(chunk, rest.byteLength);
+    const bindChannel = (): Channel<number[]> => {
+      const channel = new Channel<number[]>();
+      channel.onmessage = (message: number[]) => {
+        const chunk = new Uint8Array(message);
+        const merged = new Uint8Array(rest.byteLength + chunk.byteLength);
+        merged.set(rest);
+        merged.set(chunk, rest.byteLength);
 
-      const parsed = parseFrames(merged);
-      rest = parsed.rest;
-      for (const frame of parsed.frames) {
-        const size = frame.payload.byteLength;
-        tracker.enqueue(frame.seq, size);
-        bundle.terminal.write(frame.payload, () => {
-          tracker.written(frame.seq, size);
-          scheduleAck();
-        });
+        const parsed = parseFrames(merged);
+        rest = parsed.rest;
+        for (const frame of parsed.frames) {
+          const size = frame.payload.byteLength;
+          tracker.enqueue(frame.seq, size);
+          bundle.terminal.write(frame.payload, () => {
+            tracker.written(frame.seq, size);
+            scheduleAck();
+          });
+        }
+        if (parsed.dropped > 0) {
+          console.warn(`[term] 丢弃 ${parsed.dropped} 个异常帧`);
+        }
+      };
+      return channel;
+    };
+
+    const startSession = async (reconnectSession: boolean): Promise<void> => {
+      const previous = reconnectSession ? sessionId : null;
+      // 新会话序号与字节数从头计，必须换一份账本与半帧缓冲。
+      tracker = new AckTracker();
+      rest = new Uint8Array(0);
+      const channel = bindChannel();
+
+      try {
+        const cols = Math.max(1, bundle.terminal.cols);
+        const rows = Math.max(1, bundle.terminal.rows);
+        let opened: string;
+        if (previous === null) {
+          opened = await sessionOpen(connId, cols, rows, channel);
+        } else {
+          try {
+            opened = await sessionReconnect(previous, cols, rows, channel);
+          } catch (error: unknown) {
+            // 旧条目可能已被清理，退回新建，标签不卡死。
+            console.warn('[term] 重连失败，改为新建会话', error);
+            opened = await sessionOpen(connId, cols, rows, channel);
+          }
+        }
+        if (disposed) {
+          void sessionClose(opened);
+          return;
+        }
+        sessionId = opened;
+        setPhase('resolving');
+        setNotice(null);
+        useSessionsStore.getState().attach(tabKey, opened);
+      } catch (error: unknown) {
+        setPhase('failed');
+        setNotice(describeError(error, t));
+        useSessionsStore.getState().fail(tabKey, describeError(error, t));
       }
-      if (parsed.dropped > 0) {
-        console.warn(`[term] 丢弃 ${parsed.dropped} 个异常帧`);
-      }
+    };
+
+    reconnectRef.current = () => {
+      void startSession(true);
     };
 
     bundle.terminal.attachCustomKeyEventHandler((event) => {
@@ -174,37 +218,12 @@ export function TerminalView({
         }
         setNotice(event.reason === '' ? null : event.reason);
       });
-
-      try {
-        const cols = Math.max(1, bundle.terminal.cols);
-        const rows = Math.max(1, bundle.terminal.rows);
-        let opened: string;
-        if (reconnectFrom === null) {
-          opened = await sessionOpen(connId, cols, rows, channel);
-        } else {
-          // 旧会话可能已被关闭或清理，重连失败就退回新建，避免标签永久卡死。
-          try {
-            opened = await sessionReconnect(reconnectFrom, cols, rows, channel);
-          } catch (error: unknown) {
-            console.warn('[term] 重连失败，改为新建会话', error);
-            opened = await sessionOpen(connId, cols, rows, channel);
-          }
-        }
-        if (disposed) {
-          void sessionClose(opened);
-          return;
-        }
-        sessionId = opened;
-        useSessionsStore.getState().attach(tabKey, opened);
-      } catch (error: unknown) {
-        setPhase('failed');
-        setNotice(describeError(error, t));
-        useSessionsStore.getState().fail(tabKey, describeError(error, t));
-      }
+      await startSession(false);
     })();
 
     return () => {
       disposed = true;
+      reconnectRef.current = null;
       if (ackFrame !== null) {
         cancelAnimationFrame(ackFrame);
       }
@@ -215,18 +234,20 @@ export function TerminalView({
       inputDisposable.dispose();
       stopState?.();
       stopExit?.();
-      // 重连接管时旧会话要留给 `session_reconnect` 读取连接信息，不能在这里关掉。
-      const handover = useSessionsStore
-        .getState()
-        .tabs.some((tab) => tab.key === tabKey && tab.reconnectFrom === sessionId);
-      if (sessionId !== null && !handover) {
+      if (sessionId !== null) {
         void sessionClose(sessionId);
       }
       bundle.dispose();
       bundleRef.current = null;
     };
-    // 一个标签固定对应一条连接；重连由标签右键菜单改 generation 重挂视图。
-  }, [connId, reconnectFrom, tabKey]);
+  }, [connId, tabKey]);
+
+  useEffect(() => {
+    if (reconnectTick === 0) {
+      return;
+    }
+    reconnectRef.current?.();
+  }, [reconnectTick]);
 
   useEffect(() => {
     if (!active) {
@@ -329,10 +350,24 @@ export function TerminalView({
       />
       {menu === null ? null : (
         <div className="tab-menu" style={{ left: menu.x, top: menu.y }} role="menu">
-          <button type="button" role="menuitem" onClick={() => { copySelection(); setMenu(null); }}>
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              copySelection();
+              setMenu(null);
+            }}
+          >
             {t('term.menu.copy')}
           </button>
-          <button type="button" role="menuitem" onClick={() => { pasteClipboard(); setMenu(null); }}>
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              pasteClipboard();
+              setMenu(null);
+            }}
+          >
             {t('term.menu.paste')}
           </button>
           <button

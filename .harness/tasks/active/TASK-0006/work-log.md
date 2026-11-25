@@ -4,11 +4,15 @@
 
 ## 1 状态摘要
 
-- 当前子任务：TASK-0006 已收尾，S3-01 至 S3-06 全部 done，等 S4 评审（必须新开会话）
-- 真机验收：OWNER 于 2026-11-25 回复「已验证」
-- 下一步：新会话按 `code-reviewer` 技能做 S4 评审（G4），通过后 S5 归档与沉淀
+- 当前子任务：S4 评审已完成，结论「退回 S3」，见 `review.md`（RV-0001，blocking 7、minor 19）
+- 真机验收：OWNER 于 2026-11-25 回复「已验证」；不覆盖评审发现的七项 blocking
+- 下一步：按 `review.md` 的 R-001 至 R-007 修复（含用例），再**新开会话**复评；R-014／R-015 须同步回写 FR-015 与 DD 3.2／3.4／4.3.2／4.3.3
 
 ## 2 日志
+
+- [2026-11-25 10:40] [S3] [code-generator] 动作：按 RV-0001 修 7 条 blocking；结果：①R-001 密码失败改回 `E-AUTH-001`（`E-AUTH-003` 只留私钥口令错误），补断言防止回退；②R-002 重连不再重建 xterm——store 用 `reconnectTick` 触发，`TerminalView` 在同一实例上换会话，历史输出保留；③R-003 `open()` 每步与命令邮箱竞速，`session_cancel` 立即生效（新增 `SlowTransport` 用例），主机密钥与质询按 `auth_prompt_timeout_s` 超时，握手/认证超时改 15s/60s；④R-004 接受主机密钥即 `remember=true`，`known_hosts` 会写入；⑤R-005 坏帧按声明长度整帧跳过，超长长度丢弃剩余并等下一批，补「坏帧后能恢复」用例；⑥R-006 会话命令与 4 个事件并入 `gateway.ts`，载荷来自 `ts-rs` 生成类型并做运行期形状校验，删除 `ipc/session.ts`；⑦R-007 12 个 Rust 文件头与 3 个前端文件头补 FR 编号；⑧门禁：核心 170 条、宿主 30 条、前端 51 条，clippy/eslint/fmt/构建/体积（191.5KB/500KB）全过；未修的 19 条 minor 保留在评审报告
+
+- [2026-11-25 10:20] [S4] [code-reviewer] 动作：新开会话按 `code-reviewer` 技能评审 TASK-0006（G1／G2 均 confirmed）；结果：①产出 `review.md`（RV-0001），结论「存在 blocking 问题，退回 S3」，blocking 7 条、minor 19 条；②blocking 为 R-001 密码认证失败返回 `E-AUTH-003`（应 `E-AUTH-001`，FR-011 要求区分）、R-002 重连重挂视图导致回滚内容丢失（FR-015／API-017）、R-003 连接阶段不可取消且提示等待无超时（API-024、DD 4.1.1 关闭流程、资源释放）、R-004 主机密钥确认恒传 `remember=false` 使 `known_hosts` 永不落盘（FR-010）、R-005 `parseFrames` 坏帧不移除导致输出永久停滞（DD 4.3.3）、R-006 会话 IPC 绕过 `gateway.ts` 且事件载荷无运行时校验（API-114、js-ts 硬约束）、R-007 全部 12 个文件缺 `FR-xxx` 追溯标注（coding.md 步骤 3 与完成判据）；③按技能条款未读本文件的实现过程记录，未重跑构建与测试（另确认全仓无 `#[allow]`／`eslint-disable`／`ts-ignore` 屏蔽）；④`markdown-number-fix` 与 `harness-check` 均 0 error；下一步：S3 修复 R-001 至 R-007 并补用例，OWNER 裁定 R-014／R-015 的文档回写后新开会话复评
 
 - [2026-11-25 09:10] [S3] [task-coordinator] 动作：S3-06 收尾并交接待评审；结果：①OWNER 回复「已验证」，据此把 S3-06 与「S3 编码」阶段置 done，确认人记 OWNER / 2026-11-25；②本轮验收覆盖连接建立、输出与输入、标签切换与序号、Ctrl+C 选区复制、终端右键菜单、中键粘贴、断线提示栏与重连、标签中键关闭与双击复制；③门禁汇总：核心层 169 条、宿主层 25 条、前端 50 条，clippy/eslint/fmt/构建/体积（191.1KB/500KB）全绿，`harness-check` 0 error；④未纳入本任务：保活与 `suspect`、临时目标（`conn_quick`）、隧道绑定、`remote-normal` 自动关闭配置、编码与 ACL 的文档同步、事件载荷 TS 导出、主机密钥正式对话框；⑤下一步：按角色分离要求，S4 评审必须新开会话执行，本会话不再改动代码
 

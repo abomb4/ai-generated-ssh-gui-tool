@@ -48,8 +48,17 @@ export function parseFrames(buffer: Uint8Array): ParseResult {
     const seq = view.getUint32(2, true);
     const length = view.getUint32(6, true);
 
-    if (version !== VERSION || length > MAX_PAYLOAD_BYTES) {
+    if (version !== VERSION) {
+      // 版本不符时长度仍可信，按声明长度整帧跳过，继续解析后续帧。
       dropped += 1;
+      const skip = length <= MAX_PAYLOAD_BYTES ? HEADER_BYTES + length : HEADER_BYTES;
+      offset = Math.min(buffer.byteLength, offset + skip);
+      continue;
+    }
+    if (length > MAX_PAYLOAD_BYTES) {
+      // 长度不可信，无法定位下一帧，丢弃剩余字节并等下一批。
+      dropped += 1;
+      offset = buffer.byteLength;
       break;
     }
     if (buffer.byteLength - offset - HEADER_BYTES < length) {

@@ -66,7 +66,7 @@ related_tasks: ["TASK-0005"]
 | 阶段 | 状态 | 门禁 | 确认人 / 日期 |
 | --- | --- | --- | --- |
 | S3 编码 | done | 真机验收由 OWNER 于 2026-11-25 回复「已验证」；离线门禁为真：核心层 169 条、宿主层 25 条、前端 50 条，clippy/eslint/fmt/构建/体积全绿；编码仅 UTF-8，DD 条款待同步 | OWNER / 2026-11-25 |
-| S4 评审 | todo | 必须新开会话执行，G4 要求 blocking 为 0；评审重点见 `handoff-context.md` 的「下一步」 | — |
+| S4 评审 | done | 未过 G4：blocking 7、minor 19，结论「退回 S3」，见 `review.md`（RV-0001）；修复后须新开会话复评 | — |
 
 ## 7 任务分解
 

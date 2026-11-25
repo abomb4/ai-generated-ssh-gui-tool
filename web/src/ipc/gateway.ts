@@ -5,6 +5,14 @@
 // Tauri 会映射到 Rust 的 snake_case 参数。
 
 import { invoke } from '@tauri-apps/api/core';
+import { listen } from '@tauri-apps/api/event';
+import type { Channel } from '@tauri-apps/api/core';
+
+import type { AuthPayload } from '../types/generated/AuthPayload';
+import type { ExitPayload } from '../types/generated/ExitPayload';
+import type { HostKeyPayload } from '../types/generated/HostKeyPayload';
+import type { SessionInfo } from '../types/generated/SessionInfo';
+import type { StatePayload } from '../types/generated/StatePayload';
 
 import type { AppInfo } from '../types/generated/AppInfo';
 import type { ConfigSnapshot } from '../types/generated/ConfigSnapshot';
@@ -137,4 +145,180 @@ export async function credExists(connectionId: string, kind: CredentialKind): Pr
     throw new TypeError('cred_exists 必须返回布尔值');
   }
   return exists;
+}
+
+// ---------- 会话（API-015 至 API-026、API-066 至 API-069） ----------
+// 事件载荷在进入界面前先过形状校验；类型来自 Rust 生成，不手写同构接口。
+
+/** `session:state` 载荷。 */
+export type SessionStateEvent = StatePayload;
+/** `session:exit` 载荷。 */
+export type SessionExitPayload = ExitPayload;
+/** `session:hostkey-prompt` 载荷。 */
+export type HostKeyPromptPayload = HostKeyPayload;
+/** `session:auth-prompt` 载荷。 */
+export type AuthPromptPayload = AuthPayload;
+
+function asRecord(value: unknown, label: string): Record<string, unknown> {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+    throw new TypeError(label + ' 载荷必须是对象');
+  }
+  return value as Record<string, unknown>;
+}
+
+function asString(record: Record<string, unknown>, key: string, label: string): string {
+  const value = record[key];
+  if (typeof value !== 'string') {
+    throw new TypeError(label + '.' + key + ' 必须是字符串');
+  }
+  return value;
+}
+
+function asArray(record: Record<string, unknown>, key: string, label: string): unknown[] {
+  const value = record[key];
+  if (!Array.isArray(value)) {
+    throw new TypeError(label + '.' + key + ' 必须是数组');
+  }
+  return value;
+}
+
+/** 校验并返回 `session:state` 载荷。 */
+export function parseSessionState(value: unknown): SessionStateEvent {
+  const record = asRecord(value, 'session:state');
+  asString(record, 'session_id', 'session:state');
+  asString(record, 'phase', 'session:state');
+  asString(record, 'ui_state', 'session:state');
+  asArray(record, 'algo_risk', 'session:state');
+  if (typeof record.suspect !== 'boolean') {
+    throw new TypeError('session:state.suspect 必须是布尔值');
+  }
+  return value as SessionStateEvent;
+}
+
+/** 校验并返回 `session:exit` 载荷。 */
+export function parseSessionExit(value: unknown): SessionExitPayload {
+  const record = asRecord(value, 'session:exit');
+  asString(record, 'session_id', 'session:exit');
+  asString(record, 'reason', 'session:exit');
+  return value as SessionExitPayload;
+}
+
+/** 校验并返回 `session:hostkey-prompt` 载荷。 */
+export function parseHostKeyPrompt(value: unknown): HostKeyPromptPayload {
+  const record = asRecord(value, 'session:hostkey-prompt');
+  asString(record, 'session_id', 'session:hostkey-prompt');
+  asString(record, 'challenge_id', 'session:hostkey-prompt');
+  asString(record, 'fingerprint', 'session:hostkey-prompt');
+  return value as HostKeyPromptPayload;
+}
+
+/** 校验并返回 `session:auth-prompt` 载荷。 */
+export function parseAuthPrompt(value: unknown): AuthPromptPayload {
+  const record = asRecord(value, 'session:auth-prompt');
+  asString(record, 'session_id', 'session:auth-prompt');
+  asString(record, 'challenge_id', 'session:auth-prompt');
+  asArray(record, 'prompts', 'session:auth-prompt');
+  return value as AuthPromptPayload;
+}
+
+/** API-015：打开会话。 */
+export async function sessionOpen(
+  connId: string,
+  cols: number,
+  rows: number,
+  channel: Channel<number[]>,
+): Promise<string> {
+  const id = await invoke<unknown>('session_open', { connId, cols, rows, channel });
+  if (typeof id !== 'string') {
+    throw new TypeError('session_open 必须返回会话标识');
+  }
+  return id;
+}
+
+/** API-017：重建会话。 */
+export async function sessionReconnect(
+  id: string,
+  cols: number,
+  rows: number,
+  channel: Channel<number[]>,
+): Promise<string> {
+  const opened = await invoke<unknown>('session_reconnect', { id, cols, rows, channel });
+  if (typeof opened !== 'string') {
+    throw new TypeError('session_reconnect 必须返回会话标识');
+  }
+  return opened;
+}
+
+/** API-016：关闭会话；已关闭视为成功。 */
+export async function sessionClose(id: string): Promise<void> {
+  await invoke('session_close', { id });
+}
+
+/** API-020：改变窗口大小。 */
+export async function sessionResize(id: string, cols: number, rows: number): Promise<void> {
+  await invoke('session_resize', { id, cols, rows });
+}
+
+/** API-025：终端原始输入。 */
+export async function termInput(id: string, data: number[]): Promise<void> {
+  await invoke('term_input', { id, data });
+}
+
+/** API-026：确认输出位点。 */
+export async function termAck(id: string, seq: number, bytes: number): Promise<void> {
+  await invoke('term_ack', { id, seq, bytes });
+}
+
+/** API-023：提交主机密钥确认。 */
+export async function sessionHostkeyReply(
+  id: string,
+  challengeId: string,
+  accept: boolean,
+  remember: boolean,
+): Promise<void> {
+  await invoke('session_hostkey_reply', { id, challengeId, accept, remember });
+}
+
+/** API-022：提交一轮质询应答。 */
+export async function sessionAuthReply(
+  id: string,
+  challengeId: string,
+  answers: string[],
+): Promise<void> {
+  await invoke('session_auth_reply', { id, challengeId, answers });
+}
+
+/** API-018：会话快照数组。 */
+export function sessionList(): Promise<SessionInfo[]> {
+  return invoke<SessionInfo[]>('session_list');
+}
+
+/** 订阅 `session:state`，载荷先校验再交给界面。 */
+export function onSessionState(handler: (payload: SessionStateEvent) => void): Promise<() => void> {
+  return listen<unknown>('session:state', (event) => {
+    handler(parseSessionState(event.payload));
+  });
+}
+
+/** 订阅 `session:exit`。 */
+export function onSessionExit(handler: (payload: SessionExitPayload) => void): Promise<() => void> {
+  return listen<unknown>('session:exit', (event) => {
+    handler(parseSessionExit(event.payload));
+  });
+}
+
+/** 订阅 `session:hostkey-prompt`。 */
+export function onHostKeyPrompt(
+  handler: (payload: HostKeyPromptPayload) => void,
+): Promise<() => void> {
+  return listen<unknown>('session:hostkey-prompt', (event) => {
+    handler(parseHostKeyPrompt(event.payload));
+  });
+}
+
+/** 订阅 `session:auth-prompt`。 */
+export function onAuthPrompt(handler: (payload: AuthPromptPayload) => void): Promise<() => void> {
+  return listen<unknown>('session:auth-prompt', (event) => {
+    handler(parseAuthPrompt(event.payload));
+  });
 }
