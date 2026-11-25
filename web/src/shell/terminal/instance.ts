@@ -1,5 +1,5 @@
 // xterm 实例与插件装配。
-// Ref: TASK-0006 / DD-0001 4.3.3「装配」
+// Ref: TASK-0006 / FR-018、FR-045、DD-0001 4.3.3「装配」
 //
 // 只负责创建与销毁；输出消费、输入与 ack 在 `TerminalView` 与 `channel` 侧完成。
 

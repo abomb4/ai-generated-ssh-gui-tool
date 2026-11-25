@@ -4,11 +4,13 @@
 
 ## 1 状态摘要
 
-- 当前子任务：S4 评审已完成，结论「退回 S3」，见 `review.md`（RV-0001，blocking 7、minor 19）
-- 真机验收：OWNER 于 2026-11-25 回复「已验证」；不覆盖评审发现的七项 blocking
-- 下一步：按 `review.md` 的 R-001 至 R-007 修复（含用例），再**新开会话**复评；R-014／R-015 须同步回写 FR-015 与 DD 3.2／3.4／4.3.2／4.3.3
+- 当前子任务：S4 第三次复评已完成，结论「通过」，见 `review.md`（RV-0001 增补 0.3，blocking 0、minor 24）
+- 真机验收：OWNER 于 2026-11-25 回复「已验证」
+- 下一步：OWNER 确认 G4；另开设计任务回写 FR-015／FR-044、DD 3.2／3.4／4.1.1／4.1.2／4.3.2／4.3.3／6.2／6.3 与依赖表；本轮修复提交后归档到 `tasks/archive/`
 
 ## 2 日志
+
+- [2026-11-25 11:30] [S4] [code-reviewer] 动作：新开会话做第三次复评（RV-0001 增补 0.3），对象为 `03bb3bb` 之后的未提交工作区；结果：①**通过**，blocking 0、minor 24；②R-007 残余已修复——上一轮点名的 11 个文件均补上 `TASK-0006 / FR-xxx`，引用的 FR 逐条核对真实存在且语义对应，仅 `session/mod.rs`、`ssh/mod.rs` 两个纯再导出文件仍只有 DD，降为 N-007；③R-018 已修复——`TerminalView` 不再自行订阅事件，相位与提示改由 store 标签切片推导，store 新增按会话标识暂存的 `pending`（16 会话／64 事件双上限）与 `attach` 顺序回放、`fail` 同写 `phase='failed'`、`sessionEventsReady` 闸门，新增 5 条用例覆盖回填与同步失败；④N-001 关闭（`authenticate` 契约说明与实现一致）；⑤新增 4 条 minor：N-005 重连未解绑旧 `Channel` 且 `startSession` 无并发去重（当前放开相位使主流程基本不可达）、N-006 订阅失败被静默放行并连带跳过 `initSessionPrompts`、N-007 两个 barrel 文件头、N-008 无归属 `exit` 被丢弃与注释／用例口径不符；⑥门禁实测：核心 170、宿主 30、前端 56（8 文件）、`fmt --check`／`clippy -D warnings`／`tsc`／`eslint`／`vite build`／`check-size`（191.7KB/500KB）／`gen-types --check` 全绿，全仓无屏蔽手段；⑦四类已登记偏离判定不变，仍以「回写 `FR-015`、`FR-044`、`DD-0001` 3.2／3.4／4.1.1／4.1.2／4.3.2／4.3.3／6.2／6.3 与依赖表」为按 8.2 关单前置条件；下一步：OWNER 确认 G4 与「通过」结论，另开设计任务做文档回写，然后把本轮修复提交并归档到 `tasks/archive/`
 
 - [2026-11-25 10:40] [S3] [code-generator] 动作：按 RV-0001 修 7 条 blocking；结果：①R-001 密码失败改回 `E-AUTH-001`（`E-AUTH-003` 只留私钥口令错误），补断言防止回退；②R-002 重连不再重建 xterm——store 用 `reconnectTick` 触发，`TerminalView` 在同一实例上换会话，历史输出保留；③R-003 `open()` 每步与命令邮箱竞速，`session_cancel` 立即生效（新增 `SlowTransport` 用例），主机密钥与质询按 `auth_prompt_timeout_s` 超时，握手/认证超时改 15s/60s；④R-004 接受主机密钥即 `remember=true`，`known_hosts` 会写入；⑤R-005 坏帧按声明长度整帧跳过，超长长度丢弃剩余并等下一批，补「坏帧后能恢复」用例；⑥R-006 会话命令与 4 个事件并入 `gateway.ts`，载荷来自 `ts-rs` 生成类型并做运行期形状校验，删除 `ipc/session.ts`；⑦R-007 12 个 Rust 文件头与 3 个前端文件头补 FR 编号；⑧门禁：核心 170 条、宿主 30 条、前端 51 条，clippy/eslint/fmt/构建/体积（191.5KB/500KB）全过；未修的 19 条 minor 保留在评审报告
 

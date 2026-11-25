@@ -149,8 +149,8 @@ impl SshTransport {
 
     /// 执行认证；握手未完成时先等握手。
     ///
-    /// 密码错误 `E-AUTH-003`，私钥不可用 `E-AUTH-002`，认证失败 `E-AUTH-001`，
-    /// 方式不被接受 `E-AUTH-004`，往返超时 `E-AUTH-201`。
+    /// 凭据不被接受 `E-AUTH-001`，私钥不可用 `E-AUTH-002`，私钥口令错误 `E-AUTH-003`，
+    /// 方式不被接受 `E-AUTH-004`，等待应答超时 `E-AUTH-201`；用户取消由上层收敛为 `E-AUTH-202`。
     pub async fn authenticate(
         &mut self,
         user: &str,

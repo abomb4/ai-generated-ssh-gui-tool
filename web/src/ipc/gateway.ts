@@ -1,5 +1,5 @@
 // 命令网关：唯一的 IPC 入口，调用后立即做边界校验。
-// Ref: TASK-0004 / DD-0001 5.4 API-114、5.1「跨层命令」
+// Ref: TASK-0004、TASK-0006 / FR-014、FR-015、DD-0001 5.4 API-114、5.1「跨层命令」
 //
 // 命令名与 Rust 侧的 `#[tauri::command]` 一一对应；入参键用 camelCase，
 // Tauri 会映射到 Rust 的 snake_case 参数。

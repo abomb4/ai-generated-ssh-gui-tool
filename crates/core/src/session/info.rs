@@ -1,6 +1,6 @@
 //! 会话快照与隧道状态（CMP-007）。
 //!
-//! Ref: DD-0001 3.1「领域模型」的 `SessionInfo` 与 `TunnelState`、TP-019/TP-020
+//! Ref: TASK-0006 / FR-014、FR-018、DD-0001 3.1「领域模型」的 `SessionInfo` 与 `TunnelState`、TP-019/TP-020
 //!
 //! 会话快照不落盘，是宿主与界面之间唯一的会话真相。`state` 不存字段，由相位推导。
 

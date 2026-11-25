@@ -9,8 +9,6 @@ import type { JSX } from 'react';
 
 import { describeError } from '../../ipc/errors';
 import {
-  onSessionExit,
-  onSessionState,
   sessionClose,
   sessionOpen,
   sessionReconnect,
@@ -19,7 +17,7 @@ import {
   termInput,
 } from '../../ipc/gateway';
 import type { SessionPhase } from '../../types/generated/SessionPhase';
-import { useSessionsStore } from '../../stores/sessions';
+import { sessionEventsReady, useSessionsStore } from '../../stores/sessions';
 import { t } from '../../locales';
 import { AckTracker } from './ack';
 import { copyText, pasteText } from './clipboard';
@@ -49,8 +47,10 @@ export function TerminalView({
   const hostRef = useRef<HTMLDivElement | null>(null);
   const bundleRef = useRef<TerminalBundle | null>(null);
   const reconnectRef = useRef<(() => void) | null>(null);
-  const [phase, setPhase] = useState<SessionPhase>('resolving');
-  const [notice, setNotice] = useState<string | null>(null);
+  // 相位与提示只有一个来源：store 的标签切片（事件在 store 里统一归属与回放）
+  const tab = useSessionsStore((state) => state.tabs.find((item) => item.key === tabKey));
+  const phase = tab?.phase ?? 'resolving';
+  const notice = tab?.notice ?? null;
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
   const reconnect = useSessionsStore((state) => state.reconnect);
   const closeTab = useSessionsStore((state) => state.close);
@@ -69,8 +69,6 @@ export function TerminalView({
     let disposed = false;
     let ackFrame: number | null = null;
     let resizeTimer: ReturnType<typeof setTimeout> | null = null;
-    let stopState: (() => void) | null = null;
-    let stopExit: (() => void) | null = null;
 
     const scheduleAck = (): void => {
       if (ackFrame !== null || sessionId === null) {
@@ -121,6 +119,11 @@ export function TerminalView({
       const channel = bindChannel();
 
       try {
+        // 等全局订阅就绪：否则最早的状态／结束事件没有接收方，连暂存都做不到
+        await sessionEventsReady();
+        if (disposed) {
+          return;
+        }
         const cols = Math.max(1, bundle.terminal.cols);
         const rows = Math.max(1, bundle.terminal.rows);
         let opened: string;
@@ -140,12 +143,9 @@ export function TerminalView({
           return;
         }
         sessionId = opened;
-        setPhase('resolving');
-        setNotice(null);
+        // attach 会把相位复位并回放「标识落表前」到达的事件
         useSessionsStore.getState().attach(tabKey, opened);
       } catch (error: unknown) {
-        setPhase('failed');
-        setNotice(describeError(error, t));
         useSessionsStore.getState().fail(tabKey, describeError(error, t));
       }
     };
@@ -175,7 +175,7 @@ export function TerminalView({
       }
       const bytes = Array.from(new TextEncoder().encode(data));
       void termInput(sessionId, bytes).catch((error: unknown) => {
-        setNotice(describeError(error, t));
+        useSessionsStore.getState().note(tabKey, describeError(error, t));
       });
     });
 
@@ -202,24 +202,7 @@ export function TerminalView({
     });
     observer.observe(host);
 
-    void (async () => {
-      stopState = await onSessionState((event) => {
-        if (event.session_id !== sessionId) {
-          return;
-        }
-        setPhase(event.phase);
-        if (event.error !== null) {
-          setNotice(event.error.message);
-        }
-      });
-      stopExit = await onSessionExit((event) => {
-        if (event.session_id !== sessionId) {
-          return;
-        }
-        setNotice(event.reason === '' ? null : event.reason);
-      });
-      await startSession(false);
-    })();
+    void startSession(false);
 
     return () => {
       disposed = true;
@@ -232,8 +215,6 @@ export function TerminalView({
       }
       observer.disconnect();
       inputDisposable.dispose();
-      stopState?.();
-      stopExit?.();
       if (sessionId !== null) {
         void sessionClose(sessionId);
       }

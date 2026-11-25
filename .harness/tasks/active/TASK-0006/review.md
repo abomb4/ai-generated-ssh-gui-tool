@@ -122,3 +122,247 @@ updated: 2026-11-25
 | 模板版本 | 日期 | 变更内容 |
 | --- | --- | --- |
 | 1.0 | 2026-11-18 | 初版：门禁与追溯前置检查、问题分级、规范执行表（先语言硬约束、后通用各节）、结论二选一 |
+
+## 8 复评记录（第二版，RV-0001 增补，不改上文）
+
+本记录是对上文 RV-0001 的复评结果，追加而不覆盖：RV-0001 的正文、结论与唯一 minor／blocking 编号保持原样；本次结论以本记录为准。文档版本按增量记 0.2，frontmatter 保留 0.1 以免改动原文。
+
+### 8.1 复评范围与方式
+
+- 被复评提交：`03bb3bb fix(ssh,session,web): 修复 RV-0001 的 7 条 blocking`。
+- 复评会话：新开会话，只读 `task.md`、`handoff-context.md`、RV-0001、`standards/{_common,rust,js-ts}.md`、`DD-0001` 与需求条目；**未读** `work-log.md` 的实现过程日志，结论一律来自代码本身，不采信修复汇报。
+- 覆盖：`crates/core/src/ssh/**`、`crates/core/src/session/**`、`crates/core/src/config/effective.rs`、`crates/app/src/ipc/session.rs`、`web/src/ipc/gateway.ts`、`web/src/shell/{SessionsPane.tsx,terminal/**}`、`web/src/stores/sessions.ts`、`web/src/types/generated/**`、`crates/app/capabilities/default.json` 与三份依赖清单。
+- 本次复跑（静态检查与用例，均为本机实测，非引用工作日志）：
+
+| 项 | 命令 | 结果 |
+| --- | --- | --- |
+| 核心层用例 | `cargo test -p lithterm-core -j 1 --offline -- --test-threads=1` | 170 passed / 0 failed |
+| 宿主层用例 | `cargo test -p lithterm-app -j 1 --offline -- --test-threads=1` | 30 passed / 0 failed |
+| 前端用例 | `node node_modules/vitest/vitest.mjs run` | 51 passed / 0 failed（8 个文件） |
+| Rust 静态检查 | `cargo fmt --all -- --check`；`cargo clippy -p lithterm-core -p lithterm-app -j 1 --all-targets -- -D warnings` | 均 0 问题 |
+| 前端静态与构建 | `tsc --noEmit`；`eslint .`；`vite build`；`scripts/check-size.mjs` | 0 问题；首屏 gzip 191.5KB / 预算 500KB |
+| 屏蔽手段 | 全仓检索 `as any`、`: any`、`@ts-ignore`、`@ts-expect-error`、`eslint-disable`、`#[allow(` | 0 处 |
+
+- 未做：真机连接复验（需真实 sshd 与网络）；`cargo build` 发布产物。真机结论仍沿用 OWNER 于 2026-11-25 的「已验证」，不覆盖本条复评发现的缺陷。
+
+### 8.2 逐条复核（R-001 至 R-007）
+
+| ID | 原级别 | 复核结论 | 代码证据 |
+| --- | --- | --- | --- |
+| R-001 | blocking | **已修复** | `crates/core/src/ssh/auth.rs` 的 `map_failure` 三个分支统一返回 `ErrorCode::AuthFailed`，注释写明 `E-AUTH-003` 只留给私钥口令错误；`load_private_key` 仍按有无口令区分 `E-AUTH-003`／`E-AUTH-002`。用例 `should_mark_auth_failed_when_password_is_still_offered` 断言密码错误不等于 `E-AUTH-003`，`should_mark_method_unsupported_when_server_drops_it` 覆盖 `E-AUTH-004` |
+| R-002 | blocking | **已修复** | `TerminalView.tsx` 的挂载 effect 依赖只剩 `[connId, tabKey]`，重连走独立 effect 的 `reconnectTick`；`startSession(true)` 用 `session_reconnect` 后只替换 `sessionId`，`TerminalBundle` 未重建，历史输出留在同一 xterm 实例。`SessionsPane.tsx` 子视图 `key={tab.key}` 不再带 `generation`；`stores/sessions.ts` 的 `reconnect` 明确不清 `sessionId`（重连要用它调 API-017） |
+| R-003 | blocking | **已修复** | `crates/core/src/session/actor.rs` 新增 `await_step`：连接阶段每个 `await` 与命令邮箱 `select` 竞争，收到 `Close`／通道关闭即以 `E-AUTH-202` 收敛，用例 `should_abort_connect_when_cancelled` 在 2s 内结束；`auth_prompt_timeout` 经 `SessionSetup` 传进 `authenticate`，`auth.rs` 的 `prompt.answer` 与 `handler.rs` 的 `prompt.decide` 各自加超时（`E-AUTH-201`／按拒绝处理）；`session_cancel` 仍投 `Close`，语义与 `Close` 一致；`TerminalView` 在 `session_open` 返回后发现已卸载会补发 `sessionClose`，不再漏关 |
+| R-004 | blocking | **已修复** | `web/src/shell/terminal/prompts.ts` 的 `sessionHostkeyReply(..., accept, accept)`，接受即要求记住，`handler.rs` 的 `Accept { remember: true }` 分支可达并调用 `known_hosts::learn`，写入失败按 `E-HOST-004` 只记 warn、本次连接继续 |
+| R-005 | blocking | **已修复** | `web/src/shell/terminal/frame.ts` 版本不符时按声明长度（超上限时只跳帧头）推进 `offset`，声明长度超上限时整段丢弃并等下一批，`rest` 不再包含已判坏的头部；新增用例「坏帧之后应能恢复解析后续好帧」断言正常帧仍被返回 |
+| R-006 | blocking | **已修复（有残留）** | 会话命令与四类事件已并入 `web/src/ipc/gateway.ts`，事件经 `parseSessionState`／`parseSessionExit`／`parseHostKeyPrompt`／`parseAuthPrompt` 运行时校验后才交给界面；宿主侧 `StatePayload`、`ExitPayload`、`HostKeyPayload`、`AuthPayload`、`PromptPayloadItem` 已 `#[derive(TS)] #[ts(export)]`，`web/src/types/generated/` 出现对应生成物，`web/src/ipc/session.ts` 手写接口已删除且无残留引用。残留见 N-002 |
+| R-007 | blocking | **未修复（部分完成）** | 已补：`session/{actor,pipeline,batcher,credit,replay,frame}.rs`、`ssh/{auth,transport,handler,algorithms}.rs`、`config/effective.rs`、`ipc/session.rs`、`TerminalView.tsx`、`SessionsPane.tsx`、`stores/sessions.ts`。仍无 FR：`session/phase.rs`、`session/info.rs`、`ssh/known_hosts.rs`、`ssh/keys.rs`、`terminal/{frame,instance,keys,clipboard,ack,prompts}.ts`；`ipc/gateway.ts` 现承载会话命令与事件，文件头仍只标 `TASK-0004`。合计 10 个生产文件 + 1 个标注未跟进 |
+
+### 8.3 阻塞问题
+
+| ID | 级别 | 位置（文件:行） | 问题 | 依据 | 修复建议 |
+| --- | --- | --- | --- | --- | --- |
+| R-007 | blocking（残余） | `crates/core/src/session/phase.rs:3`、`crates/core/src/session/info.rs:3`、`crates/core/src/ssh/known_hosts.rs:3`、`crates/core/src/ssh/keys.rs:3`、`web/src/shell/terminal/frame.ts:2`、`web/src/shell/terminal/instance.ts:2`、`web/src/shell/terminal/keys.ts:2`、`web/src/shell/terminal/clipboard.ts:2`、`web/src/shell/terminal/ack.ts:2`、`web/src/shell/terminal/prompts.ts:2`、`web/src/ipc/gateway.ts:2` | 修复批次补了多数文件的 FR 标注，但仍有 10 个生产文件的文件头只有 DD 章节或 `TP-xxx`，`gateway.ts` 收编会话命令后仍只标 `TASK-0004`；需求到代码的追溯链在这些文件上仍断开 | `workflow/coding.md` 步骤 3「文件头或类注释标注 `Ref: TASK-xxxx/FR-xxx`」、完成判据「每条实现都能追到 `FR-xxx`」；`_common.md` 3「代码中的需求追溯标注 `Ref: TASK-xxxx/FR-xxx`」；`DD-0001` 8.2「切片关单前逐条确认」 | 按文件补：`phase.rs`、`info.rs`、`frame.ts`、`instance.ts`、`ack.ts` 标 FR-014／FR-018；`keys.ts`、`clipboard.ts`、`prompts.ts` 标 FR-010／FR-033／FR-046；`known_hosts.rs`、`keys.rs` 标 FR-010／FR-009；`gateway.ts` 改为 `TASK-0006 / FR-014、FR-015、DD-0001 5.4 API-114`。一条命令可验证：检索 `Ref:` 后应无只有 DD 的会话文件 |
+| R-018 | blocking（由 minor 升级） | `web/src/shell/terminal/TerminalView.tsx:205`、`web/src/shell/terminal/TerminalView.tsx:146`、`web/src/stores/sessions.ts:121`、`web/src/stores/sessions.ts:130`、`web/src/shell/SessionsPane.tsx:134` | 事件按 `sessionId` 过滤，而 `sessionId` 要等 `session_open` 返回才赋值：订阅先建立、`startSession` 后调用，后端在 `session_open` 返回前发出的 `session:state`／`session:exit`（含首个 `resolving`、快速失败的 `failed`）被两条订阅同时丢弃；同步失败路径只 `store.fail(notice)`，从不写 `tab.phase`，于是标签状态点停在「连接中」、右键「重新连接」被判为不可用（`RECONNECTABLE_PHASES` 只认 `closed`／`failed`），而界面又没有二次查询 `session_list` 的兜底 | `REQ-0001` FR-011「连接与认证失败的原因分类提示」、FR-014「标签、面板会话列表与状态栏同步」；`_common.md` 6「不吞错误」；`DD-0001` 4.3.1「会话状态只有一个来源」、API-066 | 二选一：①store 按 `tabKey` 暂存「尚未 attach 的事件」，`attach` 时回放并据此写 `phase`；②`session_open` 返回前先把会话落表，前端改按 `tabKey`（而非 `sessionId`）匹配事件。同步失败路径必须同时写 `phase='failed'`。补两条用例：`session_open` 返回前到达的 `failed` 事件能回填；同步失败后标签状态点为失败且右键重连可用 |
+| R-007／R-018 | — | — | 两项修完仍须**新开会话**复评，不得在同一会话内自证 | `workflow/coding.md`「禁止在同一会话内评审自己刚写的代码」；`skills/code-reviewer`「独立会话（硬要求）」 | G4 通过前不得进入 S5 |
+
+### 8.4 原 19 条 minor 重新定级
+
+| ID | 原级别 | 复评级别 | 代码现状（本会话核对） | 处置 |
+| --- | --- | --- | --- | --- |
+| R-008 | minor | minor | `crates/app/src/ipc/session.rs` 的 `session_close` 仍是先 `remove` 再让任务收尾 | 保留；与「已结束会话保留在会话表」偏离同源，随 `DD-0001` 4.1.1 关闭流程回写一并定稿 |
+| R-009 | minor | minor | `term_ack` 仍走 `send`，会话不存在时返回 `E-IPC-001`，与 API-026「错误码：无」不符 | 保留 minor（前端已 `catch`，无用户可见后果） |
+| R-010 | minor | minor | `session_set_encoding` 仍返回 `E-CFG-004`，API-021 登记为 `E-IPC-001` | 保留 minor；与 R-009 同一类，可一并改 |
+| R-011 | minor | **已关闭** | `HANDSHAKE_TIMEOUT` 15s、`AUTH_ROUND_TIMEOUT` 60s 已对齐 `DD-0001` 6.3；`prompt_timeout` 已有消费者（`handler.rs` 主机密钥、`auth.rs` 质询） | 关闭。附带说明：60s 按「每轮」而非「认证总时长」计时，与「等待用户应答不计入」的口径相容，但设计未写明，建议随文档同步补一句 |
+| R-012 | minor | minor | `actor.rs` 仍在 `T::connect` 之前 `advance(Resolved)`，`resolving` 相位被瞬间跳过 | 保留；改代码或回写 3.2 二选一 |
+| R-013 | minor | minor | `SessionsPane.tsx` 的可重连集合是 `closed`／`failed`；`phase.rs` 的 `can_reconnect` 仍只被自身用例调用 | 保留；`suspect` 未放开、`failed` 反而放开，与 `DD-0001` 4.3.2 两侧都不一致，随保活任务统一 |
+| R-014 | minor | minor（接受为已知限制） | `stores/sessions.ts` 收到 `exit=remote-normal` 仍只更新 `exit`／`notice`，不关闭标签 | 接受（OWNER 2026-11-24 决定）；条件是关单前回写 `FR-015` 与 3.2／3.4／4.3.3，见下方偏离判定 |
+| R-015 | minor | minor（接受为已知限制） | `TerminalView.tsx` 断线提示栏仍是「重新连接」「关闭」两个按钮 | 接受（OWNER 明确要求）；条件是回写 `FR-015` 与 4.3.2／4.3.3 |
+| R-016 | minor | minor | 帧负载仍整批 `terminal.write`（单批可达 256KB），无 128KB 切片，也无 `lastSeq` 连续性判断 | 保留；功能正确，属设计与实现口径差 |
+| R-017 | minor | minor（接受，S9 前） | `instance.ts` 仍在 `session_open` 前创建实例，配色、字体、`scrollback: 100_000` 为字面量 | 保留：主题与字号随 S9；`scrollback` 建议在接偏好时一并换成有效值，并回写 4.3.3 生命周期口径 |
+| R-018 | minor | **blocking** | 见上方阻塞问题表 | 升级，必须修复并补用例 |
+| R-019 | minor | minor | `channel.onmessage` 与 `terminal.write` 回调仍未判 `disposed`，卸载时也未置空 `onmessage` | 保留；重连接管期间旧通道仍可能写已销毁实例 |
+| R-020 | minor | minor | `ipc/session.rs` 仍普遍用 `expect("会话表锁未中毒")` | 保留；锁临界区内无 panic 源，消息已陈述不变量，但未达 `rust.md` 要求的「为什么不可能」；建议统一改为 `map_err` → `E-INTL-001`，或在文件头写一条统一说明 |
+| R-021 | minor | minor（接受，S9 前） | `start_session` 仍用 `GlobalSessionDefaults::default()` | 保留；建议留 `TODO(TASK-00xx)` 指向 S9 接入点 |
+| R-022 | minor | minor | `frame.rs` 的 `encode` 仍 `unwrap_or(u32::MAX)` | 保留；建议显式断言不变量并注释理由 |
+| R-023 | minor | minor（接受为已知限制） | `known_hosts` 读失败仍直接 `E-FILE-005`，`handler` 不降级 | 接受「不降级」并回写 4.1.2；否则需在 `handler` 里把读失败降级为 `Unknown` |
+| R-024 | minor | minor | `stores/sessions.ts` 的 `nextKey`／`nextOrdinal` 仍是模块级可变计数器 | 保留；违反 `js-ts.md`「模块级可变状态必须封装在函数或类内部」 |
+| R-025 | minor | minor | `sessions.test.ts` 新增了「重连保留标识／切换不重连」两条 store 用例，但仍无 `TerminalView`／`SessionsPane` 组件用例 | 保留；本次升级 R-018 正说明缺这一层，至少补「失败事件回填」与「状态点与右键重连一致」两条 |
+| R-026 | minor | minor | `actor.rs` 的 `reading_allowed` 仍名不副实且在内部 `flush_ready` | 保留 |
+
+### 8.5 新增 minor
+
+| ID | 级别 | 位置（文件:行） | 问题 | 依据 | 修复建议 |
+| --- | --- | --- | --- | --- | --- |
+| N-001 | minor | `crates/core/src/ssh/transport.rs:152` | `authenticate` 的文档仍写「密码错误 `E-AUTH-003`」，与 R-001 的修复相反，契约说明与实现冲突 | `_common.md` 10「公开接口必须有契约说明」 | 改为「密码或口令错误 `E-AUTH-001`，私钥口令错误 `E-AUTH-003`」 |
+| N-002 | minor | `web/src/ipc/gateway.ts:186`、`web/src/ipc/gateway.ts:292` | 守卫只检查字段是否为字符串／数组，未校验 `phase`、`ui_state`、`exit` 的枚举取值与 `error` 结构；`sessionList` 直接 `invoke<SessionInfo[]>` 未做运行时校验；新增的四个 parse 函数无一条用例 | `js-ts.md` 1「边界必须运行时校验」、`_common.md` 11 | 用取值集合收窄三个枚举字段并校验 `error`；`sessionList` 改走 `unknown` + 守卫；补 3 条守卫用例（缺字段、枚举越界、`error` 结构不符） |
+| N-003 | minor | `docs/03-implementation-design.md:277` | 依赖登记表未收录 `tauri-plugin-clipboard-manager` 与 `@tauri-apps/plugin-clipboard-manager`，且仍列着 `encoding_rs`（编码收窄后已不使用） | `DD-0001` 8.2「设计与实现不一致处已回写本文」 | 依赖表补剪贴板插件一行（版本走锁文件）、删除或标注 `encoding_rs` 为「编码切换恢复后启用」 |
+| N-004 | minor | `crates/app/src/ipc/session.rs:428` | 前端改为「`session_open` 返回后若已卸载则补 `sessionClose`」，`session_cancel` 已无调用方；该命令在会话不存在时返回 `E-IPC-001`，而 API-024 登记「错误码：无、幂等」 | `DD-0001` 5.1 API-024；`_common.md` 12「空实现／无主代码」 | 要么让 `TerminalView` 在 `sessionId` 为空时改调 `session_cancel`，要么保留命令但把缺失会话视为成功，并在注释写明「供连接阶段取消，前端用补发 close 等价实现」 |
+
+### 8.6 已登记偏离判定
+
+| 偏离项 | 与哪条冲突 | 判定 | 条件 |
+| --- | --- | --- | --- |
+| 编码首版仅 UTF-8 | `FR-044` 编码切换；`DD-0001` 4.1.1「编码切换」、6.2／6.3 的 `term.encoding` 仍含 `GBK`；`config/validate.rs` 仍接受 `GBK` | **接受**（OWNER 2026-11-24 决定，B-03 关闭；`config/effective.rs` 已把非 UTF-8 回退为 UTF-8 并记 warn，行为确定且可测） | 关单前回写 4.1.1、6.2、6.3 与 `validate.rs` 取值；`FR-044` 标注「首版受限」，并在 `DD-0001` 8.3 或后续任务登记恢复计划 |
+| Windows 私钥 ACL 不查 | `DD-0001` 4.1.2「认证」第 4 条「Windows 查 ACL」 | **接受为已知限制**（Unix 分支仍严格检查组与其他位；Windows 只确认可读并记一条 debug，属「少提醒」而非「错误放行」） | 关单前把 4.1.2 改为「Windows 首版只校验可读性」并登记限制；建议单开一条安全跟进项，不要只留在交接摘要 |
+| 断线提示栏带「重新连接／关闭」按钮 | `FR-015`「提示区域内不放按钮」；`DD-0001` 4.3.3「断线覆盖层只提示、不放操作按钮」 | **接受**（OWNER 明确要求；按钮只在 `closed`／`failed` 显示，不自动重连，与「不自动重连、保留缓冲」的主体口径不冲突） | 关单前回写 `FR-015` 与 4.3.2／4.3.3，并统一「操作入口」表述（右键菜单仍在，不能写成「唯一入口」）；同时确认这是需求变更而非实现偏离，需 OWNER 签字 |
+| 已结束会话保留在会话表直到标签关闭 | `DD-0001` 4.1.1 关键流程第 9 条「发 `session:exit` → 从会话表移除」 | **接受**（重连要按会话标识读 `conn_id`，API-017 需要该条目；条目随标签关闭释放，内存不随会话数无界增长） | 关单前回写 4.1.1 关闭流程为「发 `session:exit` → 保留条目至标签关闭 → 再移除」；与 R-008 的 `session_close` 时序一并定稿，避免两套口径 |
+
+判定说明：以上四项都是 OWNER 已表态或已批准的决定，按仓库约定「用户当前指令优先于既有文档」，本次不再计为 blocking；但 `DD-0001` 8.2 把「设计与实现不一致处已回写本文」列为关单判据，因此四项均为**关单前必须完成的文档回写**，未回写不得按 8.2 关闭本切片。回写应由设计角色在独立任务中完成并请 OWNER 确认，不能由本次复评代笔。
+
+### 8.7 新增依赖与能力最小化复核
+
+| 项 | 现状 | 判定 |
+| --- | --- | --- |
+| Cargo 依赖 | `crates/app/Cargo.toml` 的 `tauri-plugin-clipboard-manager = "2"`，版本由 `Cargo.lock` 锁定 | 合格 |
+| npm 依赖 | `web/package.json` 的 `@tauri-apps/plugin-clipboard-manager ^2.5.0`，与仓库既有 caret 风格一致，`pnpm-lock.yaml` 锁定 | 合格 |
+| 能力清单 | `crates/app/capabilities/default.json` 只加 `clipboard-manager:allow-read-text` 与 `allow-write-text`；未开 `clear`、`read-image`、`write-image`、`write-html`、`write-secret`，也未新增 shell／fs／url／window-state | **合格：两项能力正好覆盖 `copyText`（write）与 `pasteText`（read），无多余授权** |
+| 与设计的关系 | `ARCH-0001` IF-006 允许「宿主剪贴板命令」，`DD-0001` 2.4 把剪贴板列入五类插件能力；实现选宿主插件而非 `navigator.clipboard`，理由（WebView2 站点权限提示、暴露 `tauri.localhost`）成立 | 与设计相容；仅缺 2.3 依赖表登记（N-003） |
+
+结论：这两项能力是当前用法的**最小集合**，不接受再收窄（只给 write 会让中键粘贴不可用，只给 read 会让复制不可用），也不建议现在扩到图片剪贴板。
+
+### 8.8 规范执行情况（复评）
+
+| 规范章节 | 结果 | 关联问题 |
+| --- | --- | --- |
+| 语言「不可让渡的硬约束」（Rust，逐条） | 有问题（非 blocking） | 错误：`expect` 锁中毒仍存，R-020 保留；错误类型、unsafe（0 处）、所有权、并发（无持锁跨 `.await`）、确定性均通过 |
+| 语言「不可让渡的硬约束」（JS/TS，逐条） | 有问题 | 边界运行时校验已落地但守卫不完整（N-002）；模块级可变状态 R-024；资源释放 R-019；其余（强类型、无 `any`、无 `var`、无悬空 Promise、前端安全）通过 |
+| 设计与依赖 | 通过 | 会话命令与事件已收敛到 `gateway.ts`，russh 类型仍不出 `ssh/` |
+| 依赖注入与共享状态 | 通过 | 新增插件只在前端 `clipboard.ts` 使用，能力最小；无新增全局可变状态 |
+| 结构与括号／命名 | 通过 | `cargo fmt --check`、Prettier、ESLint 均 0 |
+| 常量与魔法值 | 通过（R-017 保留） | 帧头、超时、队列上限均已常量化 |
+| 错误处理 | 有问题 | R-007 见上；错误码 R-009／R-010／N-004 保留；`E-AUTH-003` 误用已消除（R-001） |
+| 资源与内存 | 有问题（R-019） | 取消路径已能在连接阶段释放（R-003 修复）；已销毁终端仍可能被写 |
+| 确定性与并发 | 通过 | 时间由调用方传入，单任务串行；本次未引入新并发面 |
+| 安全 | 通过 | 剪贴板只给纯文本读写；无硬编码密钥；`known_hosts` 原子替换；Windows ACL 见偏离判定 |
+| 测试与提交（含静态检查） | 有问题 | 覆盖率提升（170／30／51），但 R-018／N-002 两条修复项与新增守卫缺用例（R-025） |
+| 需求追溯 | 未通过 | R-007 残余 |
+
+### 8.9 复评结论
+
+- 结论：**存在 blocking 问题，退回 S3**
+- blocking 问题数：**2**（R-007 残余、R-018 升级）
+- minor 问题数：**21**（原 19 条中 R-011 关闭、R-018 升级为 blocking，其余 17 条保留，另新增 N-001 至 N-004）
+- 四类已登记偏离：全部**接受**，但均为关单前必须完成的文档回写（编码仅 UTF-8、Windows 私钥 ACL、断线提示栏按钮、已结束会话保留在会话表）
+- 新增依赖与能力：**最小化合格**（仅 `read-text`／`write-text`）
+- 遗留项处理：
+  1. 先修 R-007（机械补 10 个文件的 FR 标注 + `gateway.ts` 任务号）与 R-018（事件按 `tabKey` 暂存回放，或改按 `tabKey` 匹配；同步失败同时写 `phase`），各补用例；改完连同 `cargo clippy -p lithterm-core -p lithterm-app -j 1 -D warnings`、`cargo test --test-threads=1`、`tsc --noEmit`、`eslint`、`vitest run` 回执。
+  2. 修完必须**再新开会话**复评（本次已用独立会话，下一轮同样不得自证）。
+  3. 四类偏离的文档回写（`FR-015`、`FR-044`、`DD-0001` 3.2／3.4／4.1.1／4.1.2／4.3.2／4.3.3／6.2／6.3、`validate.rs`）与依赖表补登（N-003）由设计角色另开任务完成，是切片按 8.2 关单的前置条件，不属本轮 blocking。
+  4. 其余 19 条 minor 按上表处置：R-008 与「会话表保留」偏离合并定稿；R-013 随保活任务统一；R-020／R-022／R-024／R-026 属清理项，可在 S5 前顺手处理。
+
+### 8.10 复评变更记录
+
+| 版本 | 日期 | 变更内容 | 作者 |
+| --- | --- | --- | --- |
+| 0.2 | 2026-11-25 | 复评 R-001 至 R-007：6 条已修复、R-007 部分完成；19 条 minor 重新定级（1 条关闭、1 条升级 blocking、17 条保留）、新增 4 条 minor；判定四类偏离接受并附回写条件；剪贴板两项能力判为最小集；结论仍退回 S3，blocking 2 | OWNER |
+
+## 9 复评记录（第三版，RV-0001 增补，不改上文）
+
+本记录是对上文与上一轮复评的第三次复核，追加而不覆盖：RV-0001 正文与上一轮记录原文保持不动，本次结论以本节为准。文档版本按增量记 0.3，frontmatter 保留 0.1 以免改动原文。
+
+### 9.1 复评范围与方式
+
+- 复评对象：`03bb3bb` 之后的**未提交工作区**（`git status --short` 显示 16 个文件改动，其中源码 15 个、本轮留痕 1 个）；修复内容为 R-007 残余标注与 R-018 事件归属。关单前应把本轮改动作为一次独立提交落库，复评结论以该提交为准。
+- 复评会话：新开会话；只读 `task.md`、`handoff-context.md`、RV-0001（含上一轮记录）、`standards/{_common,rust,js-ts}.md`、`DD-0001` 与需求条目；**未读** `work-log.md` 的实现过程记录，结论一律来自代码本身。
+- 覆盖：`crates/core/src/{session,ssh}/**`、`crates/core/src/config/effective.rs`、`crates/app/src/ipc/session.rs`、`web/src/ipc/{gateway.ts,parse.ts}`、`web/src/shell/{Shell.tsx,SessionsPane.tsx,terminal/**}`、`web/src/stores/**`、`web/src/types/generated/**`、`crates/app/capabilities/default.json` 与三份依赖清单、`docs/03-implementation-design.md` 的依赖登记表与偏离相关条款。
+- 本次复跑（本机实测，非引用工作日志）：
+
+| 项 | 命令 | 结果 |
+| --- | --- | --- |
+| 核心层用例 | `cargo test -p lithterm-core -j 1 --offline -- --test-threads=1` | 170 passed / 0 failed |
+| 宿主层用例 | `cargo test -p lithterm-app -j 1 --offline -- --test-threads=1` | 30 passed / 0 failed |
+| 前端用例 | `node node_modules/vitest/vitest.mjs run`（`web/`） | 56 passed / 0 failed（8 个文件，较上轮 +5） |
+| Rust 静态检查 | `cargo fmt --all -- --check`；`cargo clippy -p lithterm-core -p lithterm-app -j 1 --all-targets -- -D warnings` | 均 0 问题 |
+| 前端静态与构建 | `tsc --noEmit`；`eslint .`；`vite build`；`scripts/check-size.mjs` | 0 问题；首屏 gzip 191.7KB / 预算 500KB |
+| 类型生成一致性 | `node scripts/gen-types.mjs --check` | 生成物与 Rust 源码一致 |
+| 屏蔽手段 | 全仓检索 `as any`、`: any`、`@ts-ignore`、`@ts-expect-error`、`eslint-disable`、`#[allow(` | 0 处 |
+
+- 口径说明：本会话 `pnpm` 不在 PATH，构建改用 `node web/node_modules/vite/bin/vite.js build` + `node web/scripts/check-size.mjs`（等价于 `pnpm --dir web build` 的第二步，`tsc --noEmit` 已单独执行）。
+- 未做：真机连接复验（需真实 sshd 与网络），真机结论仍沿用 OWNER 于 2026-11-25 的「已验证」。
+
+### 9.2 逐条复核 R-007 与 R-018
+
+| ID | 原级别 | 复核结论 | 代码证据 |
+| --- | --- | --- | --- |
+| R-007 | blocking（残余） | **已修复（barrel 除外，见 N-007）** | 上一轮点名的 11 个文件已全部补上任务号与 FR：`session/{phase,info}.rs`、`ssh/{known_hosts,keys}.rs`、`terminal/{frame,instance,keys,clipboard,ack,prompts}.ts`、`ipc/gateway.ts` 现分别标 `TASK-0006 / FR-014、FR-015`、`FR-008、FR-009`、`FR-010`、`FR-018、FR-045`、`FR-033`、`FR-046`、`FR-014`、`FR-010、FR-055`、`TASK-0004、TASK-0006 / FR-014、FR-015`。逐条核对引用的 FR 在 `docs/01-requirements.md` 中真实存在且语义对应（FR-033 按键归属、FR-045 回滚行数、FR-046 复制粘贴、FR-055 交互式认证）。实现文件的追溯链已闭合；`session/mod.rs`、`ssh/mod.rs` 两个纯再导出文件仍只有 DD，降级为 N-007 |
+| R-018 | blocking（由 minor 升级） | **已修复** | `TerminalView.tsx` 不再自行订阅事件，相位与提示改由 store 切片推导（`const tab = useSessionsStore((state) => state.tabs.find(...))`，`phase = tab?.phase ?? 'resolving'`）；`stores/sessions.ts` 新增按会话标识暂存与回放：`pending` 表 + `pushPending`（会话数上限 16、单会话事件 64）+ `attach` 时先复位再按到达顺序 `buffered.reduce(applyEvent, attached)`，`close` 时清掉该会话的暂存；`fail` 同时写 `phase: 'failed'` 与 `notice`（原注释与实现一致，重连入口据相位放开）；新增 `sessionEventsReady()` 闸门，`startSession` 在 `session_open` 前 await，保证订阅先就位。用例：「标识落表前到达的失败事件在 attach 后回填」「回填按到达顺序应用」「同步失败同时写相位与提示」「事件只写到标识匹配的标签」四条，覆盖上一轮要求的两个场景 |
+
+### 9.3 原 17 条 minor 与 N-001 至 N-004 重新定级
+
+| ID | 复评级别 | 代码现状（本会话核对） | 处置 |
+| --- | --- | --- | --- |
+| R-008 | minor | `session_close` 仍是先 `remove` 再让任务收尾 | 保留；随「会话表保留到标签关闭」的文档回写一并定稿 |
+| R-009 | minor | `term_ack` 仍经 `send`，会话不存在时返回 `E-IPC-001`（API-026 登记「错误码：无」） | 保留 minor，无用户可见后果 |
+| R-010 | minor | `session_set_encoding` 非 UTF-8 仍返回 `E-CFG-004`，API-021 登记为 `E-IPC-001` | 保留，可与 R-009 一并改 |
+| R-012 | minor | `actor.rs` 仍在 `T::connect` 之前 `advance(Resolved)`，`resolving` 被瞬间跳过 | 保留；改代码或回写 3.2 二选一 |
+| R-013 | minor | `RECONNECTABLE_PHASES` 仍是 `closed`／`failed`，`SessionPhase::can_reconnect` 仍只被自身用例调用 | 保留；随保活／`suspect` 任务统一口径 |
+| R-014 | minor（接受为已知限制） | `exit=remote-normal` 仍只更新 `exit`／`notice`，不关闭标签 | 接受（OWNER 2026-11-24 决定）；关单前须回写 `FR-015` 与 3.2／3.4／4.3.3 |
+| R-015 | minor（接受为已知限制） | 断线提示栏仍是「重新连接」「关闭」两个按钮 | 接受（OWNER 明确要求）；关单前须回写 `FR-015` 与 4.3.2／4.3.3 |
+| R-016 | minor | 帧负载仍整批 `terminal.write`（单批可达 256KB），无 128KB 切片与 `lastSeq` 连续性判断 | 保留；功能正确，属设计与实现口径差 |
+| R-017 | minor（接受，S9 前） | `instance.ts` 仍在 `session_open` 前建实例，配色／字体／`scrollback: 100_000` 为字面量 | 保留；接偏好时一并换有效值并回写 4.3.3 |
+| R-019 | minor | `bindChannel` 的 `onmessage` 与 `terminal.write` 回调仍未判 `disposed`，卸载时未置空 | 保留；与新增 N-005 同一处修复，见下 |
+| R-020 | minor | `ipc/session.rs` 仍有 12 处 `expect("…锁未中毒")` | 保留；建议统一 `map_err` → `E-INTL-001` 或在文件头写统一说明 |
+| R-021 | minor（接受，S9 前） | `start_session` 仍用 `GlobalSessionDefaults::default()` | 保留；建议留 `TODO(TASK-00xx)` 指向 S9 接入点 |
+| R-022 | minor | `frame.rs` 的 `encode` 仍 `unwrap_or(u32::MAX)` | 保留；建议显式断言不变量并注释理由 |
+| R-023 | minor（接受为已知限制） | `known_hosts` 读失败仍直接 `E-FILE-005`，`handler` 不降级 | 接受「不降级」；关单前回写 4.1.2 |
+| R-024 | minor | `stores/sessions.ts` 的 `nextKey`／`nextOrdinal` 仍是模块级可变计数器 | 保留；违反 `js-ts.md`「模块级可变状态必须封装在函数或类内部」 |
+| R-025 | minor | 新增 5 条 store 用例，但仍无 `TerminalView`／`SessionsPane` 组件用例 | 保留；「状态点与右键重连一致」这类断言目前只靠 store 相位间接覆盖 |
+| R-026 | minor | `reading_allowed` 仍名不副实且在内部 `flush_ready` | 保留 |
+| N-001 | **已关闭** | `transport.rs` 的 `authenticate` 契约说明已改为「凭据不被接受 `E-AUTH-001`，私钥口令错误 `E-AUTH-003`，等待应答超时 `E-AUTH-201`，用户取消由上层收敛 `E-AUTH-202`」，与实现一致 | 关闭 |
+| N-002 | minor | `parseSessionState`／`parseSessionExit`／`parseHostKeyPrompt`／`parseAuthPrompt` 仍只判字段存在与类型，未收窄 `phase`／`ui_state`／`exit` 取值、未校验 `error` 结构；`sessionList` 仍 `invoke<SessionInfo[]>` 无运行时校验；四个 parse 函数仍无用例 | 保留；建议用取值集合收窄并补 3 条守卫用例 |
+| N-003 | minor | `docs/03-implementation-design.md` 依赖表仍列 `encoding_rs`，未收录 `tauri-plugin-clipboard-manager` 与 `@tauri-apps/plugin-clipboard-manager` | 保留；随偏离回写同批补一行、删一行 |
+| N-004 | minor | `session_cancel` 仍无前端调用方，会话不存在时返回 `E-IPC-001`（API-024 登记「错误码：无、幂等」） | 保留；注释写明「前端以补发 `session_close` 等价实现」或缺失会话视为成功 |
+
+### 9.4 本轮新增 minor
+
+| ID | 级别 | 位置（文件:行） | 问题 | 依据 | 修复建议 |
+| --- | --- | --- | --- | --- | --- |
+| N-005 | minor | `web/src/shell/terminal/TerminalView.tsx:89`、`web/src/shell/terminal/TerminalView.tsx:114` | 重连在**同一实例**上换会话后，旧 `Channel` 的 `onmessage` 没有解绑，且新旧闭包共用同一 `rest`／`tracker` 变量：旧会话收尾时 `shutdown` 会先 `flush_and_send` 再发结束事件，若仍有待发批次就会写进新会话的终端，并让新账本记入旧帧的序号与字节。当前「重新连接」只在 `closed`／`failed` 放开，而 `closed` 状态在冲刷之后才发出，主流程基本不可达；但 `startSession` 无并发去重（双击重连会让两次 `session_open` 共用一个终端），可达性并非为零 | `js-ts.md` 1「资源释放：注册与注销必须成对」；`DD-0001` 4.3.3「输出消费」一次会话一条通道；`REQ-0001` FR-015「重连后历史输出仍在」要求的是旧输出不被重放 | 在 effect 内保留 `let bound: Channel<number[]> \| null` 与自增 `epoch`：绑定新通道前把旧通道 `onmessage` 置为空函数；`onmessage` 首行判 `disposed || epoch !== current` 直接返回（同时覆盖 R-019）；`startSession` 入口用一个 `starting` 标志或 epoch 拒绝重入 |
+| N-006 | minor | `web/src/stores/sessions.ts:286`、`web/src/shell/Shell.tsx:26` | 事件订阅失败时 `initSessionEvents` 只在 `finally` 里放行闸门、不返回也不抛给界面，`Shell` 的 `void (async …)` 也没有 `catch`：结果是 `initSessionPrompts` 被跳过（主机密钥与质询再无接收方），后续会话在无接收方的情况下照常打开，相位停在「连接中」，用户看不到任何原因 | `_common.md` 6「不吞错误」 | 闸门放行前把失败原因写进 store（例如 `fail` 到当前标签或一条 toast），或让 `initSessionPrompts` 与 `initSessionEvents` 各自独立启动、互不阻塞 |
+| N-007 | minor | `crates/core/src/session/mod.rs:3`、`crates/core/src/ssh/mod.rs:3` | 两个纯再导出文件头仍只有 `DD-0001`，无 `TASK-0006`／`FR-xxx`；若继续用「检索 `Ref:` 后不得只有 DD」的机械口径验收会被判不合格，实际不含实现 | `workflow/coding.md` 步骤 3「文件头或类注释标注 `Ref: TASK-xxxx/FR-xxx`」 | 两个文件头各补 `TASK-0006 / FR-014、FR-018`（session）与 `FR-007 至 FR-011、FR-018`（ssh）；或将验收口径明确为「仅实现文件需追溯」 |
+| N-008 | minor | `web/src/stores/sessions.ts:8`、`web/src/stores/sessions.ts:156`、`web/src/stores/sessions.test.ts:129` | 文件头写「在那之前到达的事件先按会话标识暂存」，但 `ingest` 对无归属的 `exit` 直接丢弃：`session_open` 返回前若只到 `session:exit`（或 `reason` 在 exit 事件里更完整），回放时拿不到 `reason`。对应用例的 `exit` 断言实际由前一条 `state` 事件满足，未真正覆盖 exit 回放 | `_common.md` 1「显式优于隐式」、6「不吞错误」；`DD-0001` API-066「会话状态只有一个来源」 | 要么把 `exit` 也按会话标识暂存（上限同 64），要么把注释与用例改到与实现一致并断言「state 携带 exit」这一前提 |
+
+### 9.5 已登记偏离的关单前置条件（判定不变）
+
+四类偏离（编码仅 UTF-8、Windows 私钥 ACL 不查、断线提示栏带按钮、已结束会话保留在会话表）本轮判定与上一轮一致：**接受，但不属本任务代码范围内可闭环的事项**。`DD-0001` 8.2 仍把「设计与实现不一致处已回写本文」列为关单判据，故下列回写是**切片按 8.2 关闭的前置条件**，须由设计角色另开任务完成并请 OWNER 确认，不能由本次复评代笔：
+
+1. `FR-015`（断线提示区域不放按钮、`remote-normal` 自动关闭）、`DD-0001` 3.2／3.4／4.3.2／4.3.3；
+2. `FR-044` 首版受限与 `DD-0001` 4.1.1 编码切换条款、6.2／6.3 的 `term.encoding` 取值、`config/validate.rs` 的 `GBK`；
+3. `DD-0001` 4.1.2 的 Windows ACL 与「`known_hosts` 读失败不降级」（R-023）；
+4. `DD-0001` 4.1.1 关键流程第 9 条改为「发 `session:exit` → 保留条目至标签关闭 → 再移除」，与 R-008 的 `session_close` 时序一并定稿；
+5. 依赖登记表补 `tauri-plugin-clipboard-manager` 一行、删除或标注 `encoding_rs`（N-003）。
+
+### 9.6 规范执行情况（第三次复评）
+
+| 规范章节 | 结果 | 关联问题 |
+| --- | --- | --- |
+| 语言「不可让渡的硬约束」（Rust，逐条） | 通过（遗留非 blocking） | 错误类型、unsafe（0 处）、所有权、并发（无持锁跨 `.await`）、确定性均通过；`expect` 锁中毒见 R-020 |
+| 语言「不可让渡的硬约束」（JS/TS，逐条） | 有问题（非 blocking） | 强类型、无 `any`、无 `var`、无悬空 Promise、前端安全通过；边界运行时校验仍不完整（N-002）；资源释放（N-005／R-019）；模块级可变状态（R-024） |
+| 设计与依赖 | 通过 | 会话命令与事件收敛在 `gateway.ts`；russh 类型不出 `ssh/`；`TerminalView` 不再直接订阅事件 |
+| 依赖注入与共享状态 | 通过 | 新增 `pending`、`eventGate` 都在 store 内部；`createEventGate` 的可变状态收在闭包里，未导出可变对象 |
+| 结构与括号／命名 | 通过 | `cargo fmt --check`、Prettier、ESLint 均 0；函数长度与嵌套在限内 |
+| 常量与魔法值 | 通过（R-017 保留） | 新增上限 `MAX_PENDING_SESSIONS`／`MAX_PENDING_EVENTS`／`RESIZE_DEBOUNCE_MS` 均已常量化 |
+| 错误处理 | 有问题（非 blocking） | N-006 吞订阅失败；R-009／R-010／N-004 错误码口径保留；R-001 的误用已消除 |
+| 资源与内存 | 有问题（非 blocking） | N-005 旧通道未解绑；R-019 已销毁终端仍可能被写；`pending` 有双上限，不会无界增长 |
+| 确定性与并发 | 通过 | 事件处理是纯函数式归约，`pushPending` 先删再插保证淘汰顺序确定；无新增时钟／网络依赖 |
+| 安全 | 通过 | 剪贴板仅纯文本读写；无硬编码密钥；`known_hosts` 原子替换；Windows ACL 见偏离判定 |
+| 测试与提交（含静态检查） | 有问题（非 blocking） | 前端 56 条用例中本轮新增 5 条；组件层仍无用例（R-025），N-002／N-005 无用例；静态检查全绿 |
+| 需求追溯 | 通过（barrel 见 N-007） | 全部实现文件均有 `Ref: TASK-0006 / FR-xxx`，引用的 FR 真实存在 |
+
+### 9.7 复评结论
+
+- 结论：**通过**
+- blocking 问题数：**0**（R-007 残余与 R-018 均已修复）
+- minor 问题数：**24**（17 条保留 + N-002 至 N-004 保留 + N-005 至 N-008 新增；R-011、R-018、N-001 关闭）
+- G4 判据：blocking 为 0，满足进入 S5 的条件；结论请 OWNER 确认后升 `status: confirmed`。
+- 遗留项处理：
+  1. 本轮改动仍在工作区未提交，关单前请作为一次独立提交落库，复评结论以该提交为准；提交前重跑 `cargo clippy -p lithterm-core -p lithterm-app -j 1 -D warnings`、`cargo test --test-threads=1`、`tsc --noEmit`、`eslint`、`vitest run` 即可，本次已实测全绿。
+  2. 上文五类文档回写是 `DD-0001` 8.2 的关单前置条件，须另开设计任务并请 OWNER 确认；未完成前不得把本切片从 `tasks/active/` 归档。
+  3. 建议在 S5 沉淀前顺手处理四项清理：N-005（旧通道解绑 + 重连去重，与 R-019 同一处）、N-006（订阅失败可见）、N-007（两个 barrel 文件头）、N-008（exit 暂存口径），各 1 至 3 行改动，均有明确落点。
+  4. 其余 minor 按上表处置：R-013 随保活／`suspect` 任务统一；R-020／R-022／R-024／R-026 属清理项；R-016／R-017／R-021 待偏好接入（S9）时一并处理。
+
+### 9.8 复评变更记录
+
+| 版本 | 日期 | 变更内容 | 作者 |
+| --- | --- | --- | --- |
+| 0.3 | 2026-11-25 | 第三次复评：R-007 残余与 R-018 均判已修复，N-001 关闭；17 条 minor 保留、N-002 至 N-004 保留、新增 N-005 至 N-008；新增 5 条前端用例与 `gen-types --check` 均通过；结论改为通过，blocking 0，minor 24 | OWNER |

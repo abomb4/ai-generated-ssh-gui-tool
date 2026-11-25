@@ -66,7 +66,7 @@ related_tasks: ["TASK-0005"]
 | 阶段 | 状态 | 门禁 | 确认人 / 日期 |
 | --- | --- | --- | --- |
 | S3 编码 | done | 真机验收由 OWNER 于 2026-11-25 回复「已验证」；离线门禁为真：核心层 169 条、宿主层 25 条、前端 50 条，clippy/eslint/fmt/构建/体积全绿；编码仅 UTF-8，DD 条款待同步 | OWNER / 2026-11-25 |
-| S4 评审 | done | 未过 G4：blocking 7、minor 19，结论「退回 S3」，见 `review.md`（RV-0001）；修复后须新开会话复评 | — |
+| S4 评审 | done | 已过 G4：第三次复评（2026-11-25）blocking 0、minor 24，结论「通过」，见 `review.md`（RV-0001 复评 0.3）；五类文档回写是 8.2 的关单前置 | OWNER / 2026-11-25 |
 
 ## 7 任务分解
 
@@ -99,6 +99,7 @@ related_tasks: ["TASK-0005"]
 | 2026-11-24 | S3-03 部分交付：`batcher` 三道批次口径、`credit` 4MB/2MB 信用与 3s/30s 闸门、`replay` 4MB 原文环，新增 19 条用例，核心层 148 条全绿；GBK 解码依赖未定，登记 B-03 | code-generator-rust |
 | 2026-11-24 | 范围决定：OWNER 定编码首版仅 UTF-8、GBK 延后，B-03 关闭，S3-03 关单；Windows 私钥 ACL 检查暂不做，登记为已知限制并给出三个选项待 OWNER 最终选择 | OWNER / code-generator-rust |
 | 2026-11-24 | ACL 决定落账：OWNER 接受「少提醒」，按「改设计 + 登记限制」处理，不改代码，DD 4.1.2 的 ACL 条款与编码条款同批做文档同步；S3-04 前置 `config/effective.rs` 完成（6 条用例），核心层 154 条全绿 | OWNER / code-generator-rust |
+| 2026-11-25 | S4 收尾：R-001～R-007 修复后第三次复评通过（blocking 0、minor 24），代码与留痕同批提交；文档回写另开设计任务 | code-generator-rust |
 
 ## 10 模板变更记录
 
