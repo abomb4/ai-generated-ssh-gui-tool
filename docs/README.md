@@ -38,8 +38,8 @@
 | 编号 | 文件 | 阶段 | 门禁 | 状态 | 模板 | doc_id |
 | --- | --- | --- | --- | --- | --- | --- |
 | 01 | `01-requirements.md` | S1 | G1 | confirmed | `101-requirements.md` | REQ-0001 |
-| 02 | `02-architecture-design.md` | S2 | G2 | review | `102-architecture-design.md` | ARCH-0001 |
-| 03 | `03-implementation-design.md` | S2 | G2 | review | `103-implementation-design.md` | DD-0001 |
+| 02 | `02-architecture-design.md` | S2 | G2 | confirmed | `102-architecture-design.md` | ARCH-0001 |
+| 03 | `03-implementation-design.md` | S2 | G2 | confirmed | `103-implementation-design.md` | DD-0001 |
 | 04 | `04-implementation-plan.md` | S3 | 无（活文档） | living | `104-implementation-plan.md` | PL-0001 |
 
 > 新增文档必须在此表登记，否则接手时无法发现。
