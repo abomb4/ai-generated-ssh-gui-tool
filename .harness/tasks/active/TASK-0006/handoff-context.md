@@ -83,3 +83,28 @@ S4 评审已完成（2026-11-25，新会话）：结论「存在 blocking 问题
 - `cargo home` 在 `D:\Software\scoop\persist\rustup\.cargo`（不在用户目录），查 russh 源码从这里进。
 - 前端：`pnpm --dir web build`（`pnpm` 为 10.x，全局已装）。所有构建加载内嵌 `web/dist`，不再连 1420。
 - 开发隔离数据目录：`--config-dir .devdata/xxx`，启动时会转绝对路径。
+
+## 9 评审提示词
+
+```text
+按 .harness/skills/code-reviewer/SKILL.md 与 .harness/templates/204-review.md，对 TASK-0006 做 S4 复评（RV-0001）。
+
+范围（变更集）：crates/core/src/ssh/**、crates/core/src/session/**、crates/core/src/config/effective.rs、
+crates/app/src/ipc/session.rs、web/src/ipc/gateway.ts、web/src/shell/{SessionsPane.tsx,terminal/**}、
+web/src/stores/sessions.ts、web/src/types/generated/**。
+
+必读：task.md、handoff-context.md、review.md（RV-0001）、standards/_common.md、standards/rust.md、
+standards/js-ts.md、standards/db.md 不适用；设计 DD-0001 3.2 / 3.4 / 4.1.1 / 4.1.2 / 4.2.3 / 4.3.1 /
+4.3.2 / 4.3.3 / 4.3.6；需求 FR-007、FR-009、FR-010、FR-011、FR-012、FR-014、FR-015、FR-018、FR-033、
+FR-044、FR-045、FR-046、FR-055、FR-057。不要读 work-log.md 的实现过程日志。
+
+复核要求：
+1. 逐条确认 R-001 至 R-007 是否真的修复（对照代码，不采信汇报）；
+2. 对 19 条 minor 重新定级，明确哪些转为 blocking、哪些接受为已知限制；
+3. 判定已登记偏离是否接受：编码仅 UTF-8、Windows 私钥 ACL 不查、断线提示栏带「重新连接/关闭」按钮
+   （与 DD 4.3.3「只提示不放按钮」冲突）、已结束会话保留在会话表直到标签关闭；
+4. 复核新增依赖与能力是否最小化：tauri-plugin-clipboard-manager 的 read-text / write-text 两项。
+
+判据：blocking 为 0，结论写明「通过」或「退回 S3」，并给出 blocking 数量。
+
+产出：在 .harness/tasks/active/TASK-0006/review.md 末尾追加「复评记录」一节，保留 RV-0001 原文不改。
