@@ -2,7 +2,7 @@
 template_version: 1.1
 doc_id: TASK-0008
 title: "实现计划与进度跟踪：PL-0001 与 104 模板"
-status: in_progress
+status: done
 stage: S2
 owner: task-coordinator
 stakeholder: OWNER
@@ -63,7 +63,7 @@ related_tasks: ["TASK-0003"]
 | 阶段 | 状态 | 门禁 | 确认人 / 日期 |
 | --- | --- | --- | --- |
 | S2 文档 | done | 无硬门禁（进度文档不改变需求与设计）；`doc-lint` 与 `harness-check` 均 0 error | task-coordinator / 2026-11-25 |
-| 验收确认 | todo | 待 OWNER 认可单元拆分口径与当前进度 | — |
+| 验收确认 | done | OWNER 于 2026-11-25 确认单元拆分与当前进度（原话「就这样吧直接confirm」） | OWNER / 2026-11-25 |
 
 ## 7 任务分解
 
@@ -88,6 +88,7 @@ related_tasks: ["TASK-0003"]
 | 日期 | 变更 | 作者 |
 | --- | --- | --- |
 | 2026-11-25 | 初始建任务：实现计划与进度跟踪文档，附 104 模板与 doc-lint 支持 | task-coordinator |
+| 2026-11-25 | 关单：OWNER 认可 `PL-0001` 的单元拆分与当前进度；任务归档到 `tasks/archive/TASK-0008/` | task-coordinator |
 
 ## 10 模板变更记录
 

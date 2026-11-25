@@ -1,19 +1,19 @@
 ---
 template_version: 1.1
 task_id: TASK-0008
-updated: 2026-11-25 13:00
+updated: 2026-11-25 13:20
 stage: S2
-status: in_progress
+status: done
 stakeholder: OWNER
-resume_from: "S2 文档产出完成，待 OWNER 验收拆分口径"
-next_action: "请 OWNER 确认 PL-0001 的单元拆分与当前进度；确认后把任务状态置 done 并归档"
+resume_from: "任务已关单归档，交付物见 docs/04-implementation-plan.md"
+next_action: "按 PL-0001 的待开始单元逐个领号开工；本任务不再续做"
 ---
 
 # 交接摘要：实现计划与进度跟踪
 
 ## 1 一句话现状
 
-`docs/04-implementation-plan.md`（`PL-0001`）已产出：把 `DD-0001` 的九个切片拆成 30 个单元，登记已完成 3 个、进行中 1 个、待开始 26 个，并逐条收录 14 项遗留与缺口；`doc-lint` 与 `harness-check` 均 0 error。
+`docs/04-implementation-plan.md`（`PL-0001`）已产出并经 OWNER 于 2026-11-25 确认：把 `DD-0001` 的九个切片拆成 30 个单元，登记已完成 3 个、进行中 1 个、待开始 26 个，并逐条收录 15 项遗留与缺口；`doc-lint` 与 `harness-check` 均 0 error；任务已归档，后续按计划逐单元开工。
 
 ## 2 已完成
 
@@ -23,13 +23,13 @@ next_action: "请 OWNER 确认 PL-0001 的单元拆分与当前进度；确认�
 
 ## 3 当前卡点
 
-无。待 OWNER 认可拆分口径；不认可则在 `PL-0001` 的变更记录写原因并调整单元，不新建文档。
+无。OWNER 已确认拆分口径，本任务关单。
 
 ## 4 下一步（具体到动作）
 
-1. OWNER 复核 `PU-001` 至 `PU-030` 的粒度与依赖，重点看 S3 收尾五项与 S6 五项是否符合预期。
-2. 确认后把 `task.md` 的 `status` 置 `done`，在 `work-log.md` 最前面写关单记录，移入 `tasks/archive/TASK-0008/` 并登记归档索引。
-3. 后续每开一个单元：先向 `tasks/INDEX.md` 领 `TASK` 编号，再在 `PL-0001` 对应单元行填「承载任务」与状态。
+1. 从 `PL-0001` 的待开始单元取下一个：先向 `tasks/INDEX.md` 领 `TASK` 编号，再在该单元行填「承载任务」并把状态改为进行中。
+2. 当前在办的是 `TASK-0007`（`PU-004` S5 布局）；按计划的建议顺序，S5 关单后优先插 S3 收尾五项（`PU-008` 至 `PU-012`）与 S4 三项（`PU-005` 至 `PU-007`）。
+3. 计划调整只在 `PL-0001` 的变更记录写原因，不新开替代文档。
 
 ## 5 必须继承的关键决策
 
