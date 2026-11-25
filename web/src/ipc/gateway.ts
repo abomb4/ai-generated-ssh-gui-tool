@@ -335,7 +335,7 @@ export function onAppMem(handler: (payload: MemorySnapshot) => void): Promise<()
   });
 }
 
-// ---------- 确认对话框子窗口（API-118、API-119） ----------
+// ---------- 确认对话框子窗口（API-118 至 API-122） ----------
 
 /** `dialog:answer.result` 的确认取值。 */
 export const ANSWER_CONFIRMED = 'confirmed';
@@ -350,7 +350,7 @@ export interface ConfirmInput {
   readonly cancelText: string;
 }
 
-/** API-118：打开确认子窗口，返回请求标识；父窗口已有未应答子窗口时按序排队。 */
+/** API-118：登记确认请求，返回请求标识；常驻对话框窗口占用中时按序排队。 */
 export async function dialogOpen(input: ConfirmInput): Promise<string> {
   const requestId = await invoke<unknown>('dialog_open', {
     title: input.title,
@@ -385,9 +385,19 @@ export function onDialogAnswer(
   });
 }
 
-/** 子窗口取回本窗口的确认载荷；非确认子窗口调用会收到参数错误。 */
-export async function dialogCurrent(): Promise<ConfirmPayload> {
+/** 订阅 `dialog:show`：宿主唤起对话框窗口取载荷渲染。 */
+export function onDialogShow(handler: () => void): Promise<() => void> {
+  return listen<unknown>('dialog:show', () => {
+    handler();
+  });
+}
+
+/** API-120：对话框窗口取回当前服务载荷；窗口空闲时返回 `null`。 */
+export async function dialogCurrent(): Promise<ConfirmPayload | null> {
   const payload = await invoke<unknown>('dialog_current');
+  if (payload === null) {
+    return null;
+  }
   const record = asRecord(payload, 'dialog_current');
   asString(record, 'request_id', 'dialog_current');
   asString(record, 'title', 'dialog_current');
@@ -397,7 +407,12 @@ export async function dialogCurrent(): Promise<ConfirmPayload> {
   return payload as ConfirmPayload;
 }
 
-/** 子窗口提交用户应答；宿主随后销毁子窗口并推进队列。 */
+/** API-121：载荷渲染就绪，宿主显示并聚焦对话框窗口。 */
+export async function dialogReady(): Promise<void> {
+  await invoke('dialog_ready');
+}
+
+/** API-119：对话框窗口提交用户应答；宿主回发父窗口、隐藏窗口并推进队列。 */
 export async function dialogAnswer(requestId: string, confirmed: boolean): Promise<void> {
   await invoke('dialog_answer', { requestId, confirmed });
 }

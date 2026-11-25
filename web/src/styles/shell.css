@@ -633,21 +633,39 @@
   z-index: 960;
 }
 
-/* 确认子窗口的页面内容：无遮罩，标题、正文与按钮纵向排布 */
+/* 确认子窗口的页面内容：无遮罩，标题区可拖动，正文与按钮纵向排布 */
 .confirm-window {
   display: flex;
   flex-direction: column;
-  gap: var(--sp-3);
   height: 100vh;
-  padding: var(--sp-4);
   background: var(--bg-1);
 }
 
+/* 标题区即拖动区；子元素关闭指针事件让 mousedown 落到拖动区自身 */
+.confirm-drag {
+  display: flex;
+  align-items: center;
+  padding: var(--sp-2) var(--sp-4);
+  background: var(--bg-2);
+  user-select: none;
+}
+
+.confirm-drag > * {
+  pointer-events: none;
+}
+
 .confirm-title {
-  margin: 0;
   font-size: var(--fs-ui);
   font-weight: 600;
   color: var(--fg);
+}
+
+.confirm-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  padding: var(--sp-4);
+  overflow: auto;
 }
 
 .confirm-actions {

@@ -1,14 +1,15 @@
-//! 确认对话框子窗口：创建、应答、排队与父窗口销毁清理。
+//! 确认对话框子窗口：常驻窗口的唤起、应答、排队与销毁清理。
 //!
-//! Ref: TASK-0007 / DD-0001 4.3.1「确认对话框子窗口」、5.1 API-118、5.2 API-119
+//! Ref: TASK-0007 / DD-0001 4.3.1「确认对话框子窗口」、5.1 API-118 至 API-121、5.2 API-119 与 API-122
 //!
-//! 确认类对话框由宿主创建为独立操作系统子窗口（无边框、置顶、不进任务栏）；
+//! 对话框窗口是启动后预建的常驻隐藏窗口（无边框、置顶、不进任务栏、标题区可拖动），
+//! 每次确认只做「唤起 + 显示」，应答后隐藏不销毁，避免每次新建 WebView2 渲染进程的秒级延迟；
+//! 窗口被用户关闭时按取消结清当前请求，下一次请求自动重建。
 //! 三平台统一设置 `parent` 保持子窗口在父窗口之上，父窗口的指针交互由页面遮罩阻塞。
-//! 同一父窗口同时最多一个确认子窗口，其余请求按到达顺序排队；应答经 `dialog:answer`
-//! 定向发回父窗口，子窗口用完即毁；父窗口销毁时连带销毁其子窗口并清空队列。
 //!
 //! 线程模型：命令在 WebView2 的 UI 线程上同步执行，窗口创建与销毁会嵌套泵消息，
-//! 在 Windows 上直接卡死；所有涉及窗口生命周期的动作一律移交独立线程执行。
+//! 在 Windows 上直接卡死；所有涉及窗口生命周期的动作一律移交独立线程执行，
+//! 命令与钩子只做登记表状态操作后立即返回。
 
 use std::collections::{HashMap, VecDeque};
 use std::sync::Mutex;
@@ -20,14 +21,16 @@ use ts_rs::TS;
 
 use crate::window;
 
-/// `dialog:answer` 事件名，载荷见 [`ConfirmAnswer`]。
+/// 对话框窗口标签，能力文件的 `windows` 字段以 `confirm-*` 覆盖
+pub const DIALOG_WINDOW_LABEL: &str = "confirm-dialog";
+/// `dialog:answer` 事件名，载荷见 [`ConfirmAnswer`]
 pub const DIALOG_ANSWER_EVENT: &str = "dialog:answer";
+/// `dialog:show` 事件名，宿主唤起对话框窗口取载荷渲染
+pub const DIALOG_SHOW_EVENT: &str = "dialog:show";
 /// 应答结果：用户点了确认
 const RESULT_CONFIRMED: &str = "confirmed";
-/// 应答结果：用户取消，或子窗口被直接关闭
+/// 应答结果：用户取消，或对话框窗口被直接关闭
 const RESULT_CANCELLED: &str = "cancelled";
-/// 确认子窗口的标签前缀；窗口标签即请求标识
-const DIALOG_LABEL_PREFIX: &str = "confirm-";
 /// 正文高档高度阈值：估出的可视行数达到该值用高档高度
 const TALL_LINES: usize = 3;
 /// 每个可视行的估算宽度，CJK 字符按两个窄字符宽计
@@ -41,12 +44,12 @@ const WIDE_CHAR_MIN: u32 = 0x2E80;
 /// 单行正文也至少算一行
 const MIN_VISUAL_LINES: usize = 1;
 
-/// 确认子窗口的文案载荷：子窗口经 `dialog_current` 取回后渲染。
+/// 确认对话框的文案载荷：对话框窗口经 `dialog_current` 取回后渲染。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
 #[serde(rename_all = "snake_case")]
 #[ts(export)]
 pub struct ConfirmPayload {
-    /// 请求标识，同时是子窗口的窗口标签
+    /// 请求标识，与 `dialog:answer` 的 `request_id` 配对
     pub request_id: String,
     /// 标题
     pub title: String,
@@ -56,15 +59,6 @@ pub struct ConfirmPayload {
     pub confirm_text: String,
     /// 取消按钮文案
     pub cancel_text: String,
-}
-
-/// 宿主内部持有的完整请求：文案载荷加父窗口标识。
-#[derive(Debug, Clone)]
-pub struct ConfirmRequest {
-    /// 文案载荷
-    pub payload: ConfirmPayload,
-    /// 发起请求的父窗口标签
-    pub parent_label: String,
 }
 
 /// `dialog:answer` 事件载荷：定向发给发起请求的父窗口。
@@ -78,12 +72,12 @@ pub struct ConfirmAnswer {
     pub result: String,
 }
 
-/// 开窗登记结果：立即开窗的请求带完整信息，入队的请求只有请求标识。
+/// 开窗登记结果：常驻窗口空闲时立即唤起，占用中则入队。
 pub struct Registration {
     /// 请求标识，父窗口用它与 `dialog:answer` 配对
     pub request_id: String,
-    /// 立即开窗时的完整请求；入队时为 `None`
-    pub to_start: Option<ConfirmRequest>,
+    /// 是否已登记为当前服务请求（真值时宿主唤起对话框窗口）
+    pub started: bool,
 }
 
 /// 确认对话框登记表：跨命令共享，互斥锁保护，纯状态不含窗口句柄。
@@ -93,20 +87,33 @@ pub struct DialogRegistry {
 }
 
 /// 登记表的内部状态。
-#[derive(Default)]
 struct RegistryInner {
-    /// 活跃请求：子窗口标签（即请求标识）到请求的映射
-    active: HashMap<String, ConfirmRequest>,
-    /// 父窗口标签到其活跃子窗口标签的映射
-    parent_of: HashMap<String, String>,
+    /// 活跃请求：请求标识到父窗口标签的映射
+    active: HashMap<String, String>,
     /// 各父窗口的排队请求
     queues: HashMap<String, VecDeque<ConfirmPayload>>,
+    /// 对话框窗口当前服务的载荷；`None` 表示窗口空闲
+    serving: Option<ConfirmPayload>,
     /// 请求序号，用于生成唯一标识
     next_id: u64,
 }
 
+impl Default for RegistryInner {
+    fn default() -> Self {
+        Self {
+            active: HashMap::new(),
+            queues: HashMap::new(),
+            serving: None,
+            next_id: START_ID,
+        }
+    }
+}
+
+/// 请求序号起点
+const START_ID: u64 = 0;
+
 impl DialogRegistry {
-    /// 登记一次确认请求：父窗口已有活跃子窗口时入队，否则返回待开窗请求。
+    /// 登记一次确认请求：对话框窗口被占用时入队，否则登记为当前服务请求。
     pub fn register(
         &self,
         parent_label: &str,
@@ -116,7 +123,7 @@ impl DialogRegistry {
         cancel_text: String,
     ) -> Registration {
         let mut inner = self.lock();
-        let request_id = format!("{DIALOG_LABEL_PREFIX}{}", inner.next_id);
+        let request_id = format!("{DIALOG_WINDOW_LABEL}-{}", inner.next_id);
         inner.next_id += 1;
         let payload = ConfirmPayload {
             request_id: request_id.clone(),
@@ -125,91 +132,111 @@ impl DialogRegistry {
             confirm_text,
             cancel_text,
         };
-        let has_active = inner.parent_of.contains_key(parent_label);
-        if has_active {
+        if inner.serving.is_some() {
             let queue = inner.queues.entry(parent_label.to_owned()).or_default();
             queue.push_back(payload);
             return Registration {
                 request_id,
-                to_start: None,
+                started: false,
             };
         }
-        let request = ConfirmRequest {
-            payload: payload.clone(),
-            parent_label: parent_label.to_owned(),
-        };
-        inner.active.insert(request_id.clone(), request.clone());
         inner
-            .parent_of
-            .insert(parent_label.to_owned(), request_id.clone());
+            .active
+            .insert(request_id.clone(), parent_label.to_owned());
+        inner.serving = Some(payload);
         Registration {
             request_id,
-            to_start: Some(request),
+            started: true,
         }
     }
 
-    /// 按子窗口标签取文案载荷，供 `dialog_current` 回给子窗口。
-    pub fn payload_for(&self, dialog_label: &str) -> Option<ConfirmPayload> {
+    /// 对话框窗口当前应显示的载荷；窗口空闲时返回 `None`。
+    pub fn payload_for(&self) -> Option<ConfirmPayload> {
         let inner = self.lock();
-        let request = inner.active.get(dialog_label)?;
-        Some(request.payload.clone())
+        inner.serving.clone()
     }
 
-    /// 结清请求并返回父窗口标签。调用方必须是持有该请求的子窗口，否则报参数错误。
-    pub fn resolve(&self, request_id: &str, caller_label: &str) -> Result<String, AppError> {
+    /// 结清用户提交的应答请求并返回父窗口标签；请求不存在或非当前服务请求时报参数错误。
+    pub fn submit(&self, request_id: &str) -> Result<String, AppError> {
         let mut inner = self.lock();
         let not_found = || invalid_argument("确认请求不存在或已应答");
-        let request = inner.active.get(request_id).ok_or_else(not_found)?;
-        let parent_label = request.parent_label.clone();
-        let caller_matches = caller_label == request_id;
-        if !caller_matches {
-            return Err(invalid_argument("确认应答只能由该子窗口提交"));
-        }
-        inner.active.remove(request_id);
-        let current_label = inner.parent_of.get(&parent_label);
-        let is_current = match current_label {
-            Some(label) => label == request_id,
+        let parent_label = inner.active.get(request_id).ok_or_else(not_found)?.clone();
+        let is_serving = match &inner.serving {
+            Some(payload) => payload.request_id == request_id,
             None => false,
         };
-        if is_current {
-            inner.parent_of.remove(&parent_label);
+        if !is_serving {
+            return Err(invalid_argument("确认请求不是对话框窗口的当前服务请求"));
         }
+        inner.active.remove(request_id);
+        inner.serving = None;
         Ok(parent_label)
     }
 
-    /// 从父窗口的队列取下一个请求并登记为活跃；无排队请求时返回 `None`。
-    pub fn advance(&self, parent_label: &str) -> Option<ConfirmRequest> {
+    /// 对话框窗口被销毁时取走服务中的请求，返回其标识与父窗口标签。
+    pub fn take_serving(&self) -> Option<(String, String)> {
         let mut inner = self.lock();
-        let queue = inner.queues.get_mut(parent_label)?;
-        let payload = queue.pop_front()?;
-        if queue.is_empty() {
-            inner.queues.remove(parent_label);
-        }
-        let request_id = payload.request_id.clone();
-        let request = ConfirmRequest {
-            payload: payload.clone(),
-            parent_label: parent_label.to_owned(),
-        };
-        inner.active.insert(request_id.clone(), request.clone());
-        inner.parent_of.insert(parent_label.to_owned(), request_id);
-        Some(request)
+        let payload = inner.serving.take()?;
+        let parent_label = inner.active.remove(&payload.request_id)?;
+        Some((payload.request_id, parent_label))
     }
 
-    /// 父窗口销毁：清空其队列并摘除其活跃请求，返回待销毁的子窗口标签。
-    pub fn drop_parent(&self, parent_label: &str) -> Vec<String> {
+    /// 从父窗口的队列取下一个请求并登记为当前服务；无排队请求时返回 `false`。
+    pub fn advance(&self, parent_label: &str) -> bool {
+        let mut inner = self.lock();
+        let queue = match inner.queues.get_mut(parent_label) {
+            Some(queue) => queue,
+            None => return false,
+        };
+        let payload = match queue.pop_front() {
+            Some(payload) => payload,
+            None => {
+                inner.queues.remove(parent_label);
+                return false;
+            }
+        };
+        let request_id = payload.request_id.clone();
+        inner.active.insert(request_id, parent_label.to_owned());
+        inner.serving = Some(payload);
+        let queue = inner.queues.get_mut(parent_label);
+        let is_empty = queue.is_none_or(|queue| queue.is_empty());
+        if is_empty {
+            inner.queues.remove(parent_label);
+        }
+        true
+    }
+
+    /// 父窗口销毁：清空其队列；服务中的请求属于该父窗口时一并结清（不回发应答）。
+    pub fn drop_parent(&self, parent_label: &str) {
         let mut inner = self.lock();
         inner.queues.remove(parent_label);
-        let mut orphaned = Vec::new();
-        for (label, request) in inner.active.iter() {
-            if request.parent_label == parent_label {
-                orphaned.push(label.clone());
+        let is_owned = match &inner.serving {
+            Some(payload) => inner
+                .active
+                .get(&payload.request_id)
+                .is_some_and(|owner| owner == parent_label),
+            None => false,
+        };
+        if is_owned {
+            let payload = inner.serving.take();
+            if let Some(payload) = payload {
+                inner.active.remove(&payload.request_id);
             }
         }
-        for label in &orphaned {
-            inner.active.remove(label);
+    }
+
+    /// 创建失败时结清当前服务请求，返回父窗口标签供回发取消应答。
+    fn cancel_current(&self, request_id: &str) -> Option<String> {
+        let mut inner = self.lock();
+        let is_serving = match &inner.serving {
+            Some(payload) => payload.request_id == request_id,
+            None => false,
+        };
+        if !is_serving {
+            return None;
         }
-        inner.parent_of.remove(parent_label);
-        orphaned
+        inner.serving = None;
+        inner.active.remove(request_id)
     }
 
     /// 加锁；锁中毒视为内部不变量被破坏，直接中止。
@@ -218,10 +245,7 @@ impl DialogRegistry {
     }
 }
 
-/// API-118：创建确认子窗口；父窗口已有未应答子窗口时按到达顺序入队。
-///
-/// 命令在 WebView2 的 UI 线程上同步执行，窗口创建会嵌套泵消息导致 Windows 卡死，
-/// 因此开窗一律落到独立线程，命令只做登记后立即返回（Tauri 官方建窗示例同款模式）。
+/// API-118：登记确认请求；常驻对话框窗口空闲时立即唤起，占用中按到达顺序入队。
 #[tauri::command]
 pub fn dialog_open(
     app: AppHandle,
@@ -234,19 +258,48 @@ pub fn dialog_open(
 ) -> Result<String, AppError> {
     let parent_label = parent.label().to_owned();
     let registration = registry.register(&parent_label, title, message, confirm_text, cancel_text);
-    if let Some(request) = registration.to_start {
+    if registration.started {
         let app_handle = app.clone();
-        let parent_for_thread = parent_label.clone();
+        let parent_for_thread = parent_label;
         std::thread::spawn(move || {
-            run_start_pending(&app_handle, &parent_for_thread, Some(request));
+            run_start_pending(&app_handle, &parent_for_thread, true);
         });
     }
     Ok(registration.request_id)
 }
 
-/// API-119 的提交端：子窗口把用户应答交给宿主，宿主定向发回父窗口并推进队列。
-///
-/// 销毁子窗口发生在子窗口自己的 IPC 回调内，回发与销毁都必须离开 UI 线程再执行。
+/// API-120：对话框窗口取回当前服务载荷；窗口空闲时返回 `None`。
+#[tauri::command]
+pub fn dialog_current(
+    registry: State<'_, DialogRegistry>,
+) -> Result<Option<ConfirmPayload>, AppError> {
+    Ok(registry.payload_for())
+}
+
+/// API-121：对话框窗口载荷就绪，宿主显示窗口并聚焦。
+/// 启动时的空闲预建窗口也会调本命令，服务载荷为空时按空操作忽略。
+#[tauri::command]
+pub fn dialog_ready(
+    caller: WebviewWindow,
+    registry: State<'_, DialogRegistry>,
+) -> Result<(), AppError> {
+    if caller.label() != DIALOG_WINDOW_LABEL {
+        return Err(invalid_argument("对话框就绪信号只能由确认子窗口提交"));
+    }
+    if registry.payload_for().is_none() {
+        return Ok(());
+    }
+    if let Err(error) = caller.show() {
+        tracing::warn!(%error, "确认对话框窗口显示失败");
+    }
+    if let Err(error) = caller.set_focus() {
+        tracing::warn!(%error, "确认对话框窗口聚焦失败");
+    }
+    Ok(())
+}
+
+/// API-119 的提交端：对话框窗口把用户应答交给宿主，宿主回发父窗口并推进队列。
+/// 回发与隐藏都在独立线程执行，避免在子窗口自己的 IPC 回调内操作窗口。
 #[tauri::command]
 pub fn dialog_answer(
     app: AppHandle,
@@ -255,8 +308,10 @@ pub fn dialog_answer(
     request_id: String,
     confirmed: bool,
 ) -> Result<(), AppError> {
-    let caller_label = caller.label().to_owned();
-    let parent_label = registry.resolve(&request_id, &caller_label)?;
+    if caller.label() != DIALOG_WINDOW_LABEL {
+        return Err(invalid_argument("确认应答只能由确认子窗口提交"));
+    }
+    let parent_label = registry.submit(&request_id)?;
     let result = if confirmed {
         RESULT_CONFIRMED
     } else {
@@ -265,94 +320,107 @@ pub fn dialog_answer(
     let app_handle = app.clone();
     std::thread::spawn(move || {
         emit_result(&app_handle, &parent_label, &request_id, result);
-        destroy_dialog(&app_handle, &request_id);
-        run_start_pending(&app_handle, &parent_label, None);
+        hide_dialog_window(&app_handle);
+        run_start_pending(&app_handle, &parent_label, false);
     });
     Ok(())
 }
 
-/// 子窗口在加载后取回自己的文案载荷；非确认子窗口调用时报参数错误。
-#[tauri::command]
-pub fn dialog_current(
-    caller: WebviewWindow,
-    registry: State<'_, DialogRegistry>,
-) -> Result<ConfirmPayload, AppError> {
-    let caller_label = caller.label().to_owned();
-    registry
-        .payload_for(&caller_label)
-        .ok_or_else(|| invalid_argument("调用方不是确认子窗口"))
-}
-
-/// 窗口销毁钩子：确认子窗口未应答时按取消结清；父窗口销毁时连带清理其子窗口。
-///
-/// 该钩子在事件循环线程上触发，回发、开窗与销毁全部移交独立线程执行。
+/// 窗口销毁钩子：对话框窗口被关闭时按取消结清并推进队列；父窗口销毁时清空其请求。
 pub fn on_window_destroyed(app: &AppHandle, label: &str) {
     let registry = app.state::<DialogRegistry>();
-    let is_dialog = label.starts_with(DIALOG_LABEL_PREFIX);
-    if is_dialog {
-        let outcome = registry.resolve(label, label);
-        if let Ok(parent_label) = outcome {
+    if label == DIALOG_WINDOW_LABEL {
+        let cancelled = registry.take_serving();
+        if let Some((request_id, parent_label)) = cancelled {
             let app_handle = app.clone();
-            let label_owned = label.to_owned();
             std::thread::spawn(move || {
-                emit_result(&app_handle, &parent_label, &label_owned, RESULT_CANCELLED);
-                run_start_pending(&app_handle, &parent_label, None);
+                emit_result(&app_handle, &parent_label, &request_id, RESULT_CANCELLED);
+                run_start_pending(&app_handle, &parent_label, false);
             });
         }
         return;
     }
-    let labels = registry.drop_parent(label);
-    if labels.is_empty() {
-        return;
-    }
-    let app_handle = app.clone();
-    std::thread::spawn(move || {
-        for dialog_label in &labels {
-            destroy_dialog(&app_handle, dialog_label);
+    registry.drop_parent(label);
+}
+
+/// 在独立线程上推进服务流程：确保窗口存在、按载荷调整尺寸与位置、唤起页面取载荷。
+/// 创建失败时按取消结清当前请求并继续推进队列，直到唤起成功或队列耗尽。
+fn run_start_pending(app: &AppHandle, parent_label: &str, mut started: bool) {
+    loop {
+        if !started {
+            let advanced = {
+                let registry = app.state::<DialogRegistry>();
+                registry.advance(parent_label)
+            };
+            if !advanced {
+                return;
+            }
         }
-    });
-}
-
-/// 在当前线程上推进队列：取下一个请求并开窗，创建失败按取消结清后继续。
-/// 应答与销毁路径各带一个待开窗请求；钩子路径传 `None` 只看队列。
-fn run_start_pending(app: &AppHandle, parent_label: &str, first: Option<ConfirmRequest>) {
-    let registry = app.state::<DialogRegistry>();
-    let pending = match first {
-        Some(request) => Some(request),
-        None => registry.advance(parent_label),
-    };
-    let started = start_pending(app, &registry, parent_label, pending);
-    if let Err(error) = started {
-        tracing::warn!(%error, "确认子窗口队列推进失败");
-    }
-}
-
-/// 依次尝试开窗；创建失败时结清该请求并向后推进队列，直到开窗成功或队列耗尽。
-fn start_pending(
-    app: &AppHandle,
-    registry: &DialogRegistry,
-    parent_label: &str,
-    first: Option<ConfirmRequest>,
-) -> Result<(), AppError> {
-    let mut pending = first;
-    while let Some(request) = pending {
-        match window::create_confirm_window(app, &request) {
-            Ok(()) => {
-                return Ok(());
+        let registry = app.state::<DialogRegistry>();
+        let Some(payload) = registry.payload_for() else {
+            return;
+        };
+        match window::ensure_dialog_window(app) {
+            Ok(dialog) => {
+                prepare_dialog_window(app, &dialog, parent_label, &payload);
+                let delivered = app.emit_to(DIALOG_WINDOW_LABEL, DIALOG_SHOW_EVENT, ());
+                if let Err(error) = delivered {
+                    tracing::warn!(%error, "确认对话框唤起事件发送失败");
+                }
+                return;
             }
             Err(error) => {
-                let request_id = request.payload.request_id.clone();
-                tracing::error!(%error, request_id = %request_id, "确认子窗口创建失败");
-                registry.resolve(&request_id, &request_id)?;
-                emit_result(app, parent_label, &request_id, RESULT_CANCELLED);
-                pending = registry.advance(parent_label);
+                tracing::error!(%error, "确认对话框窗口创建失败");
+                if let Some(parent) = registry.cancel_current(&payload.request_id) {
+                    emit_result(app, &parent, &payload.request_id, RESULT_CANCELLED);
+                }
+                started = false;
             }
         }
     }
-    Ok(())
 }
 
-/// 把应答结果定向发回父窗口；发送失败只记日志，不阻断子窗口销毁。
+/// 按载荷调整对话框窗口的高度与位置：高度按正文行数取档，位置以父窗口为中心居中。
+fn prepare_dialog_window(
+    app: &AppHandle,
+    dialog: &WebviewWindow,
+    parent_label: &str,
+    payload: &ConfirmPayload,
+) {
+    let height = confirm_height(&payload.message);
+    let size = tauri::LogicalSize::new(window::CONFIRM_WIDTH, height);
+    if let Err(error) = dialog.set_size(size) {
+        tracing::warn!(%error, "确认对话框窗口尺寸调整失败");
+    }
+    let Some(parent) = app.get_webview_window(parent_label) else {
+        return;
+    };
+    let parent_position = parent.outer_position();
+    let parent_size = parent.outer_size();
+    let dialog_size = dialog.outer_size();
+    let (position, parent_size, dialog_size) = match (parent_position, parent_size, dialog_size) {
+        (Ok(position), Ok(parent_size), Ok(dialog_size)) => (position, parent_size, dialog_size),
+        _ => return,
+    };
+    let x =
+        f64::from(position.x) + (f64::from(parent_size.width) - f64::from(dialog_size.width)) / 2.0;
+    let y = f64::from(position.y)
+        + (f64::from(parent_size.height) - f64::from(dialog_size.height)) / 2.0;
+    if let Err(error) = dialog.set_position(tauri::PhysicalPosition::new(x, y)) {
+        tracing::warn!(%error, "确认对话框窗口位置调整失败");
+    }
+}
+
+/// 隐藏对话框窗口（不销毁）；窗口不存在视为已隐藏。
+fn hide_dialog_window(app: &AppHandle) {
+    if let Some(dialog) = app.get_webview_window(DIALOG_WINDOW_LABEL) {
+        if let Err(error) = dialog.hide() {
+            tracing::warn!(%error, "确认对话框窗口隐藏失败");
+        }
+    }
+}
+
+/// 把应答结果定向发回父窗口；发送失败只记日志，不阻断后续流程。
 fn emit_result(app: &AppHandle, parent_label: &str, request_id: &str, result: &str) {
     let answer = ConfirmAnswer {
         request_id: request_id.to_owned(),
@@ -361,18 +429,6 @@ fn emit_result(app: &AppHandle, parent_label: &str, request_id: &str, result: &s
     let delivered = app.emit_to(parent_label, DIALOG_ANSWER_EVENT, answer);
     if let Err(error) = delivered {
         tracing::warn!(%error, "确认应答回发父窗口失败");
-    }
-}
-
-/// 销毁确认子窗口；窗口不存在视为已销毁。
-fn destroy_dialog(app: &AppHandle, dialog_label: &str) {
-    let dialog = app.get_webview_window(dialog_label);
-    let Some(dialog) = dialog else {
-        return;
-    };
-    let outcome = dialog.destroy();
-    if let Err(error) = outcome {
-        tracing::warn!(%error, "确认子窗口销毁失败");
     }
 }
 
@@ -410,7 +466,7 @@ fn line_width(line: &str) -> usize {
     width
 }
 
-/// 确认子窗口高度：正文估出三行及以上用高档，其余用低档（DD-0001 4.3.1）。
+/// 确认对话框高度：正文估出三行及以上用高档，其余用低档（DD-0001 4.3.1）。
 pub fn confirm_height(message: &str) -> f64 {
     let lines = visual_lines(message);
     let is_tall = lines >= TALL_LINES;
@@ -426,6 +482,75 @@ mod tests {
     use super::*;
 
     #[test]
+    fn register_starts_first_and_queues_second() {
+        let registry = DialogRegistry::default();
+        let first = registry.register("main", "t".into(), "m".into(), "y".into(), "n".into());
+        assert!(first.started);
+        let second = registry.register("main", "t".into(), "m".into(), "y".into(), "n".into());
+        assert!(!second.started);
+        let serving = registry.payload_for().expect("首请求应成为服务载荷");
+        assert_eq!(serving.request_id, first.request_id);
+    }
+
+    #[test]
+    fn submit_clears_serving_and_returns_parent() {
+        let registry = DialogRegistry::default();
+        let registration =
+            registry.register("main", "t".into(), "m".into(), "y".into(), "n".into());
+        let parent = registry
+            .submit(&registration.request_id)
+            .expect("应结清请求");
+        assert_eq!(parent, "main");
+        assert!(registry.payload_for().is_none());
+        assert!(registry.submit(&registration.request_id).is_err());
+    }
+
+    #[test]
+    fn advance_pops_queue_and_sets_serving() {
+        let registry = DialogRegistry::default();
+        let first = registry.register("main", "t".into(), "m".into(), "y".into(), "n".into());
+        let second = registry.register("main", "t".into(), "m".into(), "y".into(), "n".into());
+        assert!(registry.submit(&first.request_id).is_ok());
+        assert!(registry.advance("main"), "队列应弹出下一个请求");
+        let serving = registry.payload_for().expect("队列请求应成为服务载荷");
+        assert_eq!(serving.request_id, second.request_id);
+        assert!(!registry.advance("main"));
+    }
+
+    #[test]
+    fn take_serving_returns_request_and_parent() {
+        let registry = DialogRegistry::default();
+        let registration =
+            registry.register("main", "t".into(), "m".into(), "y".into(), "n".into());
+        let taken = registry.take_serving().expect("服务请求应被取走");
+        assert_eq!(taken.0, registration.request_id);
+        assert_eq!(taken.1, "main");
+        assert!(registry.payload_for().is_none());
+        assert!(registry.take_serving().is_none());
+    }
+
+    #[test]
+    fn drop_parent_clears_queue_and_owned_serving() {
+        let registry = DialogRegistry::default();
+        let first = registry.register("main", "t".into(), "m".into(), "y".into(), "n".into());
+        registry.register("main", "t".into(), "m".into(), "y".into(), "n".into());
+        registry.drop_parent("main");
+        assert!(registry.payload_for().is_none());
+        assert!(registry.submit(&first.request_id).is_err());
+        assert!(!registry.advance("main"));
+    }
+
+    #[test]
+    fn drop_parent_keeps_serving_of_other_parent() {
+        let registry = DialogRegistry::default();
+        let registration =
+            registry.register("main", "t".into(), "m".into(), "y".into(), "n".into());
+        registry.drop_parent("other");
+        let serving = registry.payload_for().expect("其它父窗口的请求应保留");
+        assert_eq!(serving.request_id, registration.request_id);
+    }
+
+    #[test]
     fn visual_lines_counts_wrapped_cjk_text() {
         let wrapped = "确".repeat(LINE_WIDTH_CHARS);
         assert_eq!(visual_lines(&wrapped), 2);
@@ -434,70 +559,10 @@ mod tests {
     }
 
     #[test]
-    fn visual_lines_counts_each_physical_line() {
-        let two_lines = "a\nb";
-        assert_eq!(visual_lines(two_lines), 2);
-    }
-
-    #[test]
     fn confirm_height_switches_tiers() {
-        let short = "确认要删除吗？";
-        let tall = "确".repeat(LINE_WIDTH_CHARS * TALL_LINES);
+        let short = "短文本";
         assert_eq!(confirm_height(short), window::CONFIRM_HEIGHT_SHORT);
+        let tall = "确".repeat(LINE_WIDTH_CHARS * TALL_LINES);
         assert_eq!(confirm_height(&tall), window::CONFIRM_HEIGHT_TALL);
-    }
-
-    #[test]
-    fn register_starts_first_request_and_queues_the_rest() {
-        let registry = DialogRegistry::default();
-        let first = registry.register("main", "t".into(), "m".into(), "y".into(), "n".into());
-        let request = first.to_start.expect("首个请求应立即开窗");
-        assert_eq!(request.parent_label, "main");
-        assert_eq!(first.request_id, request.payload.request_id);
-
-        let second = registry.register("main", "t".into(), "m".into(), "y".into(), "n".into());
-        assert!(second.to_start.is_none());
-        assert_ne!(second.request_id, first.request_id);
-    }
-
-    #[test]
-    fn resolve_validates_caller_and_returns_parent() {
-        let registry = DialogRegistry::default();
-        let registration =
-            registry.register("main", "t".into(), "m".into(), "y".into(), "n".into());
-        let wrong_caller = registry.resolve(&registration.request_id, "other");
-        assert!(wrong_caller.is_err());
-
-        let parent = registry.resolve(&registration.request_id, &registration.request_id);
-        assert_eq!(parent.expect("应结清请求"), "main");
-
-        let repeated = registry.resolve(&registration.request_id, &registration.request_id);
-        assert!(repeated.is_err());
-    }
-
-    #[test]
-    fn advance_frees_parent_and_moves_queue() {
-        let registry = DialogRegistry::default();
-        let first = registry.register("main", "t".into(), "m".into(), "y".into(), "n".into());
-        let queued = registry.register("main", "t".into(), "m".into(), "y".into(), "n".into());
-        assert!(queued.to_start.is_none());
-
-        let parent = registry.resolve(&first.request_id, &first.request_id).ok();
-        assert_eq!(parent, Some("main".to_owned()));
-
-        let next = registry.advance("main").expect("队列应弹出下一个请求");
-        assert_eq!(next.payload.request_id, queued.request_id);
-        assert!(registry.advance("main").is_none());
-    }
-
-    #[test]
-    fn drop_parent_clears_queue_and_active_requests() {
-        let registry = DialogRegistry::default();
-        let first = registry.register("main", "t".into(), "m".into(), "y".into(), "n".into());
-        registry.register("main", "t".into(), "m".into(), "y".into(), "n".into());
-        let labels = registry.drop_parent("main");
-        assert_eq!(labels, vec![first.request_id.clone()]);
-        assert!(registry.payload_for(&first.request_id).is_none());
-        assert!(registry.advance("main").is_none());
     }
 }

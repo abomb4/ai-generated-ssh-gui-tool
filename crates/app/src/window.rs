@@ -6,13 +6,15 @@
 //! 前端首帧渲染完成后再显示，避免白屏；同时留一个定时兜底，防止前端异常时窗口永不出现。
 //! WebView 用户数据目录指向 `<数据目录>/webview/`，使不同数据目录的实例互不锁死。
 
+use std::path::PathBuf;
+use std::sync::OnceLock;
 use std::time::Duration;
 
 use lithterm_core::{AppError, ErrorCode};
-use tauri::webview::{PageLoadEvent, PageLoadPayload};
+use tauri::webview::PageLoadEvent;
 use tauri::{App, AppHandle, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
 
-use crate::ipc::dialog::{confirm_height, ConfirmRequest};
+use crate::ipc::dialog::DIALOG_WINDOW_LABEL;
 
 /// 主窗口标识；能力文件的 `windows` 字段与之一致。
 pub const MAIN_WINDOW_LABEL: &str = "main";
@@ -31,16 +33,20 @@ const MIN_WIDTH: f64 = 900.0;
 const MIN_HEIGHT: f64 = 560.0;
 /// 兜底显示延迟
 const FAILSAFE_DELAY: Duration = Duration::from_secs(3);
-/// 确认子窗口标题
+/// 对话框窗口预建延迟：主窗口显示后错峰创建，不占冷启动预算
+const DIALOG_WARMUP_DELAY: Duration = Duration::from_secs(1);
+/// 对话框窗口标题
 const CONFIRM_TITLE: &str = "LithTerm";
-/// 确认子窗口宽度（DD-0001 4.3.1）
+/// 对话框窗口宽度（DD-0001 4.3.1）
 pub const CONFIRM_WIDTH: f64 = 380.0;
-/// 确认子窗口低档高度
+/// 对话框窗口低档高度
 pub const CONFIRM_HEIGHT_SHORT: f64 = 160.0;
-/// 确认子窗口高档高度
+/// 对话框窗口高档高度
 pub const CONFIRM_HEIGHT_TALL: f64 = 240.0;
-/// 确认子窗口加载的页面地址，前端按该哈希只渲染确认内容
+/// 对话框窗口加载的页面地址，前端按该哈希只渲染确认内容
 const CONFIRM_URL: &str = "index.html#/dialog-confirm";
+/// 对话框窗口的 WebView 用户数据目录；预建时记录，兜底重建时复用
+static DIALOG_DATA_DIR: OnceLock<PathBuf> = OnceLock::new();
 
 /// 创建主窗口。
 pub fn create_main(
@@ -115,54 +121,55 @@ fn show(window: &WebviewWindow) {
     }
 }
 
-/// 创建确认子窗口：无边框、置顶、不进任务栏，居中于父窗口。
-/// 三平台都设置 `parent`（Windows 为 owner，macOS 为子窗口，Linux 为 transient），
-/// 保证子窗口恒在父窗口之上；父窗口的交互阻塞由前端透明遮罩实现（DD-0001 4.3.1）。
-pub fn create_confirm_window(app: &AppHandle, request: &ConfirmRequest) -> Result<(), AppError> {
-    let parent = app.get_webview_window(&request.parent_label);
-    let Some(parent) = parent else {
-        let detail = format!("确认子窗口的父窗口不存在：{}", request.parent_label);
-        return Err(AppError::new(ErrorCode::IpcInvalidArgument).with_detail(detail));
+/// 主窗口显示后错峰预建常驻对话框窗口，把首次弹窗的建窗成本从用户点击挪到空闲期。
+pub fn schedule_dialog_warmup(app: AppHandle, webview_data_dir: &std::path::Path) {
+    let data_dir = webview_data_dir.to_path_buf();
+    std::thread::spawn(move || {
+        let _ = DIALOG_DATA_DIR.set(data_dir);
+        std::thread::sleep(DIALOG_WARMUP_DELAY);
+        if let Err(error) = ensure_dialog_window(&app) {
+            tracing::warn!(%error, "确认对话框窗口预建失败，首次弹窗时将重建");
+        }
+    });
+}
+
+/// 取常驻对话框窗口；不存在时按预建参数重建。必须在与事件循环不同的线程调用，
+/// 在 UI 线程的回调里建窗口会嵌套泵消息，Windows 上直接卡死。
+pub fn ensure_dialog_window(app: &AppHandle) -> Result<WebviewWindow, AppError> {
+    if let Some(existing) = app.get_webview_window(DIALOG_WINDOW_LABEL) {
+        return Ok(existing);
+    }
+    let builder = dialog_builder(app);
+    let builder = match app.get_webview_window(MAIN_WINDOW_LABEL) {
+        Some(parent) => builder.parent(&parent).map_err(|error| {
+            let detail = format!("确认对话框窗口设置父窗口失败：{error}");
+            AppError::new(ErrorCode::IpcInvalidArgument).with_detail(detail)
+        })?,
+        None => builder,
     };
-    let height = confirm_height(&request.payload.message);
+    builder.build().map_err(|error| {
+        let detail = format!("确认对话框窗口创建失败：{error}");
+        AppError::new(ErrorCode::IpcInvalidArgument).with_detail(detail)
+    })
+}
+
+/// 组装对话框窗口的构建器：无边框、置顶、不进任务栏、隐藏。
+fn dialog_builder<R: tauri::Runtime, M: tauri::Manager<R>>(
+    app: &M,
+) -> WebviewWindowBuilder<'_, R, M> {
     let url = WebviewUrl::App(CONFIRM_URL.into());
-    let builder = WebviewWindowBuilder::new(app, request.payload.request_id.clone(), url)
+    let builder = WebviewWindowBuilder::new(app, DIALOG_WINDOW_LABEL, url)
         .title(CONFIRM_TITLE)
-        .inner_size(CONFIRM_WIDTH, height)
+        .inner_size(CONFIRM_WIDTH, CONFIRM_HEIGHT_SHORT)
         .decorations(false)
         .resizable(false)
         .always_on_top(true)
         .skip_taskbar(true)
-        .visible(false)
-        .on_page_load(show_when_loaded);
-    let builder = match (parent.outer_position(), parent.outer_size()) {
-        (Ok(position), Ok(size)) => {
-            let x = f64::from(position.x) + (f64::from(size.width) - CONFIRM_WIDTH) / 2.0;
-            let y = f64::from(position.y) + (f64::from(size.height) - height) / 2.0;
-            builder.position(x, y)
-        }
-        _ => builder,
+        .visible(false);
+    #[cfg(windows)]
+    let builder = match DIALOG_DATA_DIR.get() {
+        Some(data_dir) => builder.data_directory(data_dir.clone()),
+        None => builder,
     };
-    let builder = match builder.parent(&parent) {
-        Ok(builder) => builder,
-        Err(error) => {
-            let detail = format!("确认子窗口设置父窗口失败：{error}");
-            return Err(AppError::new(ErrorCode::IpcInvalidArgument).with_detail(detail));
-        }
-    };
-    builder.build().map_err(|error| {
-        let detail = format!("确认子窗口创建失败：{error}");
-        AppError::new(ErrorCode::IpcInvalidArgument).with_detail(detail)
-    })?;
-    Ok(())
-}
-
-/// 页面加载完成后显示窗口；隐藏窗口里 rAF 与定时器被冻结，只能由该事件驱动。
-fn show_when_loaded(webview: WebviewWindow, payload: PageLoadPayload<'_>) {
-    if payload.event() != PageLoadEvent::Finished {
-        return;
-    }
-    if let Err(error) = webview.show() {
-        tracing::error!(%error, "确认子窗口页面加载完成后显示失败");
-    }
+    builder
 }

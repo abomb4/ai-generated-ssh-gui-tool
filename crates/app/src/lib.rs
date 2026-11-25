@@ -198,6 +198,7 @@ pub fn run(args: Vec<OsString>) -> Result<(), AppError> {
             app.manage(instance);
             platform::memory::start(app.handle().clone());
             window::schedule_failsafe_show(app.handle().clone());
+            window::schedule_dialog_warmup(app.handle().clone(), &paths.webview_dir);
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
