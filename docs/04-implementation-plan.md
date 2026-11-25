@@ -7,7 +7,7 @@ status: living
 stakeholder: OWNER
 related_tasks: ["TASK-0008"]
 based_on: ["REQ-0001", "ARCH-0001", "DD-0001"]
-version: 0.3
+version: 0.4
 updated: 2026-11-25
 author: task-coordinator
 ---
@@ -73,9 +73,10 @@ author: task-coordinator
 | S7 面板与工具栏 | CMP-001、CMP-005、CMP-006 / FR-023 至 FR-026、FR-035 至 FR-037 | 4 | 0 | 0 | 4 | 未开始 | 依赖布局落地 |
 | S8 隧道与 SFTP | CMP-009、CMP-010、CMP-005 / FR-019 至 FR-022、FR-048 至 FR-051 | 3 | 0 | 0 | 3 | 未开始 | 依赖面板与文件视图 |
 | S9 设置与发布 | CMP-014、CMP-004、CMP-013、CMP-003 / FR-031、FR-039 至 FR-042、FR-052 至 FR-054 | 5 | 0 | 0 | 5 | 未开始 | 依赖动作面与面板 |
+| S10 内存展示 | CMP-013、CMP-001、CMP-006 / FR-037、FR-059、FR-060 | 1 | 0 | 0 | 1 | 未开始 | 需求与设计已确认；编码排在主流程完成之后 |
 | 跨切片 | 设计与实现的差异回写 | 1 | 0 | 0 | 1 | 未开始 | 可随时插入 |
 | 流程改进 | AI 临时文件规范与归档脚本 | 2 | 2 | 0 | 0 | 已完成 | TASK-0009、TASK-0010 均已归档 |
-| 合计 | — | 32 | 5 | 1 | 26 | — | — |
+| 合计 | — | 33 | 5 | 1 | 27 | — | — |
 
 ## 4 交付单元
 
@@ -125,6 +126,7 @@ author: task-coordinator
 | PU-028 | S9 设置与发布 | 配置导出导入：四个类别的导出白名单与逐条校验导入（FR-054） | 导出文件不含密码与私钥口令；导入后除凭据引用外字段逐一相等（TP-004） | PU-002 | `crates/core/src/config/export.rs` |
 | PU-029 | S9 设置与发布 | 打包六产物：三平台两变体、便携判定、诊断包首行 | 每包可启动；`BUILD_FLAVOR` 与数据目录写入诊断包首行（TP-045、TP-044） | PU-027 | `crates/app/tauri.conf.json`、`scripts/package.*` |
 | PU-030 | 跨切片 | 设计与实现差异回写：S1 的三处偏离（`devUrl` 移除、窗口显示时机改宿主驱动、`AppError` 文本字段改 `Box<str>`）与连接清单双击语义的调整 | `ARCH-0001` 与 `DD-0001` 中不存在与代码不一致的条款；每条差异在 `DD-0001` 的变更记录有对应行；`doc-lint` 0 error | 无 | `docs/02-architecture-design.md`、`docs/03-implementation-design.md` |
+| PU-033 | S10 内存展示 | 状态栏总内存（设计已确认，编码排在主流程之后）：Windows 宿主与 WebView2 进程求和、`app:mem` 事件、悬停分项、连续失败置灰、非 Windows 占位（FR-037、FR-059、FR-060） | 与任务管理器误差 ≤ 5% 或 ≤ 10MB，外部 WebView2 不计入（TP-063、SPIKE-E）；5 秒刷新，全部窗口最小化暂停、恢复立即刷新（TP-064）；连续 6 次失败置灰（TP-065）；Linux 与 macOS 显示「不支持统计」且不发起采样（TP-066） | PU-021 | `crates/app/src/platform/memory/**`、`web/src/shell/StatusBar.tsx`、`web/src/stores/mem.ts` |
 
 ## 5 遗留与缺口台账
 
@@ -153,7 +155,7 @@ author: task-coordinator
 | 项 | 内容 |
 | --- | --- |
 | 关键路径 | PU-004 → PU-018 → PU-019 → PU-023 → PU-024：布局没落地，面板与视图无处挂载；文件视图没落地，传输队列没有入口 |
-| 可并行 | S3 收尾五项（PU-008 至 PU-012）与 S4 三项（PU-005 至 PU-007）不改同一批文件，可在 S5 编码期间插入 |
+| 可并行 | S3 收尾五项（PU-008 至 PU-012）与 S4 三项（PU-005 至 PU-007）不改同一批文件，可在 S5 编码期间插入；PU-033 只依赖状态栏，安排在 S7 之后、主流程稳定后再插入 |
 | 顺序偏离 | 2026-11-25 起 S5 先于 S4 开工，现有留痕未记录原因；S4 只依赖 S3，不因 S5 提前而失效，本计划保留其为待开始 |
 | 建议顺序 | 先关 S5，再开 S3 收尾五项与 S4 三项，之后 S6；动作面接入后再改确认对话框会返工 |
 | 门禁 | 每个单元结束进 S4 评审（新会话），G4 通过后才归档；文档回写单独成单元（PU-030），不并进编码任务 |
@@ -175,6 +177,7 @@ author: task-coordinator
 | 0.2 | 2026-11-25 | PU-031 验证通过并由 OWNER 确认，移入已完成 | task-coordinator |
 | 0.3 | 2026-11-25 | 新增 PU-032（任务归档脚本化），登记 TASK-0010，单元总数增至 32 | task-coordinator |
 | 0.3 | 2026-11-25 | PU-032 验证通过并由 OWNER 确认，移入已完成 | task-coordinator |
+| 0.4 | 2026-11-25 | 按需求 v1.11 与设计 v1.10 新增 S10 内存展示切片与 PU-033（状态栏总内存，三平台设计、首版仅 Windows），编码排在主流程完成之后，单元总数增至 33 | task-coordinator |
 
 ## 9 模板变更记录
 

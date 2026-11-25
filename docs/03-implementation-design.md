@@ -6,11 +6,11 @@ design_level: implementation
 stage: S2
 status: confirmed
 stakeholder: OWNER
-related_tasks: ["TASK-0003"]
+related_tasks: ["TASK-0003", "TASK-0013"]
 owner: design-writer
 based_on: ["ARCH-0001", "REQ-0001"]
 scope: ["CMP-001", "CMP-002", "CMP-003", "CMP-004", "CMP-005", "CMP-006", "CMP-007", "CMP-008", "CMP-009", "CMP-010", "CMP-011", "CMP-012", "CMP-013", "CMP-014"]
-version: 0.9
+version: 1.0
 updated: 2026-11-25
 author: design-writer
 confirmed_by: OWNER
@@ -188,7 +188,12 @@ lithterm/
 │           │   ├── paths.rs
 │           │   ├── fonts.rs
 │           │   ├── theme.rs       # 系统主题事件订阅
-│           │   └── clipboard.rs
+│           │   ├── clipboard.rs
+│           │   └── memory/
+│           │       ├── mod.rs     # 采样器、快照类型、窗口可见性门控
+│           │       ├── windows.rs # WebView2 归属与私有工作集
+│           │       ├── linux.rs   # 预留：进程树 + PSS
+│           │       └── macos.rs   # 预留：Responsibility + phys_footprint
 │           └── diag.rs            # 日志、指标、诊断包
 ├── web/
 │   ├── package.json
@@ -290,6 +295,8 @@ lithterm/
 | serde / serde_json | 1 | 配置序列化 | 字段顺序固定，未知字段保留 |
 | ts-rs | 锁文件 | 由 Rust 生成 TS 类型 | 生成物进仓库并在 CI 比对 |
 | dirs | 6 | 平台目录根 | 只取根，产品子目录自行拼接 |
+| webview2-com | 锁文件（随 Tauri 2.12 依赖树） | Windows 内存统计：WebView2 环境与 `GetProcessInfos` | 只用于 `cfg(windows)` 的 `platform/memory/windows.rs`，不引入第二套 WebView2 版本 |
+| windows-sys | 0.59 | Windows 进程内存读取（`QueryWorkingSetEx`、`OpenProcess`） | 只增所需 feature，不整包启用 |
 | @xterm/xterm | 6.0 | 终端引擎 | 不替换，不自研 VT 解析 |
 | @xterm/addon-fit / search / unicode11 / webgl | 与 xterm 6.0 配套 | 尺寸、搜索、字宽、渲染 | 版本随 xterm 主版本对齐 |
 | react | 19 | 界面 | 组件不直接调 IPC，只经 store 与 gateway |
@@ -364,6 +371,7 @@ pnpm package -- --flavor portable               # 打免安装包
 | `ToolbarState` | `send`、`quick`、`dock`、`order`、`locked` | `order` 恰含两条工具栏且不重复；`dock` 取 top 或 bottom | 不持久化 |
 | `ActionDescriptor` | `id`、`title_key`、`group`、`default_combos`、`enabled_when`、`checked_when`、`scope` | `id` 发布后只增不改；`title_key` 必须存在于文案表 | 代码内注册表 |
 | `AppError` | `code`、`category`、`message`、`hint`、`hint_ref`、`retryable`、`detail` | `code` 必须在错误码表内；`detail` 只进日志，不进界面 | 不持久化 |
+| `MemorySnapshot` | `status`、`platform_supported`、`self_bytes`、`webview_bytes`、`total_bytes`、`process_count`、`sampled_at_ms` | `status` 取 `ok`、`failed`、`unsupported`；`unsupported` 时三项字节与 `process_count` 均为 0；`failed` 时字节只含成功读取的进程；`total_bytes = self_bytes + webview_bytes`；`process_count` 统计宿主之外的 WebView 进程数 | 不持久化 |
 
 ### 3.2 会话状态机
 
@@ -621,6 +629,26 @@ stateDiagram-v2
 - 输出通道按会话建 `Channel`，只发原始字节；帧由核心层的批次直接写入，宿主不做二次缓冲。
 - 事件按域分频道名，一次事件只带变化字段，前端按会话标识合并。
 
+#### 4.2.4 进程内存采样（CMP-013）
+
+**模块与生命周期**：`platform::memory::Sampler` 是进程内单实例，在窗口创建完成后注册到 `HostState`，随进程退出结束。采样在 `spawn_blocking` 中执行——进程枚举与工作集查询都是同步系统调用，不占宿主主线程与异步工作线程。固定 5 秒一个周期，不读配置、不新增配置键。
+
+**可见性门控**：每个周期先检查 `app.webview_windows()`，只有全部窗口都不可见或最小化时才暂停；只要还有一个窗口可见，就继续采样。暂停期间不推送事件，前端保留上一帧；任一窗口恢复可见时由 `WindowEvent::Resized`、`WindowEvent::Focused` 与窗口可见性变化触发一次立即采样，不等下一个周期。多窗口共用同一份快照，不做逐窗口分摊。
+
+**Windows 归属与指标**（`platform/memory/windows.rs`）：
+
+1. 从任一窗口的 `with_webview` 取 `ICoreWebView2Controller`，经 `CoreWebView2` 转到 `ICoreWebView2Environment5`；调 `GetProcessInfos` 拿到该环境（即本应用用户数据目录）的 `ICoreWebView2ProcessInfoCollection`。
+2. 逐项取进程标识与类型，去重并排除宿主自身；集合里的浏览器、渲染、GPU、工具进程全部计入，不再按进程名或类型二次筛选。外部 WebView2 应用使用别的用户数据目录，不会出现在该集合里。
+3. 对宿主 PID 与每个 WebView2 PID 调 `OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION)` + `QueryWorkingSetEx`，按系统页大小累加 `Shared == 0` 的私有驻留页字节。不用 `GetProcessMemoryInfo` 的 `WorkingSetSize`（含共享页，跨进程累加会高估），也不用 `PrivateUsage`（是私有提交，与任务管理器「内存」列不同口径）。
+4. `self_bytes` 取宿主私有工作集；`webview_bytes` 取其余进程之和；`total_bytes` 为两者之和；`process_count` 只统计成功读取的 WebView2 进程数。
+5. 任一 PID 打开或查询失败（进程刚退出、权限不足）时跳过该 PID，并把本帧标记为 `failed`；不把 0 当作有效值，也不因为单个失败丢弃整帧。
+
+不引入 `sysinfo`：它的 `memory()` 在 Windows 是工作集、在 Linux 是 RSS，均不是本需求口径，也无法判定 WebView2 归属；平台模块直接调用系统接口，避免为一个字段引入一层不可控的抽象。
+
+**Linux 与 macOS 预留**（`platform/memory/linux.rs`、`macos.rs`）：首版编译为 `platform_supported = false`，启动后推送一帧 `unsupported` 就不再启动定时器。后续接入点固定为：Linux 读 `/proc/<pid>/smaps_rollup` 的 `Pss` 并按宿主 PID 的父子关系归属 `WebKitWebProcess`、`WebKitNetworkProcess`；macOS 用 `proc_pid_rusage` 的 `phys_footprint` 作指标，遍历 `com.apple.WebKit.*` 进程并用 `dlsym(RTLD_DEFAULT, ...)` 取 Responsibility 查询做归属，符号缺失时只报宿主内存并标记 `failed`。两条路径都必须复用同一个 `MemorySnapshot` 与失败语义，不另建事件。
+
+**推送与日志**：采样结果经 `app:mem` 事件推送到全部窗口（API-116）；启动后先推一帧初始结果（Windows 为首次采样，非 Windows 为 `unsupported`），避免前端等满 5 秒。失败日志按 30 秒窗口限流，只记 PID 数量与失败原因，不记命令行与进程内容。
+
 ### 4.3 界面层
 
 #### 4.3.1 应用外壳与状态切片（CMP-001、CMP-006）
@@ -653,6 +681,7 @@ App
 | `panels` | 三块面板的可见性、视图列表、激活视图、尺寸、工具栏状态 | 面板与视图操作 | `PanelHost`、菜单勾选态 |
 | `sessions` | 后端会话快照的只读副本，按标识索引 | 事件 `session:state`、`session:exit` | 标签、会话视图、状态栏 |
 | `prefs` | 偏好快照与有效值 | `pref_snapshot`、`prefs:changed` | 全界面 |
+| `mem` | 最近一帧内存快照与连续失败计数 | 事件 `app:mem` | 状态栏 |
 | `ui` | 命令面板、查找条、对话框、通知、拖拽预览 | 交互 | 对应浮层 |
 
 规则：会话状态只有一个来源，前端不回写；布局状态只在前端，按需落盘；两个切片之间不互相引用，跨切片读取走选择器。
@@ -875,7 +904,9 @@ App
 
 **快捷命令的发送语义**：点击按钮把 `content` 原样写入当前聚焦会话，**不追加换行**——要它直接执行，由用户在内容末尾自带换行；无聚焦会话或会话不在 `ready` 时按钮禁用并提示原因。命令发送栏的 Enter 走 `session_send_text` 并追加换行，两条路径不共用分支，避免「点一下就把多行脚本跑完」。批量发送（范围为全部会话）由前端按会话循环调用 `session_send_text`，逐条收集失败并聚合成一条发送记录（FR-024），不新增后端命令。
 
-**状态栏**：从左到右固定为——连接状态、编码、终端尺寸、往返时延、隧道计数（已绑定数与规则总数）、分屏序号与总数、当前分屏标签数、终端主题、便携标记、数据目录。字段无值时显示占位符而不是隐藏，避免宽度跳动。
+**状态栏**：从左到右固定为——连接状态、编码、终端尺寸、往返时延、隧道计数（已绑定数与规则总数）、分屏序号与总数、当前分屏标签数、终端主题、便携标记、数据目录、总内存。字段无值时显示占位符而不是隐藏，避免宽度跳动。
+
+**总内存项**：只显示合计，格式固定为 MB 保留一位小数（`1024.5 MB` 不换算成 GB）；字段标题为「总内存」，位于状态栏末尾。悬停提示用原生 `title` 承载，内容为「主进程 X.X MB / WebView Y.Y MB（N 个进程）」，不新增浮层组件。数据来自 `useMemStore` 的最近一帧 `app:mem`：`status=unsupported` 显示「不支持统计」；`status=ok` 正常显示并在每次成功后把连续失败计数清零；`status=failed` 时保留上一帧合计并计数，连续 6 次失败后给字段加 `status-item--stale` 置灰，悬停文案改为「内存读取失败」，此后收到 `ok` 立即恢复。尚无任何可用帧时显示占位符，不显示 `0.0 MB`。多窗口各自维护一份只读副本，订阅同一事件，不跨窗口同步计数。
 
 #### 4.3.6 编辑器与对话框（CMP-004）
 
@@ -1040,6 +1071,7 @@ App
 | API-074 | prefs:changed | 偏好快照 | 偏好更新或系统主题变化 | 主题切换即时生效 |
 | API-075 | app:notice | 级别、文案、错误码、建议引用 | 需要用户知晓的事件 | 通知视图与浮层共用 |
 | API-076 | term:replay | 会话标识、已完成行数、总行数 | 编码切换重放 | 完成后前端清进度条 |
+| API-116 | app:mem | 内存快照：`status`、`platform_supported`、`self_bytes`、`webview_bytes`、`total_bytes`、`process_count`、`sampled_at_ms` | 每 5 秒采样成功或失败；启动后首帧；全部窗口最小化/隐藏时暂停，恢复可见立即推送 | 字节为单位；`status` 取 `ok`、`failed`、`unsupported`；状态栏只消费本事件，不轮询进程 |
 
 ### 5.3 核心层接口
 
@@ -1089,6 +1121,7 @@ App
 | API-113 | `useUiStore` | 命令面板、查找条、对话框、通知、拖拽预览 | 交互写；浮层读 | 不持久化 |
 | API-114 | `ipcGateway` | 命令封装、错误归一、超时 | 全界面调用 | 不持久化 |
 | API-115 | `termChannel` | 每会话的帧解析、待写队列、ack 位点 | 终端视图读写 | 不持久化 |
+| API-117 | `useMemStore` | 最近一帧内存快照与连续失败计数 | 事件 `app:mem` 写；状态栏读 | 不持久化 |
 
 ## 6 错误码与配置
 
@@ -1239,6 +1272,12 @@ App
 | `dialog.connection.title` | 编辑连接 | 对话框标题 |
 | `dialog.settings.title` | 设置 | 对话框标题 |
 | `panel.connections.empty` | 还没有连接，先新建一条 | 空状态 |
+| `status.totalMemory` | 总内存 | 状态栏字段标题 |
+| `status.memUnsupported` | 不支持统计 | 平台未实现时的字段值 |
+| `status.memFailed` | 内存读取失败 | 连续失败时的悬停提示 |
+| `status.memSelf` | 主进程 | 悬停分项 |
+| `status.memWebview` | WebView | 悬停分项 |
+| `status.memProcesses` | 个进程 | 悬停进程数后缀 |
 
 ## 7 测试与联调
 
@@ -1255,17 +1294,18 @@ App
 | 可暂停时钟 | 系统时间 | 后端用 `tokio::time::pause` 快进；前端用 `vi.useFakeTimers` | 超时、保活、节流、24 小时清理 |
 | 假输出通道 | Tauri Channel | 内存帧队列，ack 由用例手动触发或延迟，可观察批次大小与间隔 | 背压、停滞、丢帧检测 |
 | 假平台能力 | WebView、字体、剪贴板、主题 | 固定返回值与可触发事件 | 宿主层与主题跟随测试 |
+| 假内存采样源 | Windows 进程枚举与工作集读取 | 注入固定进程列表与每 PID 字节数，可切换 `ok` / `failed` / `unsupported`，可按序列返回连续失败后恢复 | 归属求和、失败计数与置灰 |
 | 假 SFTP 根 | 远端文件系统 | 临时目录映射为远端根，支持只读、空间不足、断连与慢速注入 | 传输、续传、递归删除测试 |
 
 ### 7.2 测试层级
 
 | 层级 | 范围 | 工具 | 通过判据 |
 | --- | --- | --- | --- |
-| 单元 | 模型校验、迁移、known_hosts 匹配、批次聚合与信用窗口、状态迁移、编解码、布局树、按键解析、动作注册表、SOCKS5 握手、配置合并 | `cargo test`、`vitest` | 核心层行覆盖率不低于 70%；错误分支与边界值全覆盖，缺失即视为未完成 |
-| 集成 | 连接、认证、质询、PTY、背压、三类转发、SFTP 传输、原文环重放、内存守卫 | `cargo test --test` + 假 SSH 服务端或真实 sshd | 全链路用例通过，错误码与预期逐条一致 |
-| 组件 | 布局渲染与拖拽命中、面板迁移、编辑器校验、命令面板排序、主题切换 | `vitest` + testing-library | 交互断言通过，无未处理异常与 act 警告 |
+| 单元 | 模型校验、迁移、known_hosts 匹配、批次聚合与信用窗口、状态迁移、编解码、布局树、按键解析、动作注册表、SOCKS5 握手、配置合并、内存快照格式化与失败计数 | `cargo test`、`vitest` | 核心层行覆盖率不低于 70%；错误分支与边界值全覆盖，缺失即视为未完成 |
+| 集成 | 连接、认证、质询、PTY、背压、三类转发、SFTP 传输、原文环重放、内存守卫、内存采样与暂停 | `cargo test --test` + 假 SSH 服务端或真实 sshd | 全链路用例通过，错误码与预期逐条一致 |
+| 组件 | 布局渲染与拖拽命中、面板迁移、编辑器校验、命令面板排序、主题切换、状态栏内存项 | `vitest` + testing-library | 交互断言通过，无未处理异常与 act 警告 |
 | 端到端 | 启动、连接、断线、重连、导出诊断包 | WebDriver 驱动 | 关键路径可在 CI 重复执行 |
-| 手工 | 内存、吞吐、打包、三平台界面、密钥残留 | 按 `ARCH-0001` 的验证计划 | SPIKE-A 至 SPIKE-D 出口判据全部满足 |
+| 手工 | 内存、吞吐、打包、三平台界面、密钥残留 | 按 `ARCH-0001` 的验证计划 | SPIKE-A 至 SPIKE-E 出口判据全部满足 |
 
 ### 7.3 测试要点
 
@@ -1335,6 +1375,10 @@ App
 | TP-060 | 配置 | 快捷命令发送语义与禁用态 | 点击一条末尾不带换行的命令；再点击一条末尾自带 `\n` 的；再在无聚焦会话、`closed` 会话与 `suspect` 会话下各点一次 | 组件 + 集成 | 前者原样写入不执行、末行停在提示符；后者写入即执行；无聚焦与 `closed` 时按钮禁用并提示原因，不发任何字节；`suspect` 会话仍可发送（相位仍为 `ready`，只带可疑标记），发送记录里标注该会话可疑 |
 | TP-061 | 界面 | 焦点归属与作用域判定 | 焦点在窗格时按 `F5`（`sftp.refresh`，作用域为面板聚焦）；点进文件列表后再按 `F5`；再保持文件面板聚焦点一次快捷命令；打开对话框后按 `Ctrl+Shift+W` | 组件 | 窗格聚焦时 `F5` 不触发刷新；文件列表聚焦后刷新当前目录；文件面板聚焦时快捷命令仍发送到原会话（当前聚焦会话不受面板影响）；对话框打开期间标签类快捷键不触发 |
 | TP-062 | 界面 | 出厂视图归属与隐藏面板唤起 | 首次启动检查三块面板的视图归属、激活项与尺寸；在 `transfers` 隐藏的状态下执行 `view.show-transfers`；再把 `files` 移到右面板后重启 | 组件 + 集成 | 左面板为连接清单、会话、文件且激活连接清单，右与底部隐藏；`view.show-transfers` 显示右面板并激活传输视图；重启后回到出厂归属与尺寸，不保留上次迁移 |
+| TP-063 | 内存 | Windows 归属与口径 | 打开本程序两个窗口，同时运行另一个 WebView2 应用；在空闲与 8 会话两种状态各采一次，状态栏数值与任务管理器同一时刻的宿主、`msedgewebview2.exe` 进程「内存」列对照 | 集成 + 手工 | 数值等于宿主与归属 WebView2 进程私有工作集之和，误差 ≤ 5% 或 ≤ 10MB；外部 WebView2 应用不计入；`process_count` 等于归属进程数；多窗口不重复计算共享的浏览器与 GPU 进程 |
+| TP-064 | 内存 | 采样暂停与恢复 | 两窗口均可见时观察事件；最小化全部窗口 30s 后再恢复其中一个；再保持一个窗口可见、只最小化另一个 | 集成 + 手工 | 可见期间每 5s 一帧；全部最小化期间无新帧；恢复可见时立即收到一帧；只最小化一个窗口时采样不暂停 |
+| TP-065 | 内存 | 连续失败置灰与恢复 | 用假采样源先返回 5 帧 `failed`，第 6 帧仍 `failed`，随后返回 `ok` | 组件 | 前 5 帧保留上次合计正常显示；第 6 帧起置灰、悬停显示「内存读取失败」；恢复 `ok` 后立即取消置灰并显示新值；无历史值时显示占位符而不是 `0.0 MB` |
+| TP-066 | 内存 | 非 Windows 占位 | Linux 与 macOS 构建各启动一次；挂系统调用跟踪确认不读取进程内存 | 集成 + 手工 | 状态栏末尾显示「总内存 不支持统计」，字段不消失、宽度稳定；启动后不发起进程枚举；`app:mem` 只推送一帧 `unsupported` |
 
 ### 7.4 边界值台账
 
@@ -1357,6 +1401,10 @@ App
 | 传输 | 分块大小 | 64KB / 1MB | 夹到边界 | TP-040 |
 | 日志 | 总量 | 5MB / 50MB | 夹到边界，重启生效 | TP-046 |
 | 命令 | 普通 / 连接类超时 | 5s / 30s | 超时返回 `E-IPC-003` | TP-047 |
+| 内存 | 采样间隔 | 5s（固定） | 不提供配置，改值需先改需求 | TP-064 |
+| 内存 | 连续失败次数 | 1 / 6 | 第 6 次起置灰，恢复成功即清零 | TP-065 |
+| 内存 | 数值格式 | 0.0 MB | 固定 MB 一位小数，不切换 GB | TP-063 |
+| 内存 | 归属进程数 | 0 / 不设上限 | 0 时只显示宿主值，进程数文案为 0 | TP-063 |
 
 ### 7.5 联调顺序
 
@@ -1364,7 +1412,7 @@ App
 2. 接假 SSH 服务端跑集成测试，跑通连接、认证、PTY 与输出回放。
 3. 打通 IPC：前端调用真实后端、后端连假服务端，确认命令、事件、错误对象三处字段一致。
 4. 换真实 sshd（本机临时实例或容器）验证算法协商、交互式登录、`stty size`、中文输出与编码切换。
-5. 按 SPIKE-A 至 SPIKE-D 依次验证吞吐与内存、回滚上限与内存守卫、russh 能力边界、六产物打包。
+5. 按 SPIKE-A 至 SPIKE-E 依次验证吞吐与内存、回滚上限与内存守卫、russh 能力边界、六产物打包、内存归属与口径。
 6. 三平台冒烟，Windows 结果作为里程碑依据，macOS 与 Linux 同版本记录。
 
 联调失败时的回退顺序固定：先定位到层（单元失败回实现、集成失败回契约、组件失败回数据结构），再决定是否回写本文；不得靠放宽断言过关。
@@ -1384,6 +1432,7 @@ App
 | S7 面板与工具栏 | CMP-001、CMP-005、CMP-006 / FR-023 至 FR-026、FR-035 至 FR-037 | 三面板、六视图、视图迁移、两条工具栏、状态栏 | S5 | 视图迁移在本次运行内保持；面板清空自动隐藏；发送记录汇总正确；重启回到默认布局 |
 | S8 隧道与 SFTP | CMP-009、CMP-010、CMP-005 / FR-019 至 FR-022、FR-048 至 FR-051 | 本地、远程、动态转发，文件浏览与传输 | S7 | 三类转发可用；单条规则失败不影响会话；断点续传字节连续 |
 | S9 设置与发布 | CMP-014、CMP-004、CMP-013、CMP-003 / FR-031、FR-039 至 FR-042、FR-052 至 FR-054 | 设置六类与设置项索引填充、主题与字体、缩放、多窗口、六产物 | S7、S6 | 主题跟随系统 2s 内生效；命令面板输入设置名可跳到对应条目并高亮（FR-031）；`E-NET-301` 的直达入口落到算法组；SPIKE-D 六产物全部启动 |
+| S10 内存展示 | CMP-013、CMP-001、CMP-006 / FR-037、FR-059、FR-060 | Windows 宿主内存采样器、`app:mem` 事件、状态栏总内存与悬停分项、连续失败置灰；Linux 与 macOS 的 `unsupported` 占位与预留模块 | S7 | Windows 数值与任务管理器误差 ≤ 5% 或 ≤ 10MB，外部 WebView2 应用不计入；5 秒刷新，全部窗口最小化暂停、恢复立即刷新；连续 6 次失败置灰；非 Windows 显示「不支持统计」且不发起采样 |
 
 ### 8.2 切片完成判据
 
@@ -1450,7 +1499,7 @@ App
 | FR-034 | 动作注册表 | 六个菜单与二级浮层，动作域到菜单的映射表 |
 | FR-035 | 面板与视图 | 三面板、视图迁移、尺寸只在运行期记忆 |
 | FR-036 | 应用外壳、面板与视图 | 标签与会话列表读同一状态 |
-| FR-037 | 面板与视图 | 状态栏字段顺序与占位规则 |
+| FR-037 | 面板与视图 | 状态栏字段顺序与占位规则；总内存项位于末尾，读 `app:mem` |
 | FR-038 | 动作注册表 | 四类入口，右键按目标生成 |
 | FR-039 | 偏好与主题、样式与令牌 | 三态主题与系统事件跟随 |
 | FR-040 | 偏好与主题、样式与令牌 | 界面缩放与终端字号独立 |
@@ -1472,6 +1521,8 @@ App
 | FR-056 | 会话引擎、布局树与标签条 | 保活间隔与静默计数；可疑标记只提示不断开；重连走标签右键菜单 |
 | FR-057 | 连接级覆盖项、领域模型、偏好与主题、编辑器 | 12 项映射到全局键，未改动序列化为 `None` 并显示继承值 |
 | FR-058 | 偏好与主题、设置项索引、配置仓储 | 条目 ID 即配置键，界面与 `config.json` 唯一对应；写入整体重写，读取严格 JSON |
+| FR-059 | 宿主层、应用外壳、接口契约 | `platform/memory` 采样器按 5 秒推送 `app:mem`；Windows 取 WebView2 同目录进程与私有工作集；状态栏显示合计、悬停分项、连续 6 次失败置灰 |
+| FR-060 | 宿主层、面板与视图 | Linux 与 macOS 返回 `unsupported` 并显示「不支持统计」；平台模块保留接入点，字段位置与宽度固定 |
 
 ## 10 完成度自检
 
@@ -1488,7 +1539,7 @@ App
 
 | 版本 | 日期 | 变更内容 | 作者 |
 | --- | --- | --- | --- |
-| 0.9 | 2026-11-25 | 按需求 v1.10 与 G4 复评回写（OWNER 于 2026-11-25 决定）：①断线标签生命周期改为「只在用户关闭与关窗口时销毁」，`remote-normal` 保留标签并显示已结束（3.2、3.4、4.3.3、API-067、NV-005），`failed` 放开重连入口（3.2、4.3.2、4.3.4）；②断线提示栏提供「重新连接」「关闭」，与标签右键菜单同源（4.3.3、6.1）；③编码收窄为仅 UTF-8、原始字节直通，`encoding.rs` 首版不建，`encoding_rs` 与 TP-021 延后，`term.encoding` 取值只留 UTF-8（4.1.1、4.3.4、6.2、6.3）；④Windows 私钥只校验可读、ACL 细查延后（4.1.2、TP-015）；⑤2.3 依赖表补剪贴板插件、`encoding_rs` 标注延后；⑥4.1.1 关闭流程改为条目保留到标签关闭；⑦TP-048、TP-049 判据同步；⑧修正 frontmatter 版本号滞后（变更记录已到 0.8，字段仍为 0.7） | OWNER |
+| 1.0 | 2026-11-25 | 按需求 v1.11 与架构 v1.10 补状态栏总内存（TASK-0013）：①新增 4.2.4 进程内存采样——单实例采样器、5 秒周期、窗口可见性门控、Windows 归属与私有工作集读取、Linux 与 macOS 预留与 `unsupported` 语义、失败限流；②`MemorySnapshot` 入共享模型，2.2 补 `platform/memory/` 目录，2.3 补 `webview2-com` 与 `windows-sys` 依赖；③4.3.1 增 `mem` 切片，4.3.5 状态栏补总内存项、悬停分项、格式与连续失败置灰；④5.2 新增 `API-116 app:mem`，5.4 新增 `API-117 useMemStore`，6.4 补六个文案键；⑤7.1 补假内存采样源，7.2 补内存测试范围，7.3 新增 TP-063 ~ TP-066，7.4 补内存边界，7.5 补 SPIKE-E；⑥8.1 新增 S10 内存展示切片，9 章补 FR-037、FR-059、FR-060 追溯 | OWNER |
 | 0.8 | 2026-11-23 | S2 连接库实现回写：①3.1 的 `Connection` 补 `order` 字段（3.4 要求按 `order` 再按 `name` 排序，字段表原漏列），清单行 `ConnectionView` 同带 `order`；②5.1 的 `conn_get` 错误列补 `E-CFG-004`——条目不存在属条目级错误，`E-CFG-002` 只用于文件损坏；③`Group.collapsed` 暂按运行期记忆，界面折叠不写回配置（契约无对应命令），S7 面板状态统一处理时补；④凭据服务本轮走 4.1.6 第 4 条的进程内降级，系统钥匙串后端与补偿队列落盘待后续任务接入；⑤搜索在核心层内存索引完成，1000 条实测远低于 200ms 预算，错误码沿用 `E-CFG-*` 未新增 | code-generator-rust |
 | 0.7 | 2026-11-20 | 按 OWNER 确认的「一个设置项 = 一个配置键」（FR-058，REQ-0001 v1.9）把配置与设置的对齐关系写死：①4.3.6 设置项索引段补「配置文件一侧」——索引里的配置键与 `config.json` 同名键双向对齐，文件可直接编辑，但写入为整体重写、不保留注释与键序、不热加载、解析失败回退默认值并备份；②设置页底部常显配置文件路径与「可直接编辑、保存会重写」提示；③8.3 新增 NV-007 登记「不做内置 JSONC 编辑器」（保留注释需格式保留式编辑，否则一改就冲掉排版）；④追溯表补 FR-058；⑤`key.preset` 已删、快捷键预设方案不做（OWNER 裁定不重要，无需恢复） | OWNER |
 | 0.6 | 2026-11-20 | 补四个全局体系的空白（不改需求，只把实现口径定死）：①4.3.4 新增「组合键的规范形式」——修饰键固定顺序、主键取物理键位（`KeyboardEvent.code` 归一）、字母不分大小写、存储与显示分离，三条符号键位改写为 `Ctrl+Shift+Backslash` / `Ctrl+Shift+Minus` / `Ctrl+Shift+Comma`；②4.3.5 补「六类视图与标识」与「出厂归属」表（左面板持连接清单、会话、文件并激活连接清单；传输归右；发送记录与通知归底），并把面板头部的移动与关闭视图明确为参数化操作、不进注册表；③4.3.5 新增「焦点归属」——`focus` 单值枚举、当前聚焦会话由焦点分屏的激活标签派生、四类作用域的判定口径；④4.3.6 新增「设置项索引」——条目 ID 取配置键、四个声明字段、构建期汇总与断言、错误码直达映射，命令面板与设置搜索共用定位函数；⑤4.3.4 命令面板补齐四类条目的 ID 与执行语义、不可用项表现与面板归属窗口；⑥S6 与 S9 的边界重划——索引接口在 S6、索引填充与 FR-031 验收在 S9；⑦删无用途配置键 `key.preset`（配置键 39→38），`SessionInfo` 字段补 `suspect`，`UiPrefs` 去掉已删的落盘开关描述；⑧新增 TP-061 焦点归属、TP-062 出厂视图归属，TP-033 增组合键归一断言；⑨连带修正需求 FR-043 的 `Ctrl+F` 为 `Ctrl+Shift+F`（REQ-0001 v1.8，原文与 FR-033、验收清单互相矛盾），并写明滚动与翻页键由 xterm 原生处理、不进注册表 | OWNER |
