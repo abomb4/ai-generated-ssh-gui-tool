@@ -2,8 +2,8 @@
 template_version: 1.1
 doc_id: TASK-0006
 title: "S3 SSH 主链路：连接、三类认证、PTY、输入输出与四态展示"
-status: in_progress
-stage: S3
+status: done
+stage: S4
 owner: code-generator-rust
 stakeholder: OWNER
 priority: P1
@@ -100,6 +100,7 @@ related_tasks: ["TASK-0005"]
 | 2026-11-24 | 范围决定：OWNER 定编码首版仅 UTF-8、GBK 延后，B-03 关闭，S3-03 关单；Windows 私钥 ACL 检查暂不做，登记为已知限制并给出三个选项待 OWNER 最终选择 | OWNER / code-generator-rust |
 | 2026-11-24 | ACL 决定落账：OWNER 接受「少提醒」，按「改设计 + 登记限制」处理，不改代码，DD 4.1.2 的 ACL 条款与编码条款同批做文档同步；S3-04 前置 `config/effective.rs` 完成（6 条用例），核心层 154 条全绿 | OWNER / code-generator-rust |
 | 2026-11-25 | S4 收尾：R-001～R-007 修复后第三次复评通过（blocking 0、minor 24），代码与留痕同批提交；文档回写另开设计任务 | code-generator-rust |
+| 2026-11-25 | S3 关单：G4 通过；需求 v1.10、ARCH v1.9、DD v0.9 回写完成，`config/validate.rs` 同步拒绝 GBK，知识 L-013～L-016 入库；任务归档到 `tasks/archive/TASK-0006/` | code-generator-rust |
 
 ## 10 模板变更记录
 
