@@ -21,5 +21,9 @@ web/coverage/
 # 开发期隔离数据目录（--config-dir .devdata）
 .devdata/
 
+# AI 临时文件：按会话归拢，内容不入库，只保留占位文件
+.harness/tmp/*
+!.harness/tmp/.gitkeep
+
 # ts-rs 在未指定导出目录时的默认产物（正式生成物在 web/src/types/generated）
 crates/*/bindings/

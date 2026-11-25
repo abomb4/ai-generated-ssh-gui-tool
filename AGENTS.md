@@ -25,6 +25,7 @@ AI 在本仓库工作的**唯一入口**。规范优先于习惯；与用户当�
 11. **最小范围**：不擅自扩大改动；不确定就记入「待确认问题」并询问用户，不自行假设。
 12. **换行交给 git，不要手工处理**：文本一律 **LF**，只有 Windows 专用脚本（`.ps1` / `.bat` / `.cmd`）用 CRLF，由 `.gitattributes` 在 add / checkout 时强制。**不必检查、也不必转换工作区换行**——即使某个脚本把文件写成了 CRLF，提交进仓库的仍是 LF，检出时自动还原。新增扩展名时在 `.gitattributes` 补一行即可。
 13. **提交有规**：OWNER 已授权 AI 直接做**本地提交**；`push` / `tag` / `rebase` / `amend` / `reset` / 改 `git config` 仍需单独授权。提交前跑对应门禁、只暂存本轮文件、不提交构建产物；提交信息按 `.harness/skills/git-commit/SKILL.md` 的 type / scope / 正文格式写，提交后贴 `git log --oneline -1` 与 `git status --short` 作回执。该技能不在当前工具的技能列表里时，直接读该文件照做。
+14. **临时文件归拢**：一次性输出放 `.harness/tmp/<会话ID>/`，用完执行 `clear-ai-tmp.*` 清理；规范见 `.harness/workflow/ai-temp-files.md`。
 
 ## 4 目录速查
 
@@ -39,6 +40,7 @@ AI 在本仓库工作的**唯一入口**。规范优先于习惯；与用户当�
 | `.harness/knowledge/` | 简短精准的项目知识与经验 |
 | `.harness/tasks/active/` | 在办任务，默认只检索这里 |
 | `.harness/tasks/archive/` | 已完成任务，默认不检索 |
-| `.harness/scripts/` | 编号脚本、资产自检、文档合规校验、技能链接脚本 |
+| `.harness/tmp/` | AI 临时文件，按会话归拢；内容不入 git |
+| `.harness/scripts/` | 编号脚本、资产自检、文档合规校验、技能链接脚本、临时文件清理脚本 |
 
 详细用法见 `.harness/README.md`。

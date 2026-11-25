@@ -19,6 +19,7 @@
 
 不做换行检查：换行由 `.gitattributes` 在 add / checkout 时保证（提交进仓库的一律 LF，
 检出时文本为 LF、Windows 脚本为 CRLF），工作区现状不影响仓库内容，无需脚本校验。
+临时目录 `.harness/tmp/` 只放一次性产物，不参与 Markdown 编号与硬引用检查。
 
 退出码: 0 全部通过；1 存在 error。
 """
@@ -32,6 +33,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 HARNESS = ROOT / '.harness'
+TEMP_DIR = HARNESS / 'tmp'
 DOCS = ROOT / 'docs'
 DOC_FILE_RE = re.compile(r'^\d{2}-[A-Za-z0-9][A-Za-z0-9-]*\.md$')
 INDEX_ENTRY_RE = re.compile(r'^## ([A-Z]{1,5}-\d+)[：:]', re.MULTILINE)
@@ -221,6 +223,7 @@ def check_tasks():
 
 def check_section_refs():
     targets = list(HARNESS.rglob('*.md')) + list(DOCS.glob('*.md'))
+    targets = [path for path in targets if TEMP_DIR not in path.parents]
     for path in sorted(targets):
         for number, line in enumerate(path.read_text(encoding='utf-8').splitlines(), 1):
             if SECTION_REF_RE.search(line):
@@ -233,6 +236,7 @@ def check_numbering():
         fail('编号脚本缺失，无法校验标题编号')
         return
     targets = sorted(HARNESS.rglob('*.md')) + sorted(DOCS.glob('*.md')) + [ROOT / 'AGENTS.md', ROOT / 'CLAUDE.md']
+    targets = [path for path in targets if TEMP_DIR not in path.parents]
     for path in targets:
         if not path.is_file():
             continue

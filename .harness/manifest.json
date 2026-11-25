@@ -161,7 +161,9 @@
     "tasks_archive": ".harness/tasks/archive",
     "scripts": ".harness/scripts",
     "docs": "docs",
-    "docs_readme": "docs/README.md"
+    "docs_readme": "docs/README.md",
+    "ai_temp": ".harness/tmp",
+    "ai_temp_policy": ".harness/workflow/ai-temp-files.md"
   },
   "skills": [
     {
@@ -283,6 +285,8 @@
     },
     "link_skills_windows": ".harness/scripts/link-skills.ps1",
     "link_skills_unix": ".harness/scripts/link-skills.sh",
+    "clear_ai_temp_windows": ".harness/scripts/clear-ai-tmp.ps1",
+    "clear_ai_temp_unix": ".harness/scripts/clear-ai-tmp.sh",
     "doc_lint": {
       "path": ".harness/scripts/doc-lint.py",
       "usage": "python .harness/scripts/doc-lint.py [<文档...>] [--gate] [--respect-status] [--json] [--list-rules]",

@@ -11,3 +11,4 @@
 | TASK-0005 | S2 连接库：连接与分组增删改查、搜索、凭据引用、连接清单视图 | 2026-11-23 | `tasks/archive/TASK-0005/` | 待沉淀（S4 评审后再抽取） |
 | TASK-0006 | S3 SSH 主链路：连接、三类认证、PTY、输入输出与四态展示 | 2026-11-25 | `tasks/archive/TASK-0006/` | L-013、L-014、L-015、L-016 |
 | TASK-0008 | 实现计划与进度跟踪：PL-0001 与 104 模板 | 2026-11-25 | `tasks/archive/TASK-0008/` | 无（口径已写入 SDLC 与 task-coordinator 技能） |
+| TASK-0009 | AI 临时文件使用规范与安全清理脚本 | 2026-11-25 | `tasks/archive/TASK-0009/` | 无（口径已写入规范与 README） |
