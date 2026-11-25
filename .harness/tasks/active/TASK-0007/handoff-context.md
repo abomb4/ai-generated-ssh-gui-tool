@@ -1,19 +1,19 @@
 ---
 template_version: 1.1
 task_id: TASK-0007
-updated: 2026-11-25 14:50
+updated: 2026-11-25 20:05
 stage: S5
 status: in_progress
 stakeholder: OWNER
-resume_from: "S5/S5-05 真机复测"
-next_action: "OWNER 重启应用复测；通过后新会话以本文件「评审提示词」做 G4 评审"
+resume_from: "S5/S5-05 真机复测（含 S5-06 确认子窗口）"
+next_action: "OWNER 重启应用复测（含确认子窗口 TP-067 / TP-068 手工项）；通过后新会话以本文件「评审提示词」做 G4 评审"
 ---
 
 # 交接摘要：S5 布局
 
 ## 1 一句话现状
 
-S5-01 至 S5-04 已编码完成并通过静态检查与单测（118 条全绿）；三轮真机反馈均已处置（旧 dist、Windows 拖拽、全局单例右键菜单、标签条压扁、滚轮横移、分屏与关窗确认），等 OWNER 复测后进 G4 评审。
+S5-01 至 S5-04 已编码完成并通过静态检查与单测；三轮真机反馈已处置；S5-06 确认对话框子窗口已按 OWNER 确认的 `DD-0001` v1.2 编码完成（前端 134 条、宿主 44 条用例全绿，文档与资产自检 0 error），待 OWNER 复测后进 G4 评审。
 
 ## 2 已完成
 
@@ -25,14 +25,16 @@ S5-01 至 S5-04 已编码完成并通过静态检查与单测（118 条全绿）
 - 首轮真机反馈处置：`web/dist` 原为 11:34 的旧产物，已重建并确认新 bundle 含分屏菜单文案；`crates/app/src/window.rs` 增加 `disable_drag_drop_handler()`，解掉 Windows 上 WebView2 拖放处理器吞 HTML5 拖拽的问题（范围外必要偏离）。
 - 第二轮真机反馈处置：新增 `web/src/shell/menu/{menu.ts,ContextMenu.tsx}` 全局单例菜单，标签、终端、连接清单三处改走同一宿主；恢复标签双击复制与菜单「复制当前连接」；关闭项去掉红色；标签条 30 降到 26px、滚动条压到 4px 且允许标签收缩。
 - 第三轮真机补充：标签条溢出时纵向滚轮转为横向位移；关闭非空分屏先弹确认（`shouldConfirmGroupClose`）；窗口关闭走 `onCloseRequested` 拦截，有会话时弹确认、确认后 `destroy`，新增 `core:window:allow-destroy` 能力；`ConfirmDialog` 从 `connections/` 上移到 `shell/ui/`。
+- 第四轮（S5-06 完成）：确认类对话框改独立子窗口并编码落地——宿主 `ipc/dialog.rs`（三命令、登记表、销毁钩子）与 `window.rs` 子窗口创建，前端 `ConfirmDialogWindow` + `confirm-window` 服务 + `stores/confirm` 阻塞遮罩，三个调用方全部改走子窗口，页内 `ConfirmDialog.tsx` 删除；`DD-0001` v1.2 按 Tauri 2.12 实际 API 修正为「`parent` 父子关系 + 页面遮罩阻塞」统一口径；行为变化：连接删除等动作失败改由通知条提示。
 
 ## 3 当前卡点
 
-S5-05 复测中：需 OWNER 重启应用确认拖拽、活动圆点、右键分屏、滚轮横移与分屏/窗口两处关闭确认。`ui.show_tab_close` 的隐藏效果当期无法验证——偏好快照仍用空映射求值（`crates/app/src/lib.rs`），`config.json` 接入在 S9，该项顺延。
+S5-05 复测待 OWNER 重启应用，本轮新增确认子窗口复测项（对应 TP-067 / TP-068 手工部分）：弹出后父窗口指针交互被遮罩拦截、子窗口置顶于父窗口、四条应答路径、未应答时二次请求排队、父窗口销毁连带子窗口销毁。`ui.show_tab_close` 的隐藏效果当期无法验证——偏好快照仍用空映射求值（`crates/app/src/lib.rs`），`config.json` 接入在 S9，该项顺延。
 
 ## 4 下一步（具体到动作）
 
-1. 重启应用（`pnpm --dir web build` 与 `cargo build -p lithterm-app` 已执行，直接 `cargo run` 即可）。
+1. 重启应用（`web/dist` 已重建、`cargo build -p lithterm-app` 已执行，直接 `cargo run` 即可）。
+2. 复测原各项（拖拽、活动圆点、右键分屏、滚轮横移、分屏/窗口关闭确认）+ 确认子窗口新行为：关闭窗口与关闭分屏应弹出独立小窗而非页内居中框，确认 / 取消 / `Esc` / 关闭子窗口四条路径应答正确。
 2. `ui.show_tab_close` 本期改不了，跳过并记入顺延项；关闭叉隐藏效果待 S9 偏好接入后复验。
 3. 标签 A 执行 `while true; do date; sleep 1; done`，切到标签 B 停留数秒，确认 A 的状态点右下角出现圆点且标签宽度与位置不变；切回 A 后圆点消失。
 4. 从标签右键菜单四向分屏，确认焦点切换、拖动分隔条只改相邻两块；把标签拖到分屏内缘确认按落点切分，拖到中间确认并入标签条。
@@ -78,7 +80,7 @@ S5-05 复测中：需 OWNER 重启应用确认拖拽、活动圆点、右键分�
 | 门禁 | 状态 | 确认人 / 日期 |
 | --- | --- | --- |
 | G1 需求 | 已确认 | OWNER / 2026-11-19（REQ-0001 v1.10，2026-11-25 增补） |
-| G2 设计 | 已确认 | OWNER / 2026-11-20（DD-0001 v0.9，2026-11-25 增补） |
+| G2 设计 | 已确认 | OWNER / 2026-11-20（DD-0001 v0.9）；2026-11-25 增补 v1.2（确认对话框子窗口）与 crates 边界破例一并由 OWNER 授权通过 |
 | G4 评审 | 未确认 | 待真机验收通过后新会话评审 |
 
 ## 9 评审提示词
@@ -91,8 +93,11 @@ S5-05 复测中：需 OWNER 重启应用确认拖拽、活动圆点、右键分�
 评审范围（只评审这些路径）：
 
 - `web/src/shell/menu/menu.ts`、`ContextMenu.tsx`、`menu.test.ts`
-- `web/src/shell/close-guard.ts`、`WindowCloseGuard.tsx`、`ui/ConfirmDialog.tsx`、`close-guard.test.ts`
-- `crates/app/capabilities/default.json`（仅新增 `core:window:allow-destroy`）
+- `web/src/shell/close-guard.ts`、`WindowCloseGuard.tsx`、`ui/ConfirmDialogWindow.tsx`、`ui/confirm-window.ts`、`close-guard.test.ts`
+- `web/src/stores/confirm.ts`、`web/src/ipc/gateway.ts`（确认对话框段）、`web/src/main.tsx`（子窗口入口分支）、`web/src/shell/Shell.tsx`（ConfirmBlocker）
+- `crates/app/src/ipc/dialog.rs`、`crates/app/src/window.rs`（确认子窗口创建）、`crates/app/src/lib.rs`（命令注册与销毁钩子）、`crates/app/capabilities/default.json`
+- `web/src/types/generated/ConfirmPayload.ts`、`ConfirmAnswer.ts`（生成物）、`web/src/styles/shell.css` 的确认段
+- `crates/app/capabilities/default.json`（`core:window:allow-destroy` 与 `confirm-*`）
 - `web/src/shell/layout/tree.ts`、`drop.ts`、`hosts.ts`
 - `web/src/shell/layout/{LayoutView,SlotView,TabStrip,Resizer,TerminalLayer}.tsx`
 - `web/src/stores/layout.ts`、`web/src/stores/sessions.ts`（本任务新增的 `algoRisk`、`suspect`、`rename`）
@@ -114,5 +119,6 @@ G4 判据：blocking 为 0；结论是一句 OWNER 可直接确认的话。
 5. `ui.show_tab_close` 的关闭叉隐藏判据本轮无法验证（偏好快照仍取空映射），顺延到 S9 接入 `config.json` 后复验。
 6. 全局右键菜单宿主提前到 S5 落地（设计把「右键同源」放在 S6），S6 接动作注册表时只需替换条目来源，不再改菜单生命周期。
 7. 关闭窗口确认本属 S9 的 `win.confirm_on_close`（FR-016），本轮按默认值先实现为「有会话必确认」，并为此新增 `core:window:allow-destroy` 能力；S9 接偏好时只需改判定阈值。
+8. 确认子窗口（S5-06，`DD-0001` v1.2）：Tauri 2.12 无模态 API，采用三平台统一的「宿主 `parent` 父子关系 + 页面透明遮罩阻塞」口径；连接删除等动作失败由页内确认框内嵌错误改为通知条提示；子窗口创建落 `crates/**` 经 OWNER 授权破例。
 
 产出位置：`.harness/tasks/active/TASK-0007/review.md`；复评在原文追加复核记录，不覆盖首评结论。

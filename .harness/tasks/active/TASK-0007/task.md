@@ -81,6 +81,7 @@ S3 已用固定单 `group` 承载终端视图，本任务把这层替换为真�
 | TASK-0007/S5-03 | S5 | 分屏渲染与拖拽：递归渲染、22% 内缘命中、落点预览、分隔条拖动 | S5-01 | done | `web/src/shell/layout/{LayoutView,SlotView,Resizer}.tsx`、`drop.ts` | 2026-11-25 |
 | TASK-0007/S5-04 | S5 | 终端接入与生命周期：视图常驻、关标签关会话、重连保留实例、切标签不重连 | S5-02、S5-03 | done | `web/src/shell/layout/**`、`TerminalView.tsx` | 2026-11-25 |
 | TASK-0007/S5-05 | S5 | 真机验收与校验门：200 层切分、四向拖拽、重启默认布局 | S5-04 | todo | 工作日志 | 待 OWNER 试用 |
+| TASK-0007/S5-06 | S5 | 确认对话框子窗口：宿主 `dialog_open` 创建置顶小窗、`dialog:answer` 定向应答、排队与父窗口销毁清理、三平台统一父子窗口关系加页面遮罩阻塞（依据 `DD-0001` v1.2） | S0（G2 已于 2026-11-25 由 OWNER 确认） | done | `crates/app/src/ipc/dialog.rs`、`crates/app/src/window.rs`、`web/src/shell/ui/{ConfirmDialogWindow.tsx,confirm-window.ts}`、`web/src/stores/confirm.ts` | 2026-11-25 |
 
 ## 8 阻塞项
 
@@ -94,6 +95,8 @@ S3 已用固定单 `group` 承载终端视图，本任务把这层替换为真�
 
 | 日期 | 变更 | 作者 |
 | --- | --- | --- |
+| 2026-11-25 | S5-06 完成：`dialog.rs`（登记表、三命令、销毁钩子、单测 9 条）、`window.rs` 确认子窗口创建、前端 `ConfirmDialogWindow` + `confirm-window` 服务 + 阻塞遮罩；三个调用方（连接删除、分屏关闭、窗口关闭）全部改走子窗口，页内 `ConfirmDialog` 删除；校验全绿 | code-generator-js-ts |
+| 2026-11-25 | 第四轮（OWNER 反馈）：确认类对话框从页内居中浮层改为独立操作系统子窗口；`DD-0001` v1.2 增补确认对话框子窗口机制，新增 S5-06，设计增补待 G2 确认后编码 | code-generator-js-ts |
 | 2026-11-25 | 第三轮真机补充：标签条滚轮横移；关闭非空分屏弹确认；窗口关闭在有会话时弹确认（`onCloseRequested` + `destroy`，新增 `core:window:allow-destroy`）；`ConfirmDialog` 上移 `shell/ui/` 复用 | code-generator-js-ts |
 | 2026-11-25 | 第二轮真机反馈：新增全局右键菜单宿主 `web/src/shell/menu/**`，标签、终端、连接清单统一走单例菜单；恢复双击复制与「复制当前连接」；标签条压扁并收窄滚动条；关闭项去红 | code-generator-js-ts |
 | 2026-11-25 | 真机复测反馈处置：重建 `web/dist`（旧产物导致拖拽、活动圆点、右键分屏均不可见）；`window.rs` 增加 `disable_drag_drop_handler()` 以使 Windows 下 HTML5 拖拽生效，属范围外必要偏离；`ui.show_tab_close` 顺延至 S9 验证 | code-generator-js-ts |
