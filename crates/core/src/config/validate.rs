@@ -9,6 +9,7 @@ use std::collections::HashSet;
 
 use crate::error::{AppError, ErrorCode};
 
+use super::effective::DEFAULT_ENCODING;
 use super::model::{Connection, ConnectionsFile, Group, TunnelKind};
 use super::{
     AUTH_PROMPT_TIMEOUT_MAX_S, AUTH_PROMPT_TIMEOUT_MIN_S, CONNECT_TIMEOUT_MAX_S,
@@ -123,8 +124,8 @@ fn check_overrides(conn: &Connection, fields: &mut Fields) {
         }
     }
     if let Some(value) = &overrides.encoding {
-        if !matches!(value.as_str(), "UTF-8" | "GBK") {
-            fields.push("overrides.encoding", "编码只支持 UTF-8 与 GBK");
+        if value != DEFAULT_ENCODING {
+            fields.push("overrides.encoding", "首版只支持 UTF-8 编码");
         }
     }
     if let Some(value) = &overrides.term_type {
@@ -417,6 +418,21 @@ mod tests {
         moving.parent_id = Some("b".to_owned());
         let error = group(&data, &moving).expect_err("应拒绝成环");
         assert_eq!(error.code, "E-CFG-005");
+    }
+
+    #[test]
+    fn should_reject_non_utf8_encoding() {
+        let mut conn = base_conn("a", 22);
+        conn.overrides.encoding = Some("GBK".to_owned());
+        let error = connection(&empty_file(vec![conn.clone()]), &conn).expect_err("应拒绝 GBK");
+        assert_eq!(error.hint_ref.as_deref(), Some("conn.overrides.encoding"));
+    }
+
+    #[test]
+    fn should_accept_utf8_encoding() {
+        let mut conn = base_conn("a", 22);
+        conn.overrides.encoding = Some(DEFAULT_ENCODING.to_owned());
+        assert!(connection(&empty_file(vec![conn.clone()]), &conn).is_ok());
     }
 
     #[test]

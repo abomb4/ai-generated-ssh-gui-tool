@@ -664,7 +664,6 @@ export function ConnectionEditor({
                   >
                     <option value="">{t('editor.override.inherit')}</option>
                     <option value="UTF-8">UTF-8</option>
-                    <option value="GBK">GBK</option>
                   </select>
                 </Field>
                 <Field label={t('editor.override.term')}>
