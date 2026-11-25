@@ -97,3 +97,22 @@
 - **结论**：切标签只切显隐，不卸载视图——卸载回调会关掉会话，表现为「切一次标签重连一次」。固定单分屏阶段就要守住这条，S5 做多标签与分屏时直接复用。
 - **来源**：TASK-0006
 - **日期**：2026-11-25
+
+## L-017：Windows 上要关掉宿主拖放处理器才能用 HTML5 拖拽
+
+- **结论**：Tauri 2 默认用 WebView2 的拖放处理器生成 `DragDropEvent`，页面内的 `dragstart` 不会触发，表现为标签拖不动。窗口创建时调用 `WebviewWindowBuilder::disable_drag_drop_handler()`；代价是宿主不再收到 `DragDropEvent`，后续文件拖入需改用指针拖拽或其它通道。
+- **来源**：TASK-0007
+- **日期**：2026-11-25
+
+## L-018：右键菜单由全局宿主统一持有
+
+- **结论**：各组件自持 `menu` 状态会让不同区域的菜单同时存在，且关闭时机各不相同。把菜单内容解构为 `{ label, disabled, onSelect }` 数组交给全局 store，由一个宿主渲染并用窗外按下、再次右键、Esc、失焦与滚动统一关闭；新增菜单只提供条目，不再复制关闭逻辑。
+- **来源**：TASK-0007
+- **日期**：2026-11-25
+
+## L-019：关窗确认用 onCloseRequested 拦一次再 destroy
+
+- **结论**：`getCurrentWindow().onCloseRequested` 里 `preventDefault` 可拦住标题栏关闭、Alt+F4 与任务栏关闭；确认后用 `destroy()` 退出，避免再次触发同一事件形成循环。`destroy` 需要能力 `core:window:allow-destroy`，默认权限集不含它。
+- **来源**：TASK-0007
+- **日期**：2026-11-25
+

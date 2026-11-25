@@ -42,6 +42,10 @@ export interface SessionTab {
   readonly exit: SessionExit | null;
   /** 失败原因或结束说明 */
   readonly notice: string | null;
+  /** 本次连接启用的已废弃算法；空数组表示全部推荐 */
+  readonly algoRisk: readonly string[];
+  /** 连续静默达到阈值，标签状态点改为空心环 */
+  readonly suspect: boolean;
 }
 
 /** 一条尚未归属标签的事件，保留到达顺序。 */
@@ -64,6 +68,8 @@ interface SessionsState {
   readonly reconnect: (key: string) => void;
   readonly fail: (key: string, notice: string) => void;
   readonly note: (key: string, notice: string) => void;
+  /** 只改标签显示名，不改连接名 */
+  readonly rename: (key: string, title: string) => void;
 }
 
 let nextKey = 1;
@@ -108,6 +114,8 @@ function applyEvent(tab: SessionTab, event: BufferedEvent): SessionTab {
       phase: event.payload.phase,
       exit: event.payload.exit,
       notice: event.payload.error?.message ?? tab.notice,
+      algoRisk: event.payload.algo_risk,
+      suspect: event.payload.suspect,
     };
   }
   const reason = event.payload.reason;
@@ -193,6 +201,8 @@ export const useSessionsStore = create<SessionsState>((set) => ({
           phase: 'resolving',
           exit: null,
           notice: null,
+          algoRisk: [],
+          suspect: false,
         },
       ],
       activeKey: key,
@@ -235,6 +245,8 @@ export const useSessionsStore = create<SessionsState>((set) => ({
           phase: 'resolving',
           exit: null,
           notice: null,
+          algoRisk: [],
+          suspect: false,
         };
         return buffered.reduce(applyEvent, attached);
       });
@@ -253,6 +265,8 @@ export const useSessionsStore = create<SessionsState>((set) => ({
               phase: 'resolving',
               exit: null,
               notice: null,
+              algoRisk: [],
+              suspect: false,
             }
           : tab,
       ),
@@ -271,6 +285,12 @@ export const useSessionsStore = create<SessionsState>((set) => ({
   note: (key, notice) => {
     set((state) => ({
       tabs: state.tabs.map((tab) => (tab.key === key ? { ...tab, notice } : tab)),
+    }));
+  },
+
+  rename: (key, title) => {
+    set((state) => ({
+      tabs: state.tabs.map((tab) => (tab.key === key ? { ...tab, title } : tab)),
     }));
   },
 }));

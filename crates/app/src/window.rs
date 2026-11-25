@@ -62,6 +62,9 @@ pub fn create_main(
 
     #[cfg(windows)]
     let builder = builder.data_directory(webview_data_dir.to_path_buf());
+    // Windows 上 WebView2 的拖放处理器会替换页面内的 HTML5 拖拽，必须关掉标签拖拽才能触发（FR-013）；
+    // 代价是宿主的 DragDropEvent 不再触发，S8 文件面板需要时再改用指针拖拽或其它通道。
+    let builder = builder.disable_drag_drop_handler();
     #[cfg(not(windows))]
     let _ = webview_data_dir;
 

@@ -60,15 +60,15 @@ S3 已用固定单 `group` 承载终端视图，本任务把这层替换为真�
 
 | 阶段 | 文件 | 状态 |
 | --- | --- | --- |
-| S5 | `web/src/stores/layout.ts`、`web/src/shell/layout/**` | 未创建 |
-| S5 | 替换 `web/src/shell/SessionsPane.tsx` 的固定单分组 | 未创建 |
-| S5 | 各文件内 `*.test.ts` 用例 | 未创建 |
+| S5 | `web/src/stores/layout.ts`、`web/src/shell/layout/{tree,drop,hosts,TabStrip,SlotView,Resizer,LayoutView,TerminalLayer}.ts(x)` | 已创建 |
+| S5 | 替换 `web/src/shell/SessionsPane.tsx` 的固定单分组（旧文件已删除） | 已创建 |
+| S5 | `tree.test.ts`、`drop.test.ts`、`layout.test.ts` | 已创建 |
 
 ## 6 阶段状态
 
 | 阶段 | 状态 | 门禁 | 确认人 / 日期 |
 | --- | --- | --- | --- |
-| S5 编码 | todo | 真机验收待 OWNER 试用 | — |
+| S5 编码 | in_progress（S5-01 至 S5-04 完成，S5-05 待 OWNER 真机验收） | 真机验收待 OWNER 试用 | — |
 | S4 评审 | todo | G4 待新会话评审 | — |
 
 ## 7 任务分解
@@ -76,11 +76,11 @@ S3 已用固定单 `group` 承载终端视图，本任务把这层替换为真�
 | 子任务 ID | 阶段 | 描述 | 依赖 | 状态 | 产物 | 更新记录 |
 | --- | --- | --- | --- | --- | --- | --- |
 | TASK-0007/S0 | S0 | 建任务与交接文件 | — | done | 本文件、handoff-context.md、work-log.md | 2026-11-25 |
-| TASK-0007/S5-01 | S5 | 布局树：切分、关闭分屏、移动标签、比例归一、焦点循环，纯函数 + 单元用例 | S0 | todo | `web/src/stores/layout.ts`、`web/src/shell/layout/tree.ts` |  |
-| TASK-0007/S5-02 | S5 | 标签条：新建、关闭、切换、重命名、拖拽排序、中键关闭、活动圆点、关闭叉开关、右键菜单 | S5-01 | todo | `web/src/shell/layout/TabStrip.tsx` |  |
-| TASK-0007/S5-03 | S5 | 分屏渲染与拖拽：递归渲染、22% 内缘命中、落点预览、分隔条拖动 | S5-01 | todo | `web/src/shell/layout/{LayoutView,SlotView,Resizer}.tsx`、`drop.ts` |  |
-| TASK-0007/S5-04 | S5 | 终端接入与生命周期：视图常驻、关标签关会话、重连保留实例、切标签不重连 | S5-02、S5-03 | todo | `web/src/shell/layout/**`、`TerminalView.tsx` |  |
-| TASK-0007/S5-05 | S5 | 真机验收与校验门：200 层切分、四向拖拽、重启默认布局 | S5-04 | todo | 工作日志 |  |
+| TASK-0007/S5-01 | S5 | 布局树：切分、关闭分屏、移动标签、比例归一、焦点循环，纯函数 + 单元用例 | S0 | done | `web/src/stores/layout.ts`、`web/src/shell/layout/tree.ts` | 2026-11-25 |
+| TASK-0007/S5-02 | S5 | 标签条：新建、关闭、切换、重命名、拖拽排序、中键关闭、活动圆点、关闭叉开关、右键菜单 | S5-01 | done | `web/src/shell/layout/TabStrip.tsx` | 2026-11-25 |
+| TASK-0007/S5-03 | S5 | 分屏渲染与拖拽：递归渲染、22% 内缘命中、落点预览、分隔条拖动 | S5-01 | done | `web/src/shell/layout/{LayoutView,SlotView,Resizer}.tsx`、`drop.ts` | 2026-11-25 |
+| TASK-0007/S5-04 | S5 | 终端接入与生命周期：视图常驻、关标签关会话、重连保留实例、切标签不重连 | S5-02、S5-03 | done | `web/src/shell/layout/**`、`TerminalView.tsx` | 2026-11-25 |
+| TASK-0007/S5-05 | S5 | 真机验收与校验门：200 层切分、四向拖拽、重启默认布局 | S5-04 | todo | 工作日志 | 待 OWNER 试用 |
 
 ## 8 阻塞项
 
@@ -94,6 +94,10 @@ S3 已用固定单 `group` 承载终端视图，本任务把这层替换为真�
 
 | 日期 | 变更 | 作者 |
 | --- | --- | --- |
+| 2026-11-25 | 第三轮真机补充：标签条滚轮横移；关闭非空分屏弹确认；窗口关闭在有会话时弹确认（`onCloseRequested` + `destroy`，新增 `core:window:allow-destroy`）；`ConfirmDialog` 上移 `shell/ui/` 复用 | code-generator-js-ts |
+| 2026-11-25 | 第二轮真机反馈：新增全局右键菜单宿主 `web/src/shell/menu/**`，标签、终端、连接清单统一走单例菜单；恢复双击复制与「复制当前连接」；标签条压扁并收窄滚动条；关闭项去红 | code-generator-js-ts |
+| 2026-11-25 | 真机复测反馈处置：重建 `web/dist`（旧产物导致拖拽、活动圆点、右键分屏均不可见）；`window.rs` 增加 `disable_drag_drop_handler()` 以使 Windows 下 HTML5 拖拽生效，属范围外必要偏离；`ui.show_tab_close` 顺延至 S9 验证 | code-generator-js-ts |
+| 2026-11-25 | S5-01 至 S5-04 完成：布局树纯函数与单测、标签条与右键菜单、分屏渲染与 22% 落点、终端 portal 常驻与跨分屏迁移；S5-05 待 OWNER 真机验收 | code-generator-js-ts |
 | 2026-11-25 | 初始建任务：S5 切片（多标签、可嵌套分屏、拖拽切分、标签右键菜单），依赖 TASK-0006 | task-coordinator |
 
 ## 10 模板变更记录

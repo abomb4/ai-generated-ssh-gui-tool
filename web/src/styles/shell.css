@@ -377,8 +377,13 @@
   background: var(--ac-soft);
 }
 
-.ctx-item.danger {
-  color: var(--err);
+.ctx-item:disabled {
+  color: var(--fg-3);
+  cursor: default;
+}
+
+.ctx-item:disabled:hover {
+  background: transparent;
 }
 
 .ctx-sep {
@@ -692,20 +697,137 @@
   justify-content: flex-start;
 }
 
+/* 布局树：可嵌套分屏。TASK-0007 / DD-0001 4.3.2 */
+.layout-root {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}
+
+.layout-split {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}
+
+.layout-split.row {
+  flex-direction: row;
+}
+
+.layout-split.column {
+  flex-direction: column;
+}
+
+.layout-cell {
+  display: flex;
+  flex-grow: 1;
+  flex-shrink: 1;
+  flex-basis: 0;
+  min-width: 0;
+  min-height: 0;
+}
+
+.layout-slot {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  background: var(--bg-0);
+}
+
+.resizer {
+  flex: none;
+  background: var(--bd);
+  z-index: 2;
+}
+
+.resizer.row {
+  width: var(--resizer-w);
+  cursor: col-resize;
+}
+
+.resizer.column {
+  height: var(--resizer-w);
+  cursor: row-resize;
+}
+
+.resizer:hover {
+  background: var(--ac);
+}
+
+.slot-body {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}
+
+.slot-empty {
+  margin: 0;
+  display: grid;
+  place-items: center;
+  flex: 1;
+  color: var(--fg-3);
+  font-size: var(--fs-ui);
+  user-select: none;
+}
+
+/* 终端宿主容器：由 TerminalLayer 通过 portal 渲染，标签换分屏只换父节点 */
+.term-portal {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}
+
+.drop-preview {
+  position: absolute;
+  z-index: 6;
+  background: var(--ac-drop);
+  border: var(--bd-w) solid var(--ac);
+  pointer-events: none;
+}
+
 .tabstrip {
   display: flex;
   flex: none;
-  height: calc(30px * var(--ui-zoom));
+  height: calc(26px * var(--ui-zoom));
   background: var(--bg-1);
   border-bottom: var(--bd-w) solid var(--bd);
   overflow-x: auto;
   overflow-y: hidden;
+  scrollbar-width: thin;
+  scrollbar-color: var(--bd-2) transparent;
+}
+
+/* 标签多到放不下时才出现，压到 4px 高，不挤占标签本身的高度 */
+.tabstrip::-webkit-scrollbar {
+  height: calc(4px * var(--ui-zoom));
+}
+
+.tabstrip::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.tabstrip::-webkit-scrollbar-thumb {
+  background: var(--bd-2);
+  border-radius: var(--r);
+}
+
+.tabstrip::-webkit-scrollbar-button {
+  display: none;
 }
 
 .tab-item {
   display: flex;
+  flex: 0 1 auto;
   align-items: center;
   gap: var(--sp-2);
+  min-width: calc(72px * var(--ui-zoom));
   padding: 0 var(--sp-2);
   color: var(--fg-3);
   font-size: var(--fs-sm);
@@ -719,25 +841,89 @@
   color: var(--fg);
 }
 
+.layout-slot.focused .tab-item.active {
+  box-shadow: inset 0 calc(2 * var(--bd-w)) 0 var(--ac);
+}
+
 .tab-dot {
-  width: 8px;
-  height: 8px;
+  position: relative;
+  width: var(--dot-w);
+  height: var(--dot-w);
   border-radius: 50%;
   background: var(--fg-3);
   flex: none;
 }
 
 .tab-dot.phase-ready {
-  background: #3fa45a;
+  background: var(--ok);
 }
 
 .tab-dot.phase-failed {
-  background: #d05b5b;
+  background: var(--err);
 }
 
 .tab-dot.phase-closed,
 .tab-dot.phase-closing {
-  background: #b08a3e;
+  background: var(--warn);
+}
+
+/* 可疑：实心改空心环，颜色不变。DD-0001 4.3.2「标签条细节」 */
+.tab-dot.suspect {
+  background: transparent;
+  box-shadow: inset 0 0 0 calc(2 * var(--bd-w)) var(--fg-3);
+}
+
+.tab-dot.suspect.phase-ready {
+  box-shadow: inset 0 0 0 calc(2 * var(--bd-w)) var(--ok);
+}
+
+.tab-dot.suspect.phase-failed {
+  box-shadow: inset 0 0 0 calc(2 * var(--bd-w)) var(--err);
+}
+
+.tab-dot.suspect.phase-closed,
+.tab-dot.suspect.phase-closing {
+  box-shadow: inset 0 0 0 calc(2 * var(--bd-w)) var(--warn);
+}
+
+/* 活动圆点：绝对定位叠加，不占宽度，不推动相邻标签 */
+.tab-activity {
+  position: absolute;
+  right: calc(-1 * var(--sp-1));
+  bottom: calc(-1 * var(--sp-1));
+  width: var(--dot-sm);
+  height: var(--dot-sm);
+  border-radius: 50%;
+  background: var(--ac);
+}
+
+.tab-risk {
+  width: var(--dot-w);
+  height: var(--dot-w);
+  flex: none;
+  border-radius: 50%;
+  background: var(--warn);
+  color: var(--bg-0);
+  font-size: var(--fs-xs);
+  line-height: var(--dot-w);
+  text-align: center;
+}
+
+.tab-risk::after {
+  content: '!';
+}
+
+.tab-title {
+  max-width: calc(180px * var(--ui-zoom));
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tab-rename {
+  width: calc(120px * var(--ui-zoom));
+  padding: 0 var(--sp-1);
+  font-size: var(--fs-sm);
 }
 
 .tab-close {
@@ -754,11 +940,31 @@
   color: var(--fg);
 }
 
-.tab-body {
+/* 分屏关闭按钮始终保留，只有一个分屏时置灰。FR-013 */
+.tabstrip-tail {
   display: flex;
-  flex: 1;
-  min-height: 0;
-  min-width: 0;
+  align-items: center;
+  margin-left: auto;
+  padding: 0 var(--sp-1);
+}
+
+.slot-close {
+  border: 0;
+  background: transparent;
+  color: var(--fg-3);
+  font-size: var(--fs-sm);
+  line-height: 1;
+  padding: 0 var(--sp-1);
+  cursor: pointer;
+}
+
+.slot-close:hover:enabled {
+  color: var(--fg);
+}
+
+.slot-close:disabled {
+  opacity: var(--opacity-disabled);
+  cursor: default;
 }
 
 .term-host {
@@ -766,7 +972,7 @@
   flex: 1;
   min-width: 0;
   min-height: 0;
-  background: #11151c;
+  background: var(--t-bg);
 }
 
 .term-host {
@@ -805,7 +1011,7 @@
   flex: none;
   border: 0;
   background: transparent;
-  color: #7aa2f7;
+  color: var(--ac);
   font-size: var(--fs-sm);
   padding: 0;
   cursor: pointer;
@@ -819,7 +1025,7 @@
   position: absolute;
   right: var(--sp-2);
   bottom: var(--sp-1);
-  color: #68737f;
+  color: var(--fg-3);
   font-size: var(--fs-xs);
   pointer-events: none;
 }
@@ -835,35 +1041,4 @@
   display: flex;
 }
 
-.tab-menu {
-  position: fixed;
-  z-index: 30;
-  display: flex;
-  flex-direction: column;
-  min-width: calc(120px * var(--ui-zoom));
-  padding: var(--sp-1);
-  background: var(--bg-2);
-  border: var(--bd-w) solid var(--bd-2);
-  border-radius: 4px;
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
-}
 
-.tab-menu button {
-  border: 0;
-  background: transparent;
-  color: var(--fg);
-  font-size: var(--fs-sm);
-  text-align: left;
-  padding: var(--sp-1) var(--sp-2);
-  border-radius: 3px;
-  cursor: pointer;
-}
-
-.tab-menu button:hover:enabled {
-  background: var(--bg-3);
-}
-
-.tab-menu button:disabled {
-  color: var(--fg-3);
-  cursor: default;
-}

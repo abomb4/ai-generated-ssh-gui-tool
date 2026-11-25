@@ -54,6 +54,9 @@
 | L-014 | 会话事件要在标识落表前暂存 | 单点订阅 + 按会话标识暂存，attach 回放；同步失败要写相位 | TASK-0006 | 2026-11-25 |
 | L-015 | WebView2 剪贴板走宿主插件 | navigator.clipboard 会弹站点权限并暴露 tauri.localhost；能力只开文本读写 | TASK-0006 | 2026-11-25 |
 | L-016 | 标签视图常驻挂载 | 切标签只切显隐，卸载会关会话；单分屏阶段先守住，S5 复用 | TASK-0006 | 2026-11-25 |
+| L-017 | Windows 要关宿主拖放处理器 | WebView2 拖放拦截会让 HTML5 拖拽不触发，窗口创建时 disable_drag_drop_handler | TASK-0007 | 2026-11-25 |
+| L-018 | 右键菜单全局单例 | 菜单内容交给全局 store，一个宿主统一渲染与关闭，组件不再自持菜单状态 | TASK-0007 | 2026-11-25 |
+| L-019 | 关窗确认先拦截再销毁 | onCloseRequested 里 preventDefault，确认后 destroy；需要 allow-destroy 能力 | TASK-0007 | 2026-11-25 |
 
 ## 4 条目文件
 

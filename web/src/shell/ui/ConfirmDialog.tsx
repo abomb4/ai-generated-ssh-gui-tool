@@ -1,12 +1,12 @@
-// 确认对话框：删除连接与分组时使用，自带失败提示。
-// Ref: TASK-0005 / DD-0001 4.3.6「编辑器与对话框」
+// 通用确认对话框：删除、关闭分屏与关闭窗口共用，自带失败提示。
+// Ref: TASK-0005 / DD-0001 4.3.6「编辑器与对话框」、TASK-0007 FR-013
 
 import { useState } from 'react';
 import type { JSX } from 'react';
 
 import { describeError } from '../../ipc/errors';
 import { t } from '../../locales';
-import { Dialog } from '../ui/Dialog';
+import { Dialog } from './Dialog';
 
 interface ConfirmDialogProps {
   readonly title: string;

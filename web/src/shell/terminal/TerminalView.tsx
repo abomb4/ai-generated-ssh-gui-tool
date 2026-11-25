@@ -4,7 +4,7 @@
 // 一个标签只创建一次 xterm；重连在同一个实例上换会话，历史输出因此保留（FR-015）。
 
 import { Channel } from '@tauri-apps/api/core';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import type { JSX } from 'react';
 
 import { describeError } from '../../ipc/errors';
@@ -17,6 +17,7 @@ import {
   termInput,
 } from '../../ipc/gateway';
 import type { SessionPhase } from '../../types/generated/SessionPhase';
+import { useLayoutStore } from '../../stores/layout';
 import { sessionEventsReady, useSessionsStore } from '../../stores/sessions';
 import { t } from '../../locales';
 import { AckTracker } from './ack';
@@ -25,6 +26,7 @@ import { parseFrames } from './frame';
 import { createTerminal } from './instance';
 import type { TerminalBundle } from './instance';
 import { isMiddleClick, shouldCopySelection } from './keys';
+import { useMenuStore } from '../menu/menu';
 
 /** 尺寸去抖间隔。 */
 const RESIZE_DEBOUNCE_MS = 80;
@@ -51,9 +53,15 @@ export function TerminalView({
   const tab = useSessionsStore((state) => state.tabs.find((item) => item.key === tabKey));
   const phase = tab?.phase ?? 'resolving';
   const notice = tab?.notice ?? null;
-  const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
   const reconnect = useSessionsStore((state) => state.reconnect);
-  const closeTab = useSessionsStore((state) => state.close);
+  const closeTab = useLayoutStore((state) => state.closeTab);
+  const openMenu = useMenuStore((state) => state.openMenu);
+  // 通道回调只创建一次，可见性用 ref 读，避免把 active 放进 effect 依赖重建终端
+  const activeRef = useRef(active);
+
+  useEffect(() => {
+    activeRef.current = active;
+  }, [active]);
 
   useEffect(() => {
     const host = hostRef.current;
@@ -106,6 +114,10 @@ export function TerminalView({
         }
         if (parsed.dropped > 0) {
           console.warn(`[term] 丢弃 ${parsed.dropped} 个异常帧`);
+        }
+        // 非激活标签收到输出：在状态点叠加活动圆点，切入即清除（FR-012）
+        if (!activeRef.current) {
+          useLayoutStore.getState().noteActivity(tabKey);
         }
       };
       return channel;
@@ -247,21 +259,6 @@ export function TerminalView({
     };
   }, [active]);
 
-  useEffect(() => {
-    if (menu === null) {
-      return;
-    }
-    const dismiss = (): void => {
-      setMenu(null);
-    };
-    window.addEventListener('click', dismiss);
-    window.addEventListener('blur', dismiss);
-    return () => {
-      window.removeEventListener('click', dismiss);
-      window.removeEventListener('blur', dismiss);
-    };
-  }, [menu]);
-
   const copySelection = (): void => {
     const terminal = bundleRef.current?.terminal;
     if (terminal === undefined) {
@@ -319,7 +316,22 @@ export function TerminalView({
         ref={hostRef}
         onContextMenu={(event) => {
           event.preventDefault();
-          setMenu({ x: event.clientX, y: event.clientY });
+          openMenu(event.clientX, event.clientY, [
+            { label: t('term.menu.copy'), onSelect: copySelection },
+            { label: t('term.menu.paste'), onSelect: pasteClipboard },
+            {
+              label: t('term.menu.selectAll'),
+              onSelect: () => {
+                bundleRef.current?.terminal.selectAll();
+              },
+            },
+            {
+              label: t('term.menu.clear'),
+              onSelect: () => {
+                bundleRef.current?.terminal.clear();
+              },
+            },
+          ]);
         }}
         onMouseDown={(event) => {
           if (!isMiddleClick(event)) {
@@ -329,50 +341,6 @@ export function TerminalView({
           pasteClipboard();
         }}
       />
-      {menu === null ? null : (
-        <div className="tab-menu" style={{ left: menu.x, top: menu.y }} role="menu">
-          <button
-            type="button"
-            role="menuitem"
-            onClick={() => {
-              copySelection();
-              setMenu(null);
-            }}
-          >
-            {t('term.menu.copy')}
-          </button>
-          <button
-            type="button"
-            role="menuitem"
-            onClick={() => {
-              pasteClipboard();
-              setMenu(null);
-            }}
-          >
-            {t('term.menu.paste')}
-          </button>
-          <button
-            type="button"
-            role="menuitem"
-            onClick={() => {
-              bundleRef.current?.terminal.selectAll();
-              setMenu(null);
-            }}
-          >
-            {t('term.menu.selectAll')}
-          </button>
-          <button
-            type="button"
-            role="menuitem"
-            onClick={() => {
-              bundleRef.current?.terminal.clear();
-              setMenu(null);
-            }}
-          >
-            {t('term.menu.clear')}
-          </button>
-        </div>
-      )}
       <span className="term-status">{phaseLabel(phase)}</span>
     </div>
   );

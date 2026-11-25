@@ -7,11 +7,13 @@ import type { JSX } from 'react';
 import type { AppInfo } from '../types/generated/AppInfo';
 import { initSessionEvents } from '../stores/sessions';
 import { ConnectionsPanel } from './connections/ConnectionsPanel';
+import { LayoutView } from './layout/LayoutView';
+import { ContextMenu } from './menu/ContextMenu';
 import { MenuBar } from './MenuBar';
-import { SessionsPane } from './SessionsPane';
 import { StatusBar } from './StatusBar';
 import { initSessionPrompts } from './terminal/prompts';
 import { Toasts } from './Toasts';
+import { WindowCloseGuard } from './WindowCloseGuard';
 
 interface ShellProps {
   readonly info: AppInfo | null;
@@ -47,9 +49,11 @@ export function Shell({ info }: ShellProps): JSX.Element {
       <MenuBar />
       <div className="shell-body">
         <ConnectionsPanel />
-        <SessionsPane />
+        <LayoutView />
       </div>
       <StatusBar info={info} />
+      <ContextMenu />
+      <WindowCloseGuard />
       <Toasts />
     </div>
   );

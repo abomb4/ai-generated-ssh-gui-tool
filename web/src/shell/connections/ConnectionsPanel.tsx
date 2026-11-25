@@ -17,11 +17,13 @@ import {
 } from '../../ipc/gateway';
 import { t } from '../../locales';
 import { useConnectionsStore } from '../../stores/connections';
-import { useSessionsStore } from '../../stores/sessions';
+import { useLayoutStore } from '../../stores/layout';
+import { useMenuStore } from '../menu/menu';
+import type { MenuEntry } from '../menu/menu';
 import { useToastStore } from '../../stores/toasts';
 import type { ConnectionView } from '../../types/generated/ConnectionView';
 import type { Group } from '../../types/generated/Group';
-import { ConfirmDialog } from './ConfirmDialog';
+import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { ConnectionEditor } from './ConnectionEditor';
 import type { EditorTarget } from './ConnectionEditor';
 import { GroupNameDialog } from './GroupNameDialog';
@@ -32,12 +34,6 @@ type MenuTarget =
   | { readonly kind: 'conn'; readonly row: ConnectionView }
   | { readonly kind: 'group'; readonly group: Group }
   | { readonly kind: 'root' };
-
-interface MenuState {
-  readonly x: number;
-  readonly y: number;
-  readonly target: MenuTarget;
-}
 
 type GroupDialogState =
   | { readonly mode: 'create'; readonly parentId: string | null }
@@ -67,7 +63,7 @@ export function ConnectionsPanel(): JSX.Element {
   const [editor, setEditor] = useState<EditorTarget | null>(null);
   const [groupDialog, setGroupDialog] = useState<GroupDialogState | null>(null);
   const [confirmation, setConfirmation] = useState<Confirmation | null>(null);
-  const [menu, setMenu] = useState<MenuState | null>(null);
+  const openContextMenu = useMenuStore((state) => state.openMenu);
 
   const searching = query.trim() !== '';
   const tree = useMemo(() => buildConnectionTree(groups, rows), [groups, rows]);
@@ -84,19 +80,6 @@ export function ConnectionsPanel(): JSX.Element {
     };
   }, [load, refresh]);
 
-  useEffect(() => {
-    if (menu === null) {
-      return;
-    }
-    const close = (): void => {
-      setMenu(null);
-    };
-    document.addEventListener('mousedown', close);
-    return () => {
-      document.removeEventListener('mousedown', close);
-    };
-  }, [menu]);
-
   const toggle = (id: string): void => {
     setCollapsed((previous) => {
       const next = new Set(previous);
@@ -107,12 +90,6 @@ export function ConnectionsPanel(): JSX.Element {
       }
       return next;
     });
-  };
-
-  const openMenu = (event: MouseEvent, target: MenuTarget): void => {
-    event.preventDefault();
-    event.stopPropagation();
-    setMenu({ x: event.clientX, y: event.clientY, target });
   };
 
   const afterMutation = async (message: string): Promise<void> => {
@@ -167,6 +144,76 @@ export function ConnectionsPanel(): JSX.Element {
     setGroupDialog(null);
   };
 
+  const showMenu = (event: MouseEvent, target: MenuTarget): void => {
+    event.preventDefault();
+    event.stopPropagation();
+    const entries: MenuEntry[] = [];
+    if (target.kind === 'conn') {
+      const row = target.row;
+      entries.push(
+        {
+          label: t('conn.menu.edit'),
+          onSelect: () => {
+            setEditor({ kind: 'edit', id: row.id });
+          },
+        },
+        {
+          label: t('conn.menu.duplicate'),
+          onSelect: () => {
+            void duplicate(row);
+          },
+        },
+        { separator: true },
+        {
+          label: t('conn.menu.delete'),
+          onSelect: () => {
+            removeConnection(row);
+          },
+        },
+      );
+    } else {
+      const group = target.kind === 'group' ? target.group : null;
+      const groupId = group === null ? null : group.id;
+      entries.push({
+        label: t('menu.newConn'),
+        onSelect: () => {
+          setEditor({ kind: 'new', groupId });
+        },
+      });
+      if (group === null) {
+        entries.push({
+          label: t('menu.newGroup'),
+          onSelect: () => {
+            setGroupDialog({ mode: 'create', parentId: null });
+          },
+        });
+      } else {
+        entries.push(
+          {
+            label: t('group.menu.newSubgroup'),
+            onSelect: () => {
+              setGroupDialog({ mode: 'create', parentId: group.id });
+            },
+          },
+          {
+            label: t('group.menu.rename'),
+            onSelect: () => {
+              setGroupDialog({ mode: 'rename', group });
+            },
+          },
+          { separator: true },
+          {
+            label: t('group.menu.delete'),
+            onSelect: () => {
+              removeGroup(group);
+            },
+          },
+        );
+      }
+    }
+    openContextMenu(event.clientX, event.clientY, entries);
+  };
+
   const renderConnection = (row: ConnectionView, depth: number): JSX.Element => (
     <button
       key={row.id}
@@ -178,10 +225,10 @@ export function ConnectionsPanel(): JSX.Element {
         setSelected(row.id);
       }}
       onDoubleClick={() => {
-        useSessionsStore.getState().open(row.id, row.name);
+        useLayoutStore.getState().openTab(row.id, row.name);
       }}
       onContextMenu={(event) => {
-        openMenu(event, { kind: 'conn', row });
+        showMenu(event, { kind: 'conn', row });
       }}
     >
       <span
@@ -207,7 +254,7 @@ export function ConnectionsPanel(): JSX.Element {
             toggle(node.group.id);
           }}
           onContextMenu={(event) => {
-            openMenu(event, { kind: 'group', group: node.group });
+            showMenu(event, { kind: 'group', group: node.group });
           }}
         >
           <span className={closed ? 'caret closed' : 'caret'}>▾</span>
@@ -224,129 +271,13 @@ export function ConnectionsPanel(): JSX.Element {
     );
   };
 
-  const menuItems = (): JSX.Element[] => {
-    if (menu === null) {
-      return [];
-    }
-    const items: JSX.Element[] = [];
-    if (menu.target.kind === 'conn') {
-      const row = menu.target.row;
-      items.push(
-        <button
-          key="edit"
-          type="button"
-          className="ctx-item"
-          onClick={() => {
-            setMenu(null);
-            setEditor({ kind: 'edit', id: row.id });
-          }}
-        >
-          {t('conn.menu.edit')}
-        </button>,
-        <button
-          key="duplicate"
-          type="button"
-          className="ctx-item"
-          onClick={() => {
-            setMenu(null);
-            void duplicate(row);
-          }}
-        >
-          {t('conn.menu.duplicate')}
-        </button>,
-        <div key="sep" className="ctx-sep" />,
-        <button
-          key="delete"
-          type="button"
-          className="ctx-item danger"
-          onClick={() => {
-            setMenu(null);
-            removeConnection(row);
-          }}
-        >
-          {t('conn.menu.delete')}
-        </button>,
-      );
-      return items;
-    }
-
-    const group = menu.target.kind === 'group' ? menu.target.group : null;
-    items.push(
-      <button
-        key="new"
-        type="button"
-        className="ctx-item"
-        onClick={() => {
-          setMenu(null);
-          setEditor({ kind: 'new', groupId: group?.id ?? null });
-        }}
-      >
-        {t('menu.newConn')}
-      </button>,
-    );
-    if (group !== null) {
-      items.push(
-        <button
-          key="sub"
-          type="button"
-          className="ctx-item"
-          onClick={() => {
-            setMenu(null);
-            setGroupDialog({ mode: 'create', parentId: group.id });
-          }}
-        >
-          {t('group.menu.newSubgroup')}
-        </button>,
-        <button
-          key="rename"
-          type="button"
-          className="ctx-item"
-          onClick={() => {
-            setMenu(null);
-            setGroupDialog({ mode: 'rename', group });
-          }}
-        >
-          {t('group.menu.rename')}
-        </button>,
-        <div key="sep" className="ctx-sep" />,
-        <button
-          key="delete"
-          type="button"
-          className="ctx-item danger"
-          onClick={() => {
-            setMenu(null);
-            removeGroup(group);
-          }}
-        >
-          {t('group.menu.delete')}
-        </button>,
-      );
-    } else {
-      items.push(
-        <button
-          key="new-group"
-          type="button"
-          className="ctx-item"
-          onClick={() => {
-            setMenu(null);
-            setGroupDialog({ mode: 'create', parentId: null });
-          }}
-        >
-          {t('menu.newGroup')}
-        </button>,
-      );
-    }
-    return items;
-  };
-
   const isEmpty = !loading && groups.length === 0 && all.length === 0;
 
   return (
     <section
       className="side-panel"
       onContextMenu={(event) => {
-        event.preventDefault();
-        setMenu({ x: event.clientX, y: event.clientY, target: { kind: 'root' } });
+        showMenu(event, { kind: 'root' });
       }}
     >
       <header className="panel-head">
@@ -440,18 +371,6 @@ export function ConnectionsPanel(): JSX.Element {
           {t('connections.newGroup')}
         </button>
       </footer>
-
-      {menu !== null ? (
-        <div
-          className="ctx-menu"
-          style={{ left: menu.x, top: menu.y }}
-          onMouseDown={(event) => {
-            event.stopPropagation();
-          }}
-        >
-          {menuItems()}
-        </div>
-      ) : null}
 
       {editor !== null ? (
         <ConnectionEditor

@@ -37,6 +37,9 @@
   --modal-sm-w: calc(400px * var(--ui-zoom));
   --ctx-w: calc(180px * var(--ui-zoom));
   --toast-w: calc(320px * var(--ui-zoom));
+  --dot-w: calc(8px * var(--ui-zoom));
+  --dot-sm: calc(4px * var(--ui-zoom));
+  --resizer-w: calc(4px * var(--ui-zoom));
 
   /* 背景层级：由外到内逐层变化 */
   --bg-0: #14161a;
