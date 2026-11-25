@@ -287,6 +287,12 @@
     "link_skills_unix": ".harness/scripts/link-skills.sh",
     "clear_ai_temp_windows": ".harness/scripts/clear-ai-tmp.ps1",
     "clear_ai_temp_unix": ".harness/scripts/clear-ai-tmp.sh",
+    "archive_task": {
+      "path": ".harness/scripts/archive-task.py",
+      "usage": "python .harness/scripts/archive-task.py <TASK-ID> [--dry-run] [--completed-date YYYY-MM-DD] [--knowledge <id>]",
+      "purpose": "校验任务可归档后更新状态、移动任务目录并同步活跃与归档索引；不自动改写实现计划",
+      "when": "任务关单确认后归档，禁止直接生成 Move-Item 或 mv 指令"
+    },
     "doc_lint": {
       "path": ".harness/scripts/doc-lint.py",
       "usage": "python .harness/scripts/doc-lint.py [<文档...>] [--gate] [--respect-status] [--json] [--list-rules]",

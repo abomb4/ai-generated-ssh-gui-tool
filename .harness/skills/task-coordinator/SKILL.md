@@ -60,11 +60,10 @@ allowed-tools:
 ### 4.4 归档（任务关单）
 
 1. 判断关单条件：文档类任务看对应门禁（G1 / G2）已由 `OWNER` 确认；编码任务看模块测试通过且自查完成；评审任务看 G4 通过、blocking 数为 0。
-2. `task.md` 的 `status` 置 `archived`、`stage` 停在完成阶段，在变更记录写明移交去向；S2 及以后的内容不得留在已关单的任务卡里。
-3. 把 `docs/04-implementation-plan.md` 中对应单元置「已完成」并补验证证据与遗留；临时任务建的单元同样处理。
-4. 整个任务目录移到 `tasks/archive/<TASK-ID>/`。
-5. 从 `tasks/INDEX.md` 移除，登记到 `tasks/archive/INDEX.md`。
-6. 有可复用结论时调用 `knowledge-curator` 抽取经验；无新结论不强行造条目。
+2. 在变更记录写明移交去向；S2 及以后的内容不得留在已关单的任务卡里。
+3. 调用 `python .harness/scripts/archive-task.py <TASK-ID>` 完成状态更新、目录移动与双索引同步。
+4. 禁止直接生成 `Move-Item` 或 `mv` 指令；脚本只做机械步骤，实现计划的单元状态与验证证据需更新。
+5. 有可复用结论时调用 `knowledge-curator` 抽取经验；无新结论不强行造条目。
 
 ## 5 输出
 

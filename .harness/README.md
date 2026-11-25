@@ -142,4 +142,5 @@ python .harness/scripts/tests/doc_lint_selftest.py
 - **文档写完必须过 `doc-lint`**：G1 / G2 前用 `--gate`，0 error 才能请求确认。模板改了，校验规则自动跟着改，不需要同步维护第二份清单。
 - Shell 脚本默认只打印 `--help`，只有显式指令才执行；help 末尾附常用用法。
 - **临时文件**：一律写入 `.harness/tmp/<会话ID>/`，用完执行 `clear-ai-tmp.*` 清理；规范见 `workflow/ai-temp-files.md`。
+- **任务归档**：关单后执行 `python .harness/scripts/archive-task.py <TASK-ID>`，禁止直接 `Move-Item` / `mv`。
 - 知识条目不超过一屏，且必须带来源与日期。
