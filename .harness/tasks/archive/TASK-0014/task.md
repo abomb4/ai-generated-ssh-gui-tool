@@ -2,7 +2,7 @@
 template_version: 1.1
 doc_id: TASK-0014
 title: "S10 内存展示：Windows 总内存采样与状态栏展示"
-status: done
+status: archived
 stage: S3
 owner: code-generator-rust
 stakeholder: OWNER

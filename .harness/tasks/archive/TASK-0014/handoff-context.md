@@ -3,7 +3,7 @@ template_version: 1.0
 task_id: TASK-0014
 updated: 2026-11-25 17:10
 stage: S3
-status: done
+status: archived
 stakeholder: OWNER
 resume_from: "代码已提交，任务待归档"
 next_action: "代码与 task 已随本次提交入库；下一步用 archive-task.py 归档 TASK-0014"
@@ -62,6 +62,7 @@ RV-0002 的 2 个 blocking 与 6 个 minor 已整改，测试全绿；等待 `OW
 | G1 需求 | 已确认（REQ-0001 v1.11） | OWNER / 2026-11-25 |
 | G2 设计 | 已确认（ARCH-0001 v1.10、DD-0001 v1.1） | OWNER / 2026-11-25 |
 | G4 评审 | 已确认（RV-0002 复评通过，R-001 ~ R-008 关闭） | OWNER / 2026-11-25 |
+| G5 归档 | 已确认 | OWNER / 2026-11-25 |
 
 ## 9 评审提示词
 
