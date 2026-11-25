@@ -4,14 +4,13 @@
 
 ## 1 状态摘要
 
-- 当前子任务：TASK-0006/S3-05（终端视图、四态覆盖层、重连入口）——代码完成，等 OWNER 真机人工验证
-- 人工验证步骤：`pnpm --dir web build` → 启动应用 → 新建连接并保存密码 → 双击连接看终端输出
-- 下一步：S3-06 连真实 sshd 验收（含断线/重连语义），完成后 S3 关单
-- 已完成并验证：会话相位状态机、`SessionInfo`、四态映射与非法迁移拒绝；SSH 传输与三类认证（`ssh/**` 六个文件，42 条用例）；输出批次、ack 背压与 4MB 原文环（19 条用例）；连接有效值解析（6 条用例）；输出流水线（8 条用例）
-- 已写未验证：无
-- 下一步：写 `crates/app/src/ipc/session.rs` 的会话命令与事件，把 `SshTransport`、`OutputPipeline` 组装成每会话一个任务
+- 当前子任务：TASK-0006 已收尾，S3-01 至 S3-06 全部 done，等 S4 评审（必须新开会话）
+- 真机验收：OWNER 于 2026-11-25 回复「已验证」
+- 下一步：新会话按 `code-reviewer` 技能做 S4 评审（G4），通过后 S5 归档与沉淀
 
 ## 2 日志
+
+- [2026-11-25 09:10] [S3] [task-coordinator] 动作：S3-06 收尾并交接待评审；结果：①OWNER 回复「已验证」，据此把 S3-06 与「S3 编码」阶段置 done，确认人记 OWNER / 2026-11-25；②本轮验收覆盖连接建立、输出与输入、标签切换与序号、Ctrl+C 选区复制、终端右键菜单、中键粘贴、断线提示栏与重连、标签中键关闭与双击复制；③门禁汇总：核心层 169 条、宿主层 25 条、前端 50 条，clippy/eslint/fmt/构建/体积（191.1KB/500KB）全绿，`harness-check` 0 error；④未纳入本任务：保活与 `suspect`、临时目标（`conn_quick`）、隧道绑定、`remote-normal` 自动关闭配置、编码与 ACL 的文档同步、事件载荷 TS 导出、主机密钥正式对话框；⑤下一步：按角色分离要求，S4 评审必须新开会话执行，本会话不再改动代码
 
 - [2026-11-25 01:10] [S3] [code-generator-ui] 动作：修 BOM 提交并按第三轮反馈补交互；结果：①经 OWNER 授权重写 `931c73f` 的提交信息（`git rebase --onto` 重放后续四个提交），`git diff` 确认内容零差异，历史哈希随之更新；②**中键粘贴弹站点权限**——`navigator.clipboard` 在 WebView2 会提示「tauri.localhost 想要查看剪贴板」，改走 Tauri 原生剪贴板：新增 `tauri-plugin-clipboard-manager`（Cargo + npm）与 `clipboard-manager:allow-read-text/allow-write-text` 两项能力，前端统一走 `terminal/clipboard.ts`，不再出现域名提示；③**标签中键关闭**——`auxClick` 中键关标签，并阻止中键默认滚动；④**双击标签复制连接**——同连接新开一个标签，序号照常递增；⑤**右键菜单**加「复制当前连接」，与双击同一动作；⑥校验门：前端 50 条、宿主层 25 条、核心层 169 条，tsc/eslint/clippy/fmt/构建/体积（191.1KB/500KB）全过
 

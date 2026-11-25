@@ -8,7 +8,7 @@ owner: code-generator-rust
 stakeholder: OWNER
 priority: P1
 created: 2026-11-23
-updated: 2026-11-24
+updated: 2026-11-25
 related_tasks: ["TASK-0005"]
 ---
 
@@ -65,7 +65,8 @@ related_tasks: ["TASK-0005"]
 
 | 阶段 | 状态 | 门禁 | 确认人 / 日期 |
 | --- | --- | --- | --- |
-| S3 编码 | in_progress | 最终门禁为连上真实 sshd 验收；S3-01 至 S3-05 已过离线校验门（核心层 169 条、宿主层 25 条、前端 36 条、clippy/eslint/构建/体积全绿）；编码仅 UTF-8，DD 条款待同步 | — |
+| S3 编码 | done | 真机验收由 OWNER 于 2026-11-25 回复「已验证」；离线门禁为真：核心层 169 条、宿主层 25 条、前端 50 条，clippy/eslint/fmt/构建/体积全绿；编码仅 UTF-8，DD 条款待同步 | OWNER / 2026-11-25 |
+| S4 评审 | todo | 必须新开会话执行，G4 要求 blocking 为 0；评审重点见 `handoff-context.md` 的「下一步」 | — |
 
 ## 7 任务分解
 
@@ -77,7 +78,7 @@ related_tasks: ["TASK-0005"]
 | TASK-0006/S3-03 | S3 | 输出批次、ack 背压与原文环（增量解码按仅 UTF-8 直通，不建解码器） | S3-02 | done | `session/batcher.rs`、`session/credit.rs`、`session/replay.rs` | 2026-11-24 19 条用例通过；编码范围由 OWNER 于同日收窄，B-03 关闭 |
 | TASK-0006/S3-04 | S3 | 会话命令与事件、固定单 `group` 承载 | S3-03 | done | `config/effective.rs`、`session/pipeline.rs`、`session/actor.rs`、`session/frame.rs`、`ipc/session.rs` | 2026-11-24 关单：核心 32 条 + 宿主 9 条用例；临时目标、保活、隧道不在本单 |
 | TASK-0006/S3-05 | S3 | 终端视图、四态覆盖层、重连入口 | S3-04 | done | `web/src/shell/terminal/**`、`SessionsPane.tsx`、`stores/sessions.ts` | 2026-11-25 两轮真机反馈后修八处交互（切换不重连、标签序号、Ctrl+C 复制、右键重连、重连交接、重连兜底、终端右键菜单、中键粘贴、顶部提示栏），前端 50 条用例全绿；主机密钥对话框为占位 |
-| TASK-0006/S3-06 | S3 | 连真实 sshd 验收与校验门 | S3-05 | in_progress | 工作日志 | 2026-11-24 待 OWNER 人工验证：连接、输出、输入、尺寸、正常结束与异常断开 |
+| TASK-0006/S3-06 | S3 | 连真实 sshd 验收与校验门 | S3-05 | done | 工作日志 | 2026-11-25 OWNER 回复「已验证」：连接、输出、输入、标签切换、复制粘贴、右键菜单、断线提示与重连均已跑通 |
 
 ## 8 阻塞项
 
