@@ -4,6 +4,8 @@
   "private": true,
   "type": "module",
   "description": "LithTerm 界面层（React 19 + TypeScript + Vite）",
+  "license": "MulanPSL-2.0",
+  "author": "abomb4 <abomb4@163.com>",
   "engines": {
     "node": ">=26"
   },

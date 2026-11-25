@@ -63,3 +63,11 @@ pnpm --dir web check:size
 ```
 
 工程约定（门禁、编码规范、任务接手）见 `AGENTS.md` 与 `.harness/`。
+
+## 许可证
+
+Lithium Terminal（简称 LithTerm）以[木兰宽松许可证，第2版](LICENSE)授权，SPDX 标识符为 `MulanPSL-2.0`。
+
+Copyright (c) 2026 abomb4 <abomb4@163.com>
+
+你可以复制、使用、修改、分发本软件，许可商业使用；分发时须随附本许可证副本并保留原有版权、商标、专利与免责声明。许可证同时授予专利许可，但不对贡献者的商标、商品名或产品名授予任何许可。
