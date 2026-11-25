@@ -4,7 +4,7 @@
 
 ## 1 适用范围
 
-纳入本规范的是 AI 为一次性目的在仓库内创建的文件或目录：命令输出重定向、测试与构建日志、一次性构建产物、中间台账、抓取结果和补丁草稿等。
+纳入本规范的是 AI 为一次性目的在仓库内创建的文件或目录：命令输出重定向、测试与构建日志、门禁日志、提交信息文件、一次性构建产物、中间台账、抓取结果和补丁草稿等。
 
 不纳入本规范的是 `docs/` 正式文档、源码与测试、`.harness/tasks/**` 留痕，以及 `web/node_modules/`、`web/dist/` 等由工具链自行管理的缓存与产物。
 
@@ -19,7 +19,9 @@
 ├── .gitkeep
 └── task-0007/
     ├── build-check/
-    └── test-output.log
+    ├── test-output.log
+    ├── gate-test.log
+    └── commit-msg.txt
 ```
 
 会话目录内部可自由组织，但一个会话只占一个直接子目录；并行会话各用各的子目录。
@@ -41,6 +43,8 @@
 写临时文件前先创建会话目录：`mkdir -p .harness/tmp/<会话ID>`，或 PowerShell 下用 `New-Item -ItemType Directory -Force`。
 
 所有重定向输出、构建 `outDir` 与中间文档都指向该会话目录；不在仓库根、`web/`、`docs/`、`.devdata/` 新建临时文件。
+
+提交信息与门禁日志同样落会话目录：`git commit -F .harness/tmp/<会话ID>/commit-msg.txt`、`cargo test ... > .harness/tmp/<会话ID>/gate-test.log`；不要写成仓库根的 `commit-msg.txt`，也不要放进 `.devdata/`。
 
 一次性构建校验使用 `--outDir .harness/tmp/<会话ID>/build-check --emptyOutDir false`，避免清空 `web/dist` 触发宿主安全策略。
 
@@ -78,3 +82,4 @@
 | 日期 | 变更 | 作者 |
 | --- | --- | --- |
 | 2026-11-25 | 初版：按会话归拢临时文件，定义双平台安全清理脚本与并行约束 | task-coordinator |
+| 2026-11-25 | 补齐提交信息与门禁日志的落位约定，明确禁止写入仓库根与 `.devdata/` | code-generator-js-ts |
