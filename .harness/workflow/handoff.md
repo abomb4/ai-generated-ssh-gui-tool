@@ -8,6 +8,7 @@
 
 1. `AGENTS.md` —— 工作规范。
 2. `.harness/manifest.json` —— 阶段定义、ID 约定、路径映射（机器可读，优先于本文件的描述性文字）。
+   `.harness/workflow/token-efficiency.md` —— 工作过程的 token 效率规范；与工作规范同读，约束工具调用方式但不降低质量与门禁。
 3. `.harness/tasks/INDEX.md` —— 活跃任务列表；**这是默认唯一检索入口**，不要扫描 `tasks/archive/`。
 4. 匹配到任务后，按以下顺序读该任务目录：
    1. `handoff-context.md` —— 先读这个，拿到现状与下一步；

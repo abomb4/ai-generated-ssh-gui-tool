@@ -27,6 +27,7 @@ AI 在本仓库工作的**唯一入口**。规范优先于习惯；与用户当�
 13. **提交有规**：OWNER 已授权 AI 直接做**本地提交**；`push` / `tag` / `rebase` / `amend` / `reset` / 改 `git config` 仍需单独授权。提交前跑对应门禁、只暂存本轮文件、不提交构建产物；提交信息按 `.harness/skills/git-commit/SKILL.md` 的 type / scope / 正文格式写，提交后贴 `git log --oneline -1` 与 `git status --short` 作回执。该技能不在当前工具的技能列表里时，直接读该文件照做。
 14. **临时文件归拢**：开工前读 `.harness/workflow/ai-temp-files.md`；会话 ID 只允许小写字母、数字与连字符（`task-0016-review` 合法，`TASK-0016-review` 非法）。用完**只能**用脚本清理：PowerShell 执行 `.harness/scripts/clear-ai-tmp.ps1 <会话ID>`，其它平台执行 `bash .harness/scripts/clear-ai-tmp.sh <会话ID>`；**禁止** `Remove-Item`、`rm`、`del` 或资源管理器手工删除 `.harness/tmp/**`。清理命令**单独执行**，不与 `harness-check`、`git status` 等拼成一条命令——批量命令被拒绝时会连带丢掉无关检查的结果。
 15. **归档有脚本**：任务关单用 `python .harness/scripts/archive-task.py <TASK-ID>`，禁止直接 `Move-Item` / `mv`。
+16. **省 token 不降质**：开工前读 `.harness/workflow/token-efficiency.md`。核心是文档一次成型、验证命令合并、调研先定位后读取、思考档位按阶段选。禁止以省 token 为由跳过门禁、实质编码或测试；缓存命中率已足够高，优化对象是轮次数与每轮新增 token。
 
 ## 4 目录速查
 
@@ -34,7 +35,7 @@ AI 在本仓库工作的**唯一入口**。规范优先于习惯；与用户当�
 | --- | --- |
 | `docs/` | 项目级正式文档：需求、架构、实现设计、实现计划；命名与编号见 `docs/README.md` |
 | `.harness/manifest.json` | 机器可读的资产清单与阶段定义 |
-| `.harness/workflow/` | 阶段门禁、编码流程、任务接手协议、角色定义 |
+| `.harness/workflow/` | 阶段门禁、编码流程、任务接手协议、角色定义、token 效率规范 |
 | `.harness/standards/` | 通用与分语言代码规范 |
 | `.harness/templates/` | 需求 / 设计 / 任务 / 评审留痕模板 |
 | `.harness/skills/` | 角色技能（唯一副本） |
