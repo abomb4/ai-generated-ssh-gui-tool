@@ -65,3 +65,4 @@ allowed-tools:
 - 不修改源码，只输出评审结论；修复由编码角色完成。
 - 写完运行 `python .harness/scripts/markdown-number-fix.py review.md`，不要手写编号。
 - 在 `work-log.md` **最前面**写一条 S4 记录。
+- 收尾按 `workflow/ai-temp-files.md` 处理临时文件：会话 ID 用小写，清理只用 `.harness/scripts/clear-ai-tmp.ps1` 或 `.sh`，不手工 `Remove-Item` / `rm`，清理命令单独执行。

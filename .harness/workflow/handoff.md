@@ -75,3 +75,4 @@ S3 开发任务结束、准备进入 S4 评审时，交出方必须生成一段*
 - [ ] 门禁状态已明确记录（G1 / G2 / G4：已确认 / 待确认，确认人 `OWNER`）
 - [ ] 开发任务收尾时「评审提示词」已写入交接摘要，并在回复中原文贴出
 - [ ] 改动过的文档已运行 `markdown-number-fix.py`，`harness-check.py` 无 error
+- [ ] `.harness/tmp/<会话ID>/` 已用 `clear-ai-tmp` 脚本清除（不手工删除，见 `workflow/ai-temp-files.md`）

@@ -16,6 +16,8 @@
     H. 编号：所有 Markdown 标题编号与脚本输出一致
     I. 文档：docs/ 下的需求 / 设计文档按模板校验（confirmed 的按门禁标准算 error）；
        docs/ 只放带两位数字前缀的正式文档，约定说明见 docs/README.md
+    J. 临时目录：`.harness/tmp/` 下的会话目录名符合工作流白名单（小写字母、数字、连字符，≤64），
+       否则清理脚本会拒绝，目录变成残留
 
 不做换行检查：换行由 `.gitattributes` 在 add / checkout 时保证（提交进仓库的一律 LF，
 检出时文本为 LF、Windows 脚本为 CRLF），工作区现状不影响仓库内容，无需脚本校验。
@@ -40,6 +42,8 @@ INDEX_ENTRY_RE = re.compile(r'^## ([A-Z]{1,5}-\d+)[：:]', re.MULTILINE)
 INDEX_ROW_RE = re.compile(r'^\|\s*([A-Z]{1,5}-\d+)\s*\|', re.MULTILINE)
 SECTION_REF_RE = re.compile(r'第\s?\d+\s?节')
 REQUIRED_TASK_FILES = ('task.md', 'handoff-context.md', 'work-log.md')
+TEMP_SESSION_RE = re.compile(r'^[a-z0-9][a-z0-9-]*$')
+MAX_TEMP_SESSION_LENGTH = 64
 
 errors = []
 warnings = []
@@ -221,6 +225,22 @@ def check_tasks():
             fail(f'任务 {task_dir.name} 未登记到 tasks/INDEX.md')
 
 
+def check_temp_sessions():
+    """临时会话目录名必须能被清理脚本接受，否则目录无法按规范清除。"""
+    if not TEMP_DIR.is_dir():
+        return
+    for path in sorted(p for p in TEMP_DIR.iterdir() if p.is_dir()):
+        too_long = len(path.name) > MAX_TEMP_SESSION_LENGTH
+        if TEMP_SESSION_RE.match(path.name) and not too_long:
+            continue
+        fail(
+            f'.harness/tmp/{path.name} 会话 ID 不合规（只允许小写字母、数字、连字符，'
+            f'长度不超过 {MAX_TEMP_SESSION_LENGTH}）：清理脚本会拒绝该目录。'
+            f'先改名为合规 ID，再运行 .harness/scripts/clear-ai-tmp.ps1 <会话ID> 清理，'
+            f'不要手工删除'
+        )
+
+
 def check_section_refs():
     targets = list(HARNESS.rglob('*.md')) + list(DOCS.glob('*.md'))
     targets = [path for path in targets if TEMP_DIR not in path.parents]
@@ -305,6 +325,7 @@ def main():
     check_knowledge()
     check_tasks()
     check_docs_layout()
+    check_temp_sessions()
     check_section_refs()
     check_formal_docs()
     check_numbering()
