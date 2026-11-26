@@ -8,12 +8,15 @@ import { getCurrentWindow } from '@tauri-apps/api/window';
 import { App } from './App';
 import { FatalScreen } from './shell/FatalScreen';
 import { installNativeChrome } from './shell/native-chrome';
+import { markStartup } from './startup';
 import { usePrefsStore } from './stores/prefs';
 import { applyEffectivePrefs } from './styles/theme';
 
 import './styles/tokens.css';
 import './styles/base.css';
 import './styles/shell.css';
+
+markStartup('module_start');
 
 const ROOT_ID = 'root';
 /// 隐藏窗口可能不派发 requestAnimationFrame，用定时器兜底等待一帧
@@ -57,14 +60,17 @@ async function bootstrap(): Promise<void> {
 
   try {
     const snapshot = await usePrefsStore.getState().load();
+    markStartup('prefs_loaded');
     applyEffectivePrefs(snapshot.effective);
     root.render(
       <StrictMode>
         <App />
       </StrictMode>,
     );
+    markStartup('render_called');
   } catch (error: unknown) {
     console.error('启动失败', error);
+    markStartup('render_failed');
     root.render(
       <StrictMode>
         <FatalScreen error={error} />
@@ -73,6 +79,7 @@ async function bootstrap(): Promise<void> {
   }
 
   await nextPaint();
+  markStartup('painted');
   await revealWindow();
 }
 

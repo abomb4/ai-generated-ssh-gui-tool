@@ -6,6 +6,7 @@ pub mod diag;
 pub mod ipc;
 pub mod platform;
 pub mod single_instance;
+pub mod startup;
 pub mod window;
 
 use std::collections::BTreeMap;
@@ -15,7 +16,7 @@ use std::sync::Arc;
 
 use lithterm_core::{AppError, ConfigStore, CredentialService, ErrorCode, PrefsSnapshot};
 use serde::Serialize;
-use tauri::Manager;
+use tauri::{Listener, Manager};
 use ts_rs::TS;
 
 /// 路径令牌：数据目录、缓存目录、钥匙串服务名统一用它（DD-0001 2.1）
@@ -101,6 +102,8 @@ impl HostState {
 
 /// 启动应用。返回即进程结束；错误只在启动早期（目录、互斥、日志）出现。
 pub fn run(args: Vec<OsString>) -> Result<(), AppError> {
+    startup::mark_origin();
+
     // 1. 命令行
     let cli = single_instance::CliArgs::parse(args);
 
@@ -132,8 +135,10 @@ pub fn run(args: Vec<OsString>) -> Result<(), AppError> {
         config_dir = %paths.config_dir.display(),
         data_dir = %paths.data_dir.display(),
         portable = paths.portable,
+        debug = cfg!(debug_assertions),
         "启动"
     );
+    startup::mark("logging_ready");
     if let Some(reason) = &paths.portable_fallback {
         tracing::warn!(reason = reason.as_str(), "便携模式不可用");
     }
@@ -154,6 +159,7 @@ pub fn run(args: Vec<OsString>) -> Result<(), AppError> {
         );
     }
     let config = config.store;
+    startup::mark("config_loaded");
 
     // 4.6 凭据服务：本轮走内存降级（DD 4.1.6 第 4 条）
     let credentials = CredentialService::degraded();
@@ -173,14 +179,23 @@ pub fn run(args: Vec<OsString>) -> Result<(), AppError> {
     };
 
     // 6. 运行时与窗口
+    startup::mark("host_ready");
     tauri::Builder::default()
         // 终端复制/粘贴走原生剪贴板：WebView2 的 navigator.clipboard 会弹站点权限提示
         .plugin(tauri_plugin_clipboard_manager::init())
         // 确认类对话框走系统原生消息对话框（DD-0001 4.3.1）
         .plugin(tauri_plugin_dialog::init())
         .setup(move |app| {
+            startup::mark("setup_enter");
+            // 先订阅前端打点，再建窗，避免丢掉最早的 `module_start` 事件
+            app.listen(startup::FRONTEND_MARK_EVENT, |event| {
+                startup::frontend_mark(event.payload());
+            });
+
             let window = window::create_main(app, &paths.webview_dir, paths.portable)?;
+            startup::mark("window_created");
             let system_dark = platform::theme::is_dark(&window);
+            startup::mark("theme_resolved");
 
             // `config.json` 的读写随 S9 的设置页接入；本切片偏好仍取内置默认值
             let prefs = lithterm_core::resolve_snapshot(&BTreeMap::new(), system_dark);
@@ -194,6 +209,7 @@ pub fn run(args: Vec<OsString>) -> Result<(), AppError> {
             app.manage(instance);
             platform::memory::start(app.handle().clone());
             window::schedule_failsafe_show(app.handle().clone());
+            startup::mark("setup_done");
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![

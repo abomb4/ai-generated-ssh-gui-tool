@@ -12,6 +12,8 @@ use lithterm_core::{AppError, ErrorCode};
 use tauri::webview::PageLoadEvent;
 use tauri::{App, AppHandle, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
 
+use crate::startup;
+
 /// 主窗口标识；能力文件的 `windows` 字段与之一致。
 pub const MAIN_WINDOW_LABEL: &str = "main";
 
@@ -52,10 +54,18 @@ pub fn create_main(
             // 隐藏窗口里 rAF 与定时器会被冻结，前端自己调 show() 不可靠，
             // 因此「首帧后显示」由页面加载完成事件驱动
             .on_page_load(|webview, payload| {
-                tracing::info!(url = %payload.url(), "页面加载");
-                if matches!(payload.event(), PageLoadEvent::Finished) {
+                let event = payload.event();
+                tracing::info!(
+                    event = ?event,
+                    elapsed_ms = startup::elapsed_ms(),
+                    url = %payload.url(),
+                    "页面加载"
+                );
+                if matches!(event, PageLoadEvent::Finished) {
                     if let Err(error) = webview.show() {
                         tracing::error!(%error, "页面加载完成后显示窗口失败");
+                    } else {
+                        startup::mark("window_shown");
                     }
                 }
             });
@@ -100,5 +110,7 @@ pub fn schedule_failsafe_show(app: AppHandle) {
 fn show(window: &WebviewWindow) {
     if let Err(error) = window.show() {
         tracing::error!(%error, "显示主窗口失败");
+        return;
     }
+    startup::mark("failsafe_shown");
 }
