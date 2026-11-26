@@ -2,7 +2,7 @@
 template_version: 1.1
 doc_id: TASK-0017
 title: "S6 动作面：动作注册表与菜单模型（FR-034、FR-038）"
-status: in_progress
+status: archived
 stage: S3
 owner: code-generator-js-ts
 stakeholder: OWNER
@@ -56,14 +56,15 @@ related_tasks: ["TASK-0007"]
 | S3 | `web/src/actions/menu.ts` | done |
 | S3 | `web/src/actions/menu.test.ts` | done |
 | S3 | `web/src/locales/zh-CN.json`、`web/src/locales/index.ts` | done |
-| S4 | `review.md` | 未创建 |
+| S3 | `web/package.json`（构建期动作校验） | done |
+| S4 | `review.md`（`RV-0004`） | review |
 
 ## 6 阶段状态
 
 | 阶段 | 状态 | 门禁 | 确认人 / 日期 |
 | --- | --- | --- | --- |
-| S3 编码 | done | G4 待确认 |  |
-| S4 评审 | todo | G4 待确认 |  |
+| S3 编码 | done | G4 已确认（`RV-0004` blocking 0） | OWNER / 2026-11-26 |
+| S4 评审 | done | G4 已确认（`RV-0004` blocking 0，R-001 至 R-007 已处置） | OWNER / 2026-11-26 |
 
 ## 7 任务分解
 
@@ -76,6 +77,8 @@ related_tasks: ["TASK-0007"]
 | TASK-0017/S3-04 | S3 | 补齐动作与子菜单文案键 | S3-03 | done | `web/src/locales/zh-CN.json` | 2026-11-26 完成，81 条 |
 | TASK-0017/S3-05 | S3 | 用例：注册表完整性与菜单模型（TP-034） | S3-04 | done | `registry.test.ts`、`menu.test.ts` | 2026-11-26 完成，26 条 |
 | TASK-0017/S3-06 | S3 | 静态检查全绿并产出评审提示词 | S3-05 | done | 工作日志、`handoff-context.md` | 2026-11-26 全绿 |
+| TASK-0017/S3-07 | S3 | 按 `RV-0004` 整改 R-001 至 R-007：删第二事实源、收窄裸 Ctrl 例外、加构建期校验、登记编码勾选态、命名禁用条件、补 8 条用例、删死键 | S3-06 | done | `registry.ts`、`registry.test.ts`、`zh-CN.json`、`package.json` | 2026-11-26 完成，前端 185 条 |
+| TASK-0017/S4-01 | S4 | 新会话评审并处置偏离判定 | S3-07 | done | `review.md`（`RV-0004`） | 2026-11-26 通过，blocking 0 |
 
 ## 8 阻塞项
 
@@ -89,6 +92,10 @@ related_tasks: ["TASK-0007"]
 | --- | --- | --- |
 | 2026-11-26 | 初始建任务，按 `PL-0001` 的 PU-013 开工，并按 OWNER 要求把可见界面单元提到待开始表前列（基于模板 v1.1） | task-coordinator |
 | 2026-11-26 | S3 编码完成：注册表 72 条、菜单模型与 26 条用例落地，`tsc`/`eslint` 0 error、前端 177 条全绿；登记两项偏离待评审判定 | code-generator-js-ts |
+| 2026-11-26 | `RV-0004` 通过，blocking 0、minor 7；R-001 删除 `DOMAIN_MENUS` 第二事实源，R-002 裸 Ctrl 例外收窄为「动作 + 组合」且出厂裸功能键限 F1 至 F12，R-003 构建脚本前置 `check:actions`，R-005 命名禁用条件，R-006 补 8 条用例 | code-generator-js-ts |
+| 2026-11-26 | R-004 登记：`session.encoding-utf8` 的勾选态读当前编码，`SessionTab` 尚无编码字段，随 FR-044 的编码切换恢复再接；已进 `PL-0001` 遗留台账 | code-generator-js-ts |
+| 2026-11-26 | R-007 处置：删除零引用的 `action.unavailable` 文案键，命令面板的置灰原因文案改由 PU-017 自行登记 | code-generator-js-ts |
+| 2026-11-26 | 偏离②登记：`DD-0001` 4.3.4 映射表的 `app`、`session` 两行回写挂 PU-030，并在 `PL-0001` 偏离台账新增一行；偏离③登记：`currentPlatform` 只用于菜单显示，PU-014 改读宿主平台值，S9 后删除 | code-generator-js-ts |
 
 ## 10 模板变更记录
 

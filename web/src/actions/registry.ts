@@ -89,22 +89,6 @@ interface ActionInput {
 /** 六个一级菜单的固定顺序，见 `DD-0001` 4.2.2。 */
 export const MENU_ORDER: readonly MenuId[] = ['file', 'edit', 'view', 'session', 'window', 'help'];
 
-/** 动作域到一级菜单的映射，见 `DD-0001` 4.3.4 的映射表。 */
-export const DOMAIN_MENUS: Readonly<Record<ActionDomain, readonly MenuId[]>> = {
-  app: ['file', 'help'],
-  win: ['window'],
-  session: ['session'],
-  term: ['edit'],
-  view: ['view'],
-  split: ['view'],
-  conn: ['file'],
-  sftp: ['file'],
-  tun: [],
-  pref: ['file'],
-  cfg: ['file'],
-  help: ['help'],
-};
-
 /** 单个动作允许的组合键上限，见 FR-032。 */
 export const MAX_COMBOS_PER_ACTION = 4;
 
@@ -113,14 +97,17 @@ const ZOOM_MIN = 80;
 const ZOOM_MAX = 150;
 const ZOOM_DEFAULT = 100;
 
-/** 允许不带修饰键的主键前缀。 */
-const FUNCTION_KEY_PATTERN = /^F([1-9]|1[0-9]|2[0-4])$/;
+/** 出厂绑定允许不带修饰键的主键：`F1` 至 `F12`，见 `DD-0001` 4.3.4「按键解析顺序」第 5 条。 */
+const DEFAULT_FUNCTION_KEY_PATTERN = /^F([1-9]|1[0-2])$/;
 
 /** 修饰键的规范顺序；解析与比较都按这一顺序。 */
 const MODIFIER_ORDER: readonly string[] = ['Ctrl', 'Alt', 'Shift', 'Meta'];
 
-/** 出厂绑定里唯一允许裸 `Ctrl` 的动作，其组合为 `Ctrl+C`。 */
-const BARE_CTRL_EXCEPTION = 'term.copy';
+/** 出厂绑定里唯一允许的裸 `Ctrl` 组合：按「动作 + 组合」豁免，见 FR-033。 */
+const BARE_CTRL_EXCEPTION: Readonly<{ id: string; combo: string }> = {
+  id: 'term.copy',
+  combo: 'Ctrl+C',
+};
 
 /** 校验时遍历的平台。 */
 const ALL_PLATFORMS: readonly PlatformId[] = ['windows', 'macos', 'linux'];
@@ -217,6 +204,11 @@ function zoomPercent(): number {
     return ZOOM_DEFAULT;
   }
   return snapshot.effective.zoom_percent;
+}
+
+/** 编码仅支持 UTF-8，GBK 的会话内切换恢复后启用（FR-044）。 */
+function encodingGbkEnabled(): boolean {
+  return false;
 }
 
 /** 生成「界面主题等于某模式」的勾选条件。 */
@@ -326,6 +318,7 @@ export const ACTION_DESCRIPTORS: readonly ActionDescriptor[] = Object.freeze([
     defaultCombos: ['Ctrl+Shift+R'],
     enabledWhen: focusSessionReconnectable,
   }),
+  // 勾选态读当前编码；SessionTab 尚无编码字段，编码切换恢复时再接（RV-0004 R-004）。
   action({
     id: 'session.encoding-utf8',
     domain: 'session',
@@ -338,7 +331,7 @@ export const ACTION_DESCRIPTORS: readonly ActionDescriptor[] = Object.freeze([
     domain: 'session',
     scope: 'window',
     menu: inMenu('session', 'encoding'),
-    enabledWhen: () => false,
+    enabledWhen: encodingGbkEnabled,
   }),
 
   // 终端
@@ -613,8 +606,8 @@ function checkComboShape(combo: string): string | null {
   if (primary.length === 0) {
     return `缺少主键：${combo}`;
   }
-  if (modifiers.length === 0 && !FUNCTION_KEY_PATTERN.test(primary)) {
-    return `非功能键必须带修饰键：${combo}`;
+  if (modifiers.length === 0 && !DEFAULT_FUNCTION_KEY_PATTERN.test(primary)) {
+    return `出厂绑定只有 F1 至 F12 可裸用，其余必须带修饰键：${combo}`;
   }
   return null;
 }
@@ -671,7 +664,9 @@ export function validateRegistry(
           problems.add(`${descriptor.id}：${shapeProblem}`);
         }
 
-        if (descriptor.id !== BARE_CTRL_EXCEPTION && isBareCtrlCombo(combo)) {
+        const allowedBareCtrl =
+          descriptor.id === BARE_CTRL_EXCEPTION.id && combo === BARE_CTRL_EXCEPTION.combo;
+        if (!allowedBareCtrl && isBareCtrlCombo(combo)) {
           problems.add(`出厂绑定不得使用裸 Ctrl 组合：${descriptor.id} ${combo}`);
         }
 

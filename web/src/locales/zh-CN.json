@@ -87,7 +87,6 @@
   "action.cfg.export": "导出配置…",
   "action.help.keys": "快捷键一览",
   "action.help.about": "关于 LithTerm",
-  "action.unavailable": "当前不可用",
 
   "shell.empty": "拖入标签或新建会话",
   "session.connecting": "连接中",

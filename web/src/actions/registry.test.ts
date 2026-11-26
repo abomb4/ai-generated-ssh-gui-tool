@@ -144,7 +144,97 @@ describe('validateRegistry', () => {
       defaultCombos: ['A'],
     });
     const problems = validateRegistry(withAllMenus([descriptor]), hasMessage);
-    expect(problems.some((problem) => problem.includes('非功能键必须带修饰键'))).toBe(true);
+    expect(problems.some((problem) => problem.includes('只有 F1 至 F12 可裸用'))).toBe(true);
+  });
+
+  it('shouldRejectBareFunctionKeyAboveF12WhenDeclared', () => {
+    const descriptor = makeDescriptor({
+      id: 'conn.quick',
+      domain: 'conn',
+      menu: { menu: 'file', submenu: null },
+      defaultCombos: ['F13'],
+    });
+    const problems = validateRegistry(withAllMenus([descriptor]), hasMessage);
+    expect(problems.some((problem) => problem.includes('只有 F1 至 F12 可裸用'))).toBe(true);
+  });
+
+  it('shouldAllowBareCtrlWhenActionAndComboMatchException', () => {
+    const descriptor = makeDescriptor({
+      id: 'term.copy',
+      domain: 'term',
+      scope: 'terminal',
+      menu: { menu: 'edit', submenu: null },
+      defaultCombos: ['Ctrl+C'],
+    });
+    const problems = validateRegistry(withAllMenus([descriptor]), hasMessage);
+    expect(problems.some((problem) => problem.includes('裸 Ctrl'))).toBe(false);
+  });
+
+  it('shouldRejectBareCtrlWhenExceptionActionUsesOtherCombo', () => {
+    const descriptor = makeDescriptor({
+      id: 'term.copy',
+      domain: 'term',
+      scope: 'terminal',
+      menu: { menu: 'edit', submenu: null },
+      defaultCombos: ['Ctrl+Q'],
+    });
+    const problems = validateRegistry(withAllMenus([descriptor]), hasMessage);
+    expect(problems.some((problem) => problem.includes('裸 Ctrl'))).toBe(true);
+  });
+
+  it('shouldRejectSameComboRepeatedWithinAction', () => {
+    const descriptor = makeDescriptor({
+      id: 'conn.new',
+      domain: 'conn',
+      menu: { menu: 'file', submenu: null },
+      defaultCombos: ['Ctrl+Shift+N', 'Ctrl+Shift+N'],
+    });
+    const problems = validateRegistry(withAllMenus([descriptor]), hasMessage);
+    expect(problems.some((problem) => problem.includes('同一动作内组合键重复'))).toBe(true);
+  });
+
+  it('shouldRejectDefaultAndPlatformCombosTogether', () => {
+    const descriptor = makeDescriptor({
+      id: 'win.close-window',
+      domain: 'win',
+      menu: { menu: 'window', submenu: null },
+      defaultCombos: ['Alt+F4'],
+      platformCombos: {
+        windows: ['Alt+F4'],
+        macos: ['Meta+W'],
+        linux: ['Alt+F4'],
+      },
+    });
+    const problems = validateRegistry(withAllMenus([descriptor]), hasMessage);
+    expect(problems.some((problem) => problem.includes('同时声明了'))).toBe(true);
+  });
+
+  it('shouldRejectModifierOrderWhenNotCanonical', () => {
+    const descriptor = makeDescriptor({
+      id: 'conn.new',
+      domain: 'conn',
+      menu: { menu: 'file', submenu: null },
+      defaultCombos: ['Shift+Ctrl+N'],
+    });
+    const problems = validateRegistry(withAllMenus([descriptor]), hasMessage);
+    expect(problems.some((problem) => problem.includes('修饰键顺序或重复有误'))).toBe(true);
+  });
+
+  it('shouldRejectUnknownModifierWhenDeclared', () => {
+    const descriptor = makeDescriptor({
+      id: 'conn.new',
+      domain: 'conn',
+      menu: { menu: 'file', submenu: null },
+      defaultCombos: ['Hyper+N'],
+    });
+    const problems = validateRegistry(withAllMenus([descriptor]), hasMessage);
+    expect(problems.some((problem) => problem.includes('未知修饰键'))).toBe(true);
+  });
+
+  it('shouldSkipDomainCoverageWhenDomainIsTun', () => {
+    const descriptor = makeDescriptor({ id: 'tun.none', domain: 'tun', menu: null });
+    const problems = validateRegistry(withAllMenus([descriptor]), () => true);
+    expect(problems.some((problem) => problem.includes('动作域没有落在任何一级菜单：tun'))).toBe(false);
   });
 
   it('shouldRejectMoreThanFourCombosWhenDeclared', () => {

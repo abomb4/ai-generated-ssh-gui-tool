@@ -12,7 +12,8 @@
   "packageManager": "pnpm@10.34.9",
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build",
+    "check:actions": "vitest run src/actions",
+    "build": "npm run check:actions && tsc --noEmit && vite build",
     "preview": "vite preview",
     "lint": "eslint .",
     "test": "vitest run",
