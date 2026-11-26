@@ -20,6 +20,7 @@ function makeDescriptor(
     domain: overrides.domain,
     titleKey: overrides.titleKey ?? `action.${overrides.id}`,
     menu: overrides.menu ?? null,
+    contexts: overrides.contexts ?? [],
     scope: overrides.scope ?? 'global',
     defaultCombos: overrides.defaultCombos ?? [],
     platformCombos: overrides.platformCombos ?? null,

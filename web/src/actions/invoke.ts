@@ -1,0 +1,402 @@
+// 动作执行分发：菜单栏与右键菜单点选后，按动作标识执行。
+// Ref: TASK-0018 / FR-034、FR-038、DD-0001 4.3.4
+//
+// 一个动作只有一处实现；入口（菜单、右键、后续的命令面板与快捷键）只给动作标识。
+// 目前落地的能力限于标签、分屏、终端与连接库的既有命令，其余动作在渲染层置灰，
+// 由承接切片接线后从这里补 handler——见实现计划的遗留台账。
+
+import { getCurrentWindow } from '@tauri-apps/api/window';
+
+import { describeError } from '../ipc/errors';
+import { connDelete, connDuplicate, groupDelete } from '../ipc/gateway';
+import { t } from '../locales';
+import { findGroup, nodeAt, pathTo } from '../shell/layout/tree';
+import type { SplitSide } from '../stores/layout';
+import { useConnectionsStore } from '../stores/connections';
+import { useLayoutStore } from '../stores/layout';
+import { useSessionsStore } from '../stores/sessions';
+import { useToastStore } from '../stores/toasts';
+import { useUiStore } from '../stores/ui';
+import { confirmThen } from '../shell/ui/confirm-window';
+import {
+  controllerForTab,
+  focusedController,
+  focusedTabKey,
+} from '../shell/terminal/controllers';
+import type { TerminalController } from '../shell/terminal/controllers';
+
+/** 调用动作时的目标；缺省字段按焦点分屏与焦点标签补齐。 */
+export interface ActionInvocationContext {
+  /** 被点选的标签键；标签右键与终端右键会带上 */
+  readonly tabKey?: string;
+  /** 被点选的分屏标识；分屏右键与连接分组右键会带上 */
+  readonly groupId?: string;
+  /** 被点选的连接标识；连接右键会带上 */
+  readonly connectionId?: string;
+}
+
+/** 一条动作的处理函数；返回 `false` 表示目标缺失、未执行。 */
+type ActionHandler = (context: ActionInvocationContext) => boolean;
+
+/** 目标标签键：优先用调用方给的，其次取焦点标签。 */
+function resolveTabKey(context: ActionInvocationContext): string | null {
+  if (context.tabKey !== undefined) {
+    return context.tabKey;
+  }
+  return focusedTabKey();
+}
+
+/** 目标分屏标识：优先用调用方给的，其次取焦点分屏。 */
+function resolveGroupId(context: ActionInvocationContext): string {
+  if (context.groupId !== undefined) {
+    return context.groupId;
+  }
+  return useLayoutStore.getState().focusGroupId;
+}
+
+/** 目标终端控制器：优先按调用方给的标签取，其次取焦点终端。 */
+function resolveController(context: ActionInvocationContext): TerminalController | null {
+  if (context.tabKey !== undefined) {
+    return controllerForTab(context.tabKey);
+  }
+  const focused = focusedController();
+  return focused === null ? null : focused.controller;
+}
+
+/** 关闭当前窗口；关闭确认由窗口关闭守卫统一处理。 */
+function closeWindow(): boolean {
+  void getCurrentWindow().close();
+  return true;
+}
+
+/** 在分屏内按方向移动激活标签。 */
+function stepTab(step: 1 | -1, context: ActionInvocationContext): boolean {
+  const layout = useLayoutStore.getState();
+  const group = findGroup(layout.root, resolveGroupId(context));
+  if (group === null) {
+    return false;
+  }
+  const total = group.tabs.length;
+  if (total === 0) {
+    return false;
+  }
+  const current = group.activeTab === null ? 0 : group.tabs.indexOf(group.activeTab);
+  const start = current < 0 ? 0 : current;
+  const index = (start + step + total) % total;
+  const nextKey = group.tabs[index];
+  if (nextKey === undefined) {
+    return false;
+  }
+  layout.activateTab(group.id, nextKey);
+  return true;
+}
+
+/** 四个分屏方向的动作；先聚焦被右键的分屏，再按焦点切分。 */
+function splitAround(side: SplitSide, context: ActionInvocationContext): boolean {
+  const layout = useLayoutStore.getState();
+  layout.focus(resolveGroupId(context));
+  layout.splitWithCopy(side);
+  return true;
+}
+
+/** 均分当前分屏所在的那一层。 */
+function equalizeParent(context: ActionInvocationContext): boolean {
+  const layout = useLayoutStore.getState();
+  const groupId = resolveGroupId(context);
+  const path = pathTo(layout.root, groupId);
+  if (path === null || path.length === 0) {
+    return false;
+  }
+  const parent = nodeAt(layout.root, path.slice(0, -1));
+  if (parent.kind !== 'split') {
+    return false;
+  }
+  layout.equalize(parent.id);
+  return true;
+}
+
+/** 复制一条连接，成功后提示；刷新由 `conn:changed` 事件触发。 */
+async function duplicateConnection(connectionId: string): Promise<void> {
+  try {
+    await connDuplicate(connectionId);
+    useToastStore.getState().push(t('toast.duplicated'));
+  } catch (cause: unknown) {
+    useToastStore.getState().push(describeError(cause, t));
+  }
+}
+
+/** 删除一条连接：先取名称用于确认文案，再走统一确认。 */
+function requestDeleteConnection(connectionId: string): boolean {
+  const row = useConnectionsStore.getState().all.find((item) => item.id === connectionId);
+  if (row === undefined) {
+    return false;
+  }
+  void confirmThen(
+    {
+      title: t('dialog.delete.title'),
+      message: `${row.name}：${t('dialog.delete.message')}`,
+      confirmText: t('common.delete'),
+      cancelText: t('common.cancel'),
+    },
+    async () => {
+      await connDelete(connectionId, true);
+      useToastStore.getState().push(t('toast.deleted'));
+    },
+    (cause: unknown) => {
+      useToastStore.getState().push(describeError(cause, t));
+    },
+  );
+  return true;
+}
+
+/** 删除一个分组：子项上移，不级联删除。 */
+function requestDeleteGroup(groupId: string): boolean {
+  const group = useConnectionsStore.getState().groups.find((item) => item.id === groupId);
+  if (group === undefined) {
+    return false;
+  }
+  void confirmThen(
+    {
+      title: t('dialog.deleteGroup.title'),
+      message: `${group.name}：${t('dialog.deleteGroup.message')}`,
+      confirmText: t('common.delete'),
+      cancelText: t('common.cancel'),
+    },
+    async () => {
+      await groupDelete(groupId);
+      useToastStore.getState().push(t('toast.deleted'));
+    },
+    (cause: unknown) => {
+      useToastStore.getState().push(describeError(cause, t));
+    },
+  );
+  return true;
+}
+
+/** 已接线的动作；不在表内的动作在渲染层置灰。 */
+const HANDLERS: ReadonlyMap<string, ActionHandler> = new Map<string, ActionHandler>([
+  ['app.quit', () => closeWindow()],
+  ['win.close-window', () => closeWindow()],
+
+  [
+    'session.close-tab',
+    (context) => {
+      const tabKey = resolveTabKey(context);
+      if (tabKey === null) {
+        return false;
+      }
+      useLayoutStore.getState().closeTab(tabKey);
+      return true;
+    },
+  ],
+  [
+    'session.close-other-tabs',
+    (context) => {
+      const tabKey = resolveTabKey(context);
+      if (tabKey === null) {
+        return false;
+      }
+      useLayoutStore.getState().closeOtherTabs(resolveGroupId(context), tabKey);
+      return true;
+    },
+  ],
+  [
+    'session.rename-tab',
+    (context) => {
+      const tabKey = resolveTabKey(context);
+      if (tabKey === null) {
+        return false;
+      }
+      useUiStore.getState().beginRenameTab(tabKey);
+      return true;
+    },
+  ],
+  [
+    'session.reconnect',
+    (context) => {
+      const tabKey = resolveTabKey(context);
+      if (tabKey === null) {
+        return false;
+      }
+      useSessionsStore.getState().reconnect(tabKey);
+      return true;
+    },
+  ],
+  ['session.next-tab', (context) => stepTab(1, context)],
+  ['session.prev-tab', (context) => stepTab(-1, context)],
+
+  [
+    'term.copy',
+    (context) => {
+      const controller = resolveController(context);
+      if (controller === null) {
+        return false;
+      }
+      controller.copySelection();
+      return true;
+    },
+  ],
+  [
+    'term.paste',
+    (context) => {
+      const controller = resolveController(context);
+      if (controller === null) {
+        return false;
+      }
+      controller.paste();
+      return true;
+    },
+  ],
+  [
+    'term.find',
+    (context) => {
+      const controller = resolveController(context);
+      if (controller === null) {
+        return false;
+      }
+      controller.openFind();
+      return true;
+    },
+  ],
+  [
+    'term.clear',
+    (context) => {
+      const controller = resolveController(context);
+      if (controller === null) {
+        return false;
+      }
+      controller.clear();
+      return true;
+    },
+  ],
+  [
+    'term.select-all',
+    (context) => {
+      const controller = resolveController(context);
+      if (controller === null) {
+        return false;
+      }
+      controller.selectAll();
+      return true;
+    },
+  ],
+
+  ['split.left', (context) => splitAround('left', context)],
+  ['split.right', (context) => splitAround('right', context)],
+  ['split.up', (context) => splitAround('up', context)],
+  ['split.down', (context) => splitAround('down', context)],
+  [
+    'split.close',
+    (context) => {
+      useLayoutStore.getState().closeGroup(resolveGroupId(context));
+      return true;
+    },
+  ],
+  [
+    'split.next-focus',
+    () => {
+      useLayoutStore.getState().stepFocus(1);
+      return true;
+    },
+  ],
+  [
+    'split.prev-focus',
+    () => {
+      useLayoutStore.getState().stepFocus(-1);
+      return true;
+    },
+  ],
+  ['split.equalize', (context) => equalizeParent(context)],
+
+  [
+    'conn.new',
+    (context) => {
+      useUiStore.getState().openConnectionEditor({ kind: 'new', groupId: context.groupId ?? null });
+      return true;
+    },
+  ],
+  [
+    'conn.edit',
+    (context) => {
+      if (context.connectionId === undefined) {
+        return false;
+      }
+      useUiStore.getState().openConnectionEditor({ kind: 'edit', id: context.connectionId });
+      return true;
+    },
+  ],
+  [
+    'conn.duplicate',
+    (context) => {
+      if (context.connectionId === undefined) {
+        return false;
+      }
+      void duplicateConnection(context.connectionId);
+      return true;
+    },
+  ],
+  [
+    'conn.delete',
+    (context) => {
+      if (context.connectionId === undefined) {
+        return false;
+      }
+      return requestDeleteConnection(context.connectionId);
+    },
+  ],
+  [
+    'conn.new-group',
+    (context) => {
+      useUiStore.getState().openGroupDialog({ mode: 'create', parentId: context.groupId ?? null });
+      return true;
+    },
+  ],
+  [
+    'conn.rename-group',
+    (context) => {
+      if (context.groupId === undefined) {
+        return false;
+      }
+      const group = useConnectionsStore.getState().groups.find((item) => item.id === context.groupId);
+      if (group === undefined) {
+        return false;
+      }
+      useUiStore.getState().openGroupDialog({ mode: 'rename', group });
+      return true;
+    },
+  ],
+  [
+    'conn.delete-group',
+    (context) => {
+      if (context.groupId === undefined) {
+        return false;
+      }
+      return requestDeleteGroup(context.groupId);
+    },
+  ],
+]);
+
+/**
+ * 动作是否已接线。
+ *
+ * @param actionId 动作标识
+ * @returns 已有处理器为 `true`
+ */
+export function isActionWired(actionId: string): boolean {
+  return HANDLERS.has(actionId);
+}
+
+/**
+ * 执行一条动作。
+ *
+ * @param actionId 动作标识
+ * @param context 调用目标；缺省按焦点补齐
+ * @returns 已执行返回 `true`；无处理器或目标缺失返回 `false`，由调用方决定是否提示
+ */
+export function invokeAction(actionId: string, context: ActionInvocationContext = {}): boolean {
+  const handler = HANDLERS.get(actionId);
+  if (handler === undefined) {
+    return false;
+  }
+  return handler(context);
+}

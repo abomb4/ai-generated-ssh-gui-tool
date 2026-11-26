@@ -1,43 +1,30 @@
 // 连接清单视图：分组树、搜索、右键菜单与新建入口。
-// Ref: TASK-0005 / DD-0001 4.3.5「连接清单」、5.1 API-007/API-050 至 API-053
+// Ref: TASK-0005 / DD-0001 4.3.5「连接清单」、5.1 API-007/API-050 至 API-053；TASK-0018 / FR-038
 //
-// 单击选中、双击编辑；发起会话属 S3，本切片不接。
+// 单击选中、双击打开会话；右键菜单由动作注册表生成，编辑器与对话框目标放在 `ui` 切片。
 
 import { useEffect, useMemo, useState } from 'react';
 import type { JSX, MouseEvent } from 'react';
 import { listen } from '@tauri-apps/api/event';
 
-import { describeError } from '../../ipc/errors';
-import {
-  connDelete,
-  connDuplicate,
-  groupCreate,
-  groupDelete,
-  groupRename,
-} from '../../ipc/gateway';
+import { buildConnectionContextModel, contextMenuEntries } from '../../actions/context';
+import { groupCreate, groupRename } from '../../ipc/gateway';
 import { t } from '../../locales';
 import { useConnectionsStore } from '../../stores/connections';
 import { useLayoutStore } from '../../stores/layout';
 import { useMenuStore } from '../menu/menu';
-import type { MenuEntry } from '../menu/menu';
 import { useToastStore } from '../../stores/toasts';
 import type { ConnectionView } from '../../types/generated/ConnectionView';
-import type { Group } from '../../types/generated/Group';
-import { confirmThen } from '../ui/confirm-window';
+import { useUiStore } from '../../stores/ui';
 import { ConnectionEditor } from './ConnectionEditor';
-import type { EditorTarget } from './ConnectionEditor';
 import { GroupNameDialog } from './GroupNameDialog';
 import { buildConnectionTree } from './tree';
 import type { GroupNode } from './tree';
 
 type MenuTarget =
   | { readonly kind: 'conn'; readonly row: ConnectionView }
-  | { readonly kind: 'group'; readonly group: Group }
+  | { readonly kind: 'group'; readonly groupId: string }
   | { readonly kind: 'root' };
-
-type GroupDialogState =
-  | { readonly mode: 'create'; readonly parentId: string | null }
-  | { readonly mode: 'rename'; readonly group: Group };
 
 export function ConnectionsPanel(): JSX.Element {
   const groups = useConnectionsStore((state) => state.groups);
@@ -53,8 +40,12 @@ export function ConnectionsPanel(): JSX.Element {
 
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set());
   const [selected, setSelected] = useState<string | null>(null);
-  const [editor, setEditor] = useState<EditorTarget | null>(null);
-  const [groupDialog, setGroupDialog] = useState<GroupDialogState | null>(null);
+  const editor = useUiStore((state) => state.connectionEditor);
+  const groupDialog = useUiStore((state) => state.groupDialog);
+  const openEditor = useUiStore((state) => state.openConnectionEditor);
+  const closeEditor = useUiStore((state) => state.closeConnectionEditor);
+  const openGroupDialog = useUiStore((state) => state.openGroupDialog);
+  const closeGroupDialog = useUiStore((state) => state.closeGroupDialog);
   const openContextMenu = useMenuStore((state) => state.openMenu);
 
   const searching = query.trim() !== '';
@@ -89,51 +80,6 @@ export function ConnectionsPanel(): JSX.Element {
     pushToast(message);
   };
 
-  const duplicate = async (row: ConnectionView): Promise<void> => {
-    try {
-      await connDuplicate(row.id);
-      await afterMutation(t('toast.duplicated'));
-    } catch (cause: unknown) {
-      pushToast(describeError(cause, t));
-    }
-  };
-
-  const removeConnection = (row: ConnectionView): void => {
-    void confirmThen(
-      {
-        title: t('dialog.delete.title'),
-        message: `${row.name}：${t('dialog.delete.message')}`,
-        confirmText: t('common.delete'),
-        cancelText: t('common.cancel'),
-      },
-      async () => {
-        await connDelete(row.id, true);
-        await afterMutation(t('toast.deleted'));
-      },
-      (cause: unknown) => {
-        pushToast(describeError(cause, t));
-      },
-    );
-  };
-
-  const removeGroup = (group: Group): void => {
-    void confirmThen(
-      {
-        title: t('dialog.deleteGroup.title'),
-        message: `${group.name}：${t('dialog.deleteGroup.message')}`,
-        confirmText: t('common.delete'),
-        cancelText: t('common.cancel'),
-      },
-      async () => {
-        await groupDelete(group.id);
-        await afterMutation(t('toast.deleted'));
-      },
-      (cause: unknown) => {
-        pushToast(describeError(cause, t));
-      },
-    );
-  };
-
   const submitGroupName = async (name: string): Promise<void> => {
     if (groupDialog === null) {
       return;
@@ -145,77 +91,23 @@ export function ConnectionsPanel(): JSX.Element {
       await groupRename(groupDialog.group.id, name);
       await afterMutation(t('toast.saved'));
     }
-    setGroupDialog(null);
+    closeGroupDialog();
   };
 
   const showMenu = (event: MouseEvent, target: MenuTarget): void => {
     event.preventDefault();
     event.stopPropagation();
-    const entries: MenuEntry[] = [];
     if (target.kind === 'conn') {
-      const row = target.row;
-      entries.push(
-        {
-          label: t('conn.menu.edit'),
-          onSelect: () => {
-            setEditor({ kind: 'edit', id: row.id });
-          },
-        },
-        {
-          label: t('conn.menu.duplicate'),
-          onSelect: () => {
-            void duplicate(row);
-          },
-        },
-        { separator: true },
-        {
-          label: t('conn.menu.delete'),
-          onSelect: () => {
-            removeConnection(row);
-          },
-        },
-      );
-    } else {
-      const group = target.kind === 'group' ? target.group : null;
-      const groupId = group === null ? null : group.id;
-      entries.push({
-        label: t('menu.newConn'),
-        onSelect: () => {
-          setEditor({ kind: 'new', groupId });
-        },
+      const model = buildConnectionContextModel('connection');
+      openContextMenu(event.clientX, event.clientY, contextMenuEntries(model), {
+        connectionId: target.row.id,
       });
-      if (group === null) {
-        entries.push({
-          label: t('menu.newGroup'),
-          onSelect: () => {
-            setGroupDialog({ mode: 'create', parentId: null });
-          },
-        });
-      } else {
-        entries.push(
-          {
-            label: t('group.menu.newSubgroup'),
-            onSelect: () => {
-              setGroupDialog({ mode: 'create', parentId: group.id });
-            },
-          },
-          {
-            label: t('group.menu.rename'),
-            onSelect: () => {
-              setGroupDialog({ mode: 'rename', group });
-            },
-          },
-          { separator: true },
-          {
-            label: t('group.menu.delete'),
-            onSelect: () => {
-              removeGroup(group);
-            },
-          },
-        );
-      }
+      return;
     }
-    openContextMenu(event.clientX, event.clientY, entries);
+    const kind = target.kind === 'group' ? 'group' : 'root';
+    const model = buildConnectionContextModel(kind);
+    const context = target.kind === 'group' ? { groupId: target.groupId } : {};
+    openContextMenu(event.clientX, event.clientY, contextMenuEntries(model), context);
   };
 
   const renderConnection = (row: ConnectionView, depth: number): JSX.Element => (
@@ -258,7 +150,7 @@ export function ConnectionsPanel(): JSX.Element {
             toggle(node.group.id);
           }}
           onContextMenu={(event) => {
-            showMenu(event, { kind: 'group', group: node.group });
+            showMenu(event, { kind: 'group', groupId: node.group.id });
           }}
         >
           <span className={closed ? 'caret closed' : 'caret'}>▾</span>
@@ -293,7 +185,7 @@ export function ConnectionsPanel(): JSX.Element {
             className="icon-btn"
             title={t('connections.new')}
             onClick={() => {
-              setEditor({ kind: 'new', groupId: null });
+              openEditor({ kind: 'new', groupId: null });
             }}
           >
             ＋
@@ -325,7 +217,7 @@ export function ConnectionsPanel(): JSX.Element {
               type="button"
               className="btn btn-primary"
               onClick={() => {
-                setEditor({ kind: 'new', groupId: null });
+                openEditor({ kind: 'new', groupId: null });
               }}
             >
               {t('connections.new')}
@@ -345,7 +237,7 @@ export function ConnectionsPanel(): JSX.Element {
             type="button"
             className="tree-new"
             onClick={() => {
-              setGroupDialog({ mode: 'create', parentId: null });
+              openGroupDialog({ mode: 'create', parentId: null });
             }}
           >
             ＋ {t('connections.newGroup')}
@@ -360,7 +252,7 @@ export function ConnectionsPanel(): JSX.Element {
           type="button"
           className="btn btn-primary"
           onClick={() => {
-            setEditor({ kind: 'new', groupId: null });
+            openEditor({ kind: 'new', groupId: null });
           }}
         >
           {t('connections.new')}
@@ -369,7 +261,7 @@ export function ConnectionsPanel(): JSX.Element {
           type="button"
           className="btn"
           onClick={() => {
-            setGroupDialog({ mode: 'create', parentId: null });
+            openGroupDialog({ mode: 'create', parentId: null });
           }}
         >
           {t('connections.newGroup')}
@@ -381,11 +273,11 @@ export function ConnectionsPanel(): JSX.Element {
           target={editor}
           groups={groups}
           onClose={() => {
-            setEditor(null);
+            closeEditor();
           }}
           onSaved={(message) => {
             const created = editor.kind === 'new';
-            setEditor(null);
+            closeEditor();
             void refresh().then(() => {
               pushToast(message);
             });
@@ -405,7 +297,7 @@ export function ConnectionsPanel(): JSX.Element {
           }
           initial={groupDialog.mode === 'rename' ? groupDialog.group.name : ''}
           onCancel={() => {
-            setGroupDialog(null);
+            closeGroupDialog();
           }}
           onSubmit={submitGroupName}
         />

@@ -1,13 +1,15 @@
 // 终端视图：通道消费、输入、尺寸、查找与断线提示。
 // Ref: TASK-0006 / FR-014、FR-015、FR-018、FR-033、FR-046、DD-0001 4.3.3
-// Ref: TASK-0016 / FR-043
+// Ref: TASK-0016 / FR-043；TASK-0018 / FR-034、FR-038
 //
 // 一个标签只创建一次 xterm；重连在同一个实例上换会话，历史输出因此保留（FR-015）。
+// 对外的动作入口登记到 `controllers.ts`，菜单栏与右键菜单据此执行终端类动作。
 
 import { Channel } from '@tauri-apps/api/core';
 import { useEffect, useRef, useState } from 'react';
 import type { JSX } from 'react';
 
+import { buildTerminalContextModel, contextMenuEntries } from '../../actions/context';
 import { describeError } from '../../ipc/errors';
 import {
   sessionClose,
@@ -29,6 +31,7 @@ import { createTerminal } from './instance';
 import type { TerminalBundle } from './instance';
 import { isMiddleClick, shouldCopySelection } from './keys';
 import { buildSearchOptions, isFindChord, readFindColors } from './search';
+import { registerTerminalController } from './controllers';
 import { useMenuStore } from '../menu/menu';
 
 /** 尺寸去抖间隔。 */
@@ -371,6 +374,31 @@ export function TerminalView({
       });
   };
 
+  // 动作层通过登记表执行复制、粘贴、全选、清屏与查找；控制器只读 ref 与 setState
+  useEffect(() => {
+    return registerTerminalController(tabKey, {
+      copySelection: copySelection,
+      paste: pasteClipboard,
+      selectAll: () => {
+        bundleRef.current?.terminal.selectAll();
+      },
+      clear: () => {
+        bundleRef.current?.terminal.clear();
+      },
+      openFind: () => {
+        setFindOpen(true);
+        setFindFocusTick((tick) => tick + 1);
+      },
+      hasSelection: () => {
+        const terminal = bundleRef.current?.terminal;
+        if (terminal === undefined) {
+          return false;
+        }
+        return terminal.getSelection() !== '';
+      },
+    });
+  }, [tabKey]);
+
   const disconnected = phase === 'failed' || phase === 'closed';
   const ready = phase === 'ready';
 
@@ -415,22 +443,8 @@ export function TerminalView({
         ref={hostRef}
         onContextMenu={(event) => {
           event.preventDefault();
-          openMenu(event.clientX, event.clientY, [
-            { label: t('term.menu.copy'), onSelect: copySelection },
-            { label: t('term.menu.paste'), onSelect: pasteClipboard },
-            {
-              label: t('term.menu.selectAll'),
-              onSelect: () => {
-                bundleRef.current?.terminal.selectAll();
-              },
-            },
-            {
-              label: t('term.menu.clear'),
-              onSelect: () => {
-                bundleRef.current?.terminal.clear();
-              },
-            },
-          ]);
+          const model = buildTerminalContextModel();
+          openMenu(event.clientX, event.clientY, contextMenuEntries(model), { tabKey: tabKey });
         }}
         onMouseDown={(event) => {
           if (!isMiddleClick(event)) {

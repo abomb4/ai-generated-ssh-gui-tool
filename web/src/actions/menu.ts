@@ -4,6 +4,7 @@
 // 模型只描述结构与状态，不渲染、不执行动作；菜单栏与右键菜单在 PU-016 消费它。
 // 直接条目排在二级子菜单之前，子菜单按在注册表中首次出现的顺序排列。
 
+import { isActionWired } from './invoke';
 import { ACTION_DESCRIPTORS, MENU_ORDER, defaultCombosFor } from './registry';
 import type { ActionDescriptor, MenuId, PlatformId, SubmenuId } from './registry';
 
@@ -17,6 +18,8 @@ export interface MenuActionModel {
   readonly combos: readonly string[];
   /** 当前状态下是否可用；不可用置灰但不隐藏 */
   readonly enabled: boolean;
+  /** 启用且已接线；渲染层据此置灰 */
+  readonly available: boolean;
   /** 勾选态；`null` 表示没有勾选语义 */
   readonly checked: boolean | null;
 }
@@ -66,11 +69,13 @@ export function submenuTitleKey(submenu: SubmenuId): string {
 
 /** 把一条动作声明折算成菜单条目。 */
 function toMenuItem(descriptor: ActionDescriptor, platform: PlatformId): MenuActionModel {
+  const enabled = descriptor.enabledWhen === null ? true : descriptor.enabledWhen();
   return {
     actionId: descriptor.id,
     titleKey: descriptor.titleKey,
     combos: defaultCombosFor(descriptor, platform),
-    enabled: descriptor.enabledWhen === null ? true : descriptor.enabledWhen(),
+    enabled,
+    available: enabled && isActionWired(descriptor.id),
     checked: descriptor.checkedWhen === null ? null : descriptor.checkedWhen(),
   };
 }
@@ -112,4 +117,28 @@ function buildMenu(menu: MenuId, platform: PlatformId): MenuModel {
 /** 按固定顺序构建六个菜单；状态在调用时读取一次。 */
 export function buildMenuModel(platform: PlatformId = currentPlatform()): readonly MenuModel[] {
   return MENU_ORDER.map((menu) => buildMenu(menu, platform));
+}
+
+/** macOS 上修饰键的显示符号；存储形式不变，只影响显示。 */
+const MACOS_MODIFIER_SYMBOLS: Readonly<Record<string, string>> = {
+  Ctrl: '⌃',
+  Alt: '⌥',
+  Shift: '⇧',
+  Meta: '⌘',
+};
+
+/**
+ * 把规范组合键折成当前平台上的显示形式。
+ *
+ * @param combo 规范形式，如 `Ctrl+Shift+W`
+ * @param platform 目标平台；缺省取当前平台
+ * @returns 显示形式；macOS 用符号，其余平台原样返回
+ */
+export function formatCombo(combo: string, platform: PlatformId = currentPlatform()): string {
+  if (platform !== 'macos') {
+    return combo;
+  }
+  const parts = combo.split('+');
+  const symbols = parts.map((part) => MACOS_MODIFIER_SYMBOLS[part] ?? part);
+  return symbols.join('');
 }

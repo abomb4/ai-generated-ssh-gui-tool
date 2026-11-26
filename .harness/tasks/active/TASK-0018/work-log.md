@@ -1,0 +1,26 @@
+---
+template_version: 1.0
+task_id: TASK-0018
+created: 2026-11-26
+---
+
+# 工作日志：S6 动作面：菜单栏渲染与四类右键菜单同源（FR-034、FR-038）
+
+## 1 记录格式
+
+```
+- [YYYY-MM-DD HH:MM] [阶段] [角色/模型] 动作：...；结果：...；下一步：...
+```
+
+## 2 日志
+
+- [2026-11-26 19:50] [S3] [code-generator-js-ts] 动作：跑 `tsc --noEmit`、`eslint .`、`vitest run` 与 `vite build` + `check-size`；结果：0 error，19 个测试文件 213 条用例全绿，首屏 102.3KB gzip（预算 500KB）；下一步：新会话做 S4 评审
+- [2026-11-26 19:45] [S3] [code-generator-js-ts] 动作：完成菜单栏与四类右键同源接线；结果：`registry.ts` 增 `contexts` 与校验并把「退出」排到文件菜单末尾，新增 `actions/context.ts`、`actions/invoke.ts`、`stores/ui.ts`、`shell/terminal/controllers.ts`，`MenuBar` 渲染二级浮层与键位提示，标签、连接、终端右键改走同源模型，删除被取代的 20 条旧文案键；下一步：补单元用例
+- [2026-11-26 19:35] [S3] [code-generator-js-ts] 动作：核对 `standards/js-ts.md` 硬约束；结果：无 `any`、无悬空 Promise、监听器与登记表成对释放、对外只读类型，登记表与本地序号封装在模块内部；下一步：实现右键模型与分发
+- [2026-11-26 19:30] [S0] [task-coordinator] 动作：接手 PU-016，新建任务卡、交接摘要与日志并登记索引与实现计划；结果：任务目录就绪，PU-016 置进行中；下一步：实现 `actions/context.ts` 四类右键模型与注册表右键归属
+
+## 3 模板变更记录
+
+| 模板版本 | 日期 | 变更内容 |
+| --- | --- | --- |
+| 1.0 | 2026-11-18 | 初版：日志倒序（新在前）、模板版本溯源 |

@@ -9,6 +9,7 @@
 
 import { collectGroups, findGroup } from '../shell/layout/tree';
 import type { GroupNode } from '../shell/layout/tree';
+import { hasSelectionInFocus } from '../shell/terminal/controllers';
 import { hasMessage } from '../locales';
 import { useLayoutStore } from '../stores/layout';
 import { usePrefsStore } from '../stores/prefs';
@@ -40,6 +41,9 @@ export type MenuId = 'file' | 'edit' | 'view' | 'session' | 'window' | 'help';
 /** 二级子菜单标识。 */
 export type SubmenuId = 'tabs' | 'panels' | 'toolbar' | 'theme' | 'zoom' | 'split' | 'encoding' | 'transfer';
 
+/** 右键菜单的目标类型；首版只有这四类，面板页签与工具栏随后续切片加入。 */
+export type ContextTarget = 'tab' | 'split' | 'connection' | 'terminal';
+
 /** 组合键按平台注入时使用的平台分组。 */
 export type PlatformId = 'windows' | 'macos' | 'linux';
 
@@ -62,6 +66,8 @@ export interface ActionDescriptor {
   readonly titleKey: string;
   /** 菜单位置；`null` 表示只在右键菜单或命令面板出现 */
   readonly menu: ActionMenuPlacement | null;
+  /** 出现在哪些右键菜单里；空数组表示只在菜单栏或命令面板出现 */
+  readonly contexts: readonly ContextTarget[];
   /** 作用域 */
   readonly scope: ActionScope;
   /** 出厂键位；与 `platformCombos` 二选一 */
@@ -80,6 +86,7 @@ interface ActionInput {
   readonly domain: ActionDomain;
   readonly scope: ActionScope;
   readonly menu: ActionMenuPlacement | null;
+  readonly contexts?: readonly ContextTarget[];
   readonly defaultCombos?: readonly string[];
   readonly platformCombos?: PlatformCombos;
   readonly enabledWhen?: () => boolean;
@@ -119,6 +126,7 @@ function action(input: ActionInput): ActionDescriptor {
     domain: input.domain,
     titleKey: `action.${input.id}`,
     menu: input.menu,
+    contexts: input.contexts ?? [],
     scope: input.scope,
     defaultCombos: input.defaultCombos ?? [],
     platformCombos: input.platformCombos ?? null,
@@ -232,8 +240,7 @@ export function defaultCombosFor(descriptor: ActionDescriptor, platform: Platfor
 
 /** 动作清单，顺序即菜单内的默认顺序。 */
 export const ACTION_DESCRIPTORS: readonly ActionDescriptor[] = Object.freeze([
-  // 应用
-  action({ id: 'app.quit', domain: 'app', scope: 'global', menu: inMenu('file') }),
+  // 应用；退出放在文件菜单末尾（声明顺序即菜单顺序），因此先声明其余应用动作
   action({ id: 'app.export-diagnostics', domain: 'app', scope: 'global', menu: inMenu('help') }),
   action({
     id: 'app.command-palette',
@@ -261,6 +268,7 @@ export const ACTION_DESCRIPTORS: readonly ActionDescriptor[] = Object.freeze([
     domain: 'win',
     scope: 'window',
     menu: null,
+    contexts: ['tab'],
     enabledWhen: hasActiveTab,
   }),
 
@@ -277,6 +285,7 @@ export const ACTION_DESCRIPTORS: readonly ActionDescriptor[] = Object.freeze([
     domain: 'session',
     scope: 'window',
     menu: inMenu('session'),
+    contexts: ['tab'],
     defaultCombos: ['Ctrl+Shift+W'],
     enabledWhen: hasActiveTab,
   }),
@@ -285,6 +294,7 @@ export const ACTION_DESCRIPTORS: readonly ActionDescriptor[] = Object.freeze([
     domain: 'session',
     scope: 'window',
     menu: null,
+    contexts: ['tab'],
     enabledWhen: () => focusTabCount() > 1,
   }),
   action({
@@ -308,6 +318,7 @@ export const ACTION_DESCRIPTORS: readonly ActionDescriptor[] = Object.freeze([
     domain: 'session',
     scope: 'window',
     menu: null,
+    contexts: ['tab'],
     enabledWhen: hasActiveTab,
   }),
   action({
@@ -315,6 +326,7 @@ export const ACTION_DESCRIPTORS: readonly ActionDescriptor[] = Object.freeze([
     domain: 'session',
     scope: 'window',
     menu: inMenu('session'),
+    contexts: ['tab'],
     defaultCombos: ['Ctrl+Shift+R'],
     enabledWhen: focusSessionReconnectable,
   }),
@@ -335,12 +347,21 @@ export const ACTION_DESCRIPTORS: readonly ActionDescriptor[] = Object.freeze([
   }),
 
   // 终端
-  action({ id: 'term.copy', domain: 'term', scope: 'terminal', menu: inMenu('edit'), defaultCombos: ['Ctrl+C'] }),
+  action({
+    id: 'term.copy',
+    domain: 'term',
+    scope: 'terminal',
+    menu: inMenu('edit'),
+    contexts: ['terminal'],
+    defaultCombos: ['Ctrl+C'],
+    enabledWhen: hasSelectionInFocus,
+  }),
   action({
     id: 'term.paste',
     domain: 'term',
     scope: 'terminal',
     menu: inMenu('edit'),
+    contexts: ['terminal'],
     defaultCombos: ['Ctrl+Shift+V'],
     enabledWhen: focusSessionReady,
   }),
@@ -365,6 +386,7 @@ export const ACTION_DESCRIPTORS: readonly ActionDescriptor[] = Object.freeze([
     domain: 'term',
     scope: 'terminal',
     menu: inMenu('edit'),
+    contexts: ['terminal'],
     enabledWhen: focusSessionReady,
   }),
 
@@ -450,6 +472,7 @@ export const ACTION_DESCRIPTORS: readonly ActionDescriptor[] = Object.freeze([
     domain: 'split',
     scope: 'window',
     menu: inMenu('view', 'split'),
+    contexts: ['split'],
     enabledWhen: hasActiveTab,
   }),
   action({
@@ -457,6 +480,7 @@ export const ACTION_DESCRIPTORS: readonly ActionDescriptor[] = Object.freeze([
     domain: 'split',
     scope: 'window',
     menu: inMenu('view', 'split'),
+    contexts: ['split'],
     defaultCombos: ['Ctrl+Shift+Backslash'],
     enabledWhen: hasActiveTab,
   }),
@@ -465,6 +489,7 @@ export const ACTION_DESCRIPTORS: readonly ActionDescriptor[] = Object.freeze([
     domain: 'split',
     scope: 'window',
     menu: inMenu('view', 'split'),
+    contexts: ['split'],
     enabledWhen: hasActiveTab,
   }),
   action({
@@ -472,6 +497,7 @@ export const ACTION_DESCRIPTORS: readonly ActionDescriptor[] = Object.freeze([
     domain: 'split',
     scope: 'window',
     menu: inMenu('view', 'split'),
+    contexts: ['split'],
     defaultCombos: ['Ctrl+Shift+Minus'],
     enabledWhen: hasActiveTab,
   }),
@@ -480,6 +506,7 @@ export const ACTION_DESCRIPTORS: readonly ActionDescriptor[] = Object.freeze([
     domain: 'split',
     scope: 'window',
     menu: inMenu('view', 'split'),
+    contexts: ['split'],
     defaultCombos: ['Ctrl+Shift+X'],
     enabledWhen: () => splitCount() > 1,
   }),
@@ -522,13 +549,13 @@ export const ACTION_DESCRIPTORS: readonly ActionDescriptor[] = Object.freeze([
     menu: inMenu('file'),
     defaultCombos: ['Ctrl+Shift+Q'],
   }),
-  action({ id: 'conn.edit', domain: 'conn', scope: 'global', menu: null }),
-  action({ id: 'conn.duplicate', domain: 'conn', scope: 'global', menu: null }),
-  action({ id: 'conn.delete', domain: 'conn', scope: 'global', menu: null }),
-  action({ id: 'conn.move-to-group', domain: 'conn', scope: 'global', menu: null }),
-  action({ id: 'conn.new-group', domain: 'conn', scope: 'global', menu: null }),
-  action({ id: 'conn.rename-group', domain: 'conn', scope: 'global', menu: null }),
-  action({ id: 'conn.delete-group', domain: 'conn', scope: 'global', menu: null }),
+  action({ id: 'conn.edit', domain: 'conn', scope: 'global', menu: null, contexts: ['connection'] }),
+  action({ id: 'conn.duplicate', domain: 'conn', scope: 'global', menu: null, contexts: ['connection'] }),
+  action({ id: 'conn.delete', domain: 'conn', scope: 'global', menu: null, contexts: ['connection'] }),
+  action({ id: 'conn.move-to-group', domain: 'conn', scope: 'global', menu: null, contexts: ['connection'] }),
+  action({ id: 'conn.new-group', domain: 'conn', scope: 'global', menu: null, contexts: ['connection'] }),
+  action({ id: 'conn.rename-group', domain: 'conn', scope: 'global', menu: null, contexts: ['connection'] }),
+  action({ id: 'conn.delete-group', domain: 'conn', scope: 'global', menu: null, contexts: ['connection'] }),
 
   // 文件传输
   action({ id: 'sftp.upload', domain: 'sftp', scope: 'panel', menu: inMenu('file', 'transfer') }),
@@ -562,6 +589,9 @@ export const ACTION_DESCRIPTORS: readonly ActionDescriptor[] = Object.freeze([
   // 帮助
   action({ id: 'help.keys', domain: 'help', scope: 'global', menu: inMenu('help') }),
   action({ id: 'help.about', domain: 'help', scope: 'global', menu: inMenu('help') }),
+
+  // 应用（续）：退出排在文件菜单末尾，见 `DD-0001` 4.3.4 映射表备注
+  action({ id: 'app.quit', domain: 'app', scope: 'global', menu: inMenu('file') }),
 ]);
 
 /** 组合键中是否为裸 `Ctrl` 组合：只有 `Ctrl` 而无其它修饰键。 */
@@ -636,6 +666,14 @@ export function validateRegistry(
     const prefix = descriptor.id.split('.')[0] ?? '';
     if (prefix !== descriptor.domain) {
       problems.add(`动作域与标识前缀不一致：${descriptor.id}`);
+    }
+
+    const seenContexts = new Set<ContextTarget>();
+    for (const target of descriptor.contexts) {
+      if (seenContexts.has(target)) {
+        problems.add(`右键归属重复：${descriptor.id} ${target}`);
+      }
+      seenContexts.add(target);
     }
 
     if (descriptor.menu !== null) {

@@ -1,8 +1,8 @@
 // 全局右键菜单宿主：整个应用只挂一处。
-// Ref: TASK-0007 / FR-012
+// Ref: TASK-0007 / FR-012；TASK-0018 / FR-038
 //
 // 统一关闭时机：窗外按下、其它位置再次右键、Esc、窗口失焦、滚动与窗口尺寸变化。
-// 菜单只渲染一份，因此不同区域的菜单不可能同时存在。
+// 菜单只渲染一份，因此不同区域的菜单不可能同时存在；点选只交出动作，由分发层执行。
 
 import { useEffect, useRef } from 'react';
 import type { JSX } from 'react';
@@ -35,6 +35,7 @@ function clampPosition(menu: ContextMenuModel): { left: number; top: number } {
 export function ContextMenu(): JSX.Element | null {
   const menu = useMenuStore((state) => state.menu);
   const closeMenu = useMenuStore((state) => state.closeMenu);
+  const selectEntry = useMenuStore((state) => state.selectEntry);
   const rootRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -83,19 +84,23 @@ export function ContextMenu(): JSX.Element | null {
         if ('separator' in entry) {
           return <div key={`sep-${index}`} className="ctx-sep" />;
         }
+        const checkable = entry.checked === true || entry.checked === false;
+        const checked = entry.checked === true;
         return (
           <button
-            key={`item-${index}-${entry.label}`}
+            key={`item-${index}-${entry.actionId}`}
             type="button"
-            role="menuitem"
+            role={checkable ? 'menuitemcheckbox' : 'menuitem'}
+            aria-checked={checkable ? checked : undefined}
             className="ctx-item"
             disabled={entry.disabled === true}
             onClick={() => {
-              closeMenu();
-              entry.onSelect();
+              selectEntry(entry);
             }}
           >
-            {entry.label}
+            <span className="ctx-check">{checked ? '✓' : ''}</span>
+            <span className="ctx-label">{entry.label}</span>
+            <span className="ctx-hint">{entry.hint ?? ''}</span>
           </button>
         );
       })}

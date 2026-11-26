@@ -1,19 +1,20 @@
 // 分屏标签条：切换、关闭、复制、重命名、拖拽排序与右键菜单。
-// Ref: TASK-0007 / FR-012、FR-013、FR-015、DD-0001 4.3.2「标签条细节」「标签右键菜单」
+// Ref: TASK-0007 / FR-012、FR-013、FR-015；TASK-0018 / FR-034、FR-038
 //
-// 右键菜单走全局 `menu/menu.ts`；关闭非空分屏先弹确认。横向装不下时滚轮横移。
+// 标签右键与分屏右键都走动作注册表生成的菜单模型；关闭非空分屏先弹确认。
+// 横向装不下时滚轮横移。
 
-import { useRef, useState } from 'react';
+import { useRef } from 'react';
 import type { DragEvent, JSX, MouseEvent, WheelEvent } from 'react';
 
+import { buildSplitContextModel, buildTabContextModel, contextMenuEntries } from '../../actions/context';
 import { t } from '../../locales';
-import { tabLabel, useSessionsStore } from '../../stores/sessions';
+import { tabLabel } from '../../stores/sessions';
 import type { SessionTab } from '../../stores/sessions';
 import { useLayoutStore } from '../../stores/layout';
-import type { SplitSide } from '../../stores/layout';
+import { useUiStore } from '../../stores/ui';
 import { shouldConfirmGroupClose } from '../close-guard';
 import { useMenuStore } from '../menu/menu';
-import type { MenuEntry } from '../menu/menu';
 import { openConfirm } from '../ui/confirm-window';
 import { insertionIndex, TAB_DRAG_TYPE } from './drop';
 
@@ -25,14 +26,6 @@ const WHEEL_LINE_HEIGHT = 16;
 
 /** `WheelEvent.deltaMode` 的行模式取值，此时 deltaY 的单位是行而不是像素。 */
 const WHEEL_DELTA_MODE_LINE = 1;
-
-/** 右键菜单里的切分项，出现顺序固定。 */
-const SPLIT_ITEMS: ReadonlyArray<{ readonly side: SplitSide; readonly key: string }> = [
-  { side: 'left', key: 'split.menu.left' },
-  { side: 'right', key: 'split.menu.right' },
-  { side: 'up', key: 'split.menu.up' },
-  { side: 'down', key: 'split.menu.down' },
-];
 
 interface TabStripProps {
   readonly groupId: string;
@@ -61,16 +54,14 @@ export function TabStrip({
   const activateTab = useLayoutStore((state) => state.activateTab);
   const closeTab = useLayoutStore((state) => state.closeTab);
   const closeGroup = useLayoutStore((state) => state.closeGroup);
-  const closeOtherTabs = useLayoutStore((state) => state.closeOtherTabs);
-  const splitWithCopy = useLayoutStore((state) => state.splitWithCopy);
   const renameTab = useLayoutStore((state) => state.renameTab);
   const dropTab = useLayoutStore((state) => state.dropTab);
   const openTab = useLayoutStore((state) => state.openTab);
-  const reconnect = useSessionsStore((state) => state.reconnect);
+  const editingKey = useUiStore((state) => state.renamingTabKey);
+  const endRenameTab = useUiStore((state) => state.endRenameTab);
   const openMenu = useMenuStore((state) => state.openMenu);
 
   const stripRef = useRef<HTMLDivElement | null>(null);
-  const [editingKey, setEditingKey] = useState<string | null>(null);
 
   const tabMidpoints = (): number[] => {
     const strip = stripRef.current;
@@ -140,53 +131,26 @@ export function TabStrip({
     event.preventDefault();
     event.stopPropagation();
     activateTab(groupId, tab.key);
-    const entries: MenuEntry[] = [
-      {
-        label: t('session.menu.reconnect'),
-        disabled: !canReconnect(tab),
-        onSelect: () => {
-          reconnect(tab.key);
-        },
-      },
-      {
-        label: t('session.menu.duplicate'),
-        onSelect: () => {
-          duplicateTab(tab);
-        },
-      },
-      {
-        label: t('session.menu.rename'),
-        onSelect: () => {
-          setEditingKey(tab.key);
-        },
-      },
-      { separator: true },
-    ];
-    for (const item of SPLIT_ITEMS) {
-      entries.push({
-        label: t(item.key),
-        onSelect: () => {
-          splitWithCopy(item.side);
-        },
-      });
-    }
-    entries.push(
-      { separator: true },
-      {
-        label: t('session.menu.close'),
-        onSelect: () => {
-          closeTab(tab.key);
-        },
-      },
-      {
-        label: t('session.menu.closeOthers'),
-        disabled: tabs.length <= 1,
-        onSelect: () => {
-          closeOtherTabs(groupId, tab.key);
-        },
-      },
-    );
-    openMenu(event.clientX, event.clientY, entries);
+    const model = buildTabContextModel({
+      hasActiveTab: true,
+      reconnectable: canReconnect(tab),
+      otherTabs: tabs.length > 1,
+      canCloseGroup: canCloseGroup,
+    });
+    openMenu(event.clientX, event.clientY, contextMenuEntries(model), {
+      tabKey: tab.key,
+      groupId: groupId,
+    });
+  };
+
+  const showSplitMenu = (event: MouseEvent): void => {
+    event.preventDefault();
+    event.stopPropagation();
+    const model = buildSplitContextModel({
+      hasActiveTab: activeKey !== null,
+      canCloseGroup: canCloseGroup,
+    });
+    openMenu(event.clientX, event.clientY, contextMenuEntries(model), { groupId: groupId });
   };
 
   const submitRename = (tabKey: string, value: string): void => {
@@ -194,7 +158,7 @@ export function TabStrip({
     if (title !== '') {
       renameTab(tabKey, title);
     }
-    setEditingKey(null);
+    endRenameTab();
   };
 
   return (
@@ -209,6 +173,7 @@ export function TabStrip({
           event.dataTransfer.dropEffect = 'move';
         }}
         onDrop={handleDrop}
+        onContextMenu={showSplitMenu}
       >
         {tabs.map((tab) => {
           const active = tab.key === activeKey;
@@ -274,7 +239,7 @@ export function TabStrip({
                       submitRename(tab.key, event.currentTarget.value);
                     }
                     if (event.key === 'Escape') {
-                      setEditingKey(null);
+                      endRenameTab();
                     }
                   }}
                 />

@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import { usePrefsStore } from '../stores/prefs';
 import type { ThemeMode } from '../types/generated/ThemeMode';
-import { buildMenuModel, currentPlatform } from './menu';
+import { buildMenuModel, currentPlatform, formatCombo } from './menu';
 import type { MenuActionModel, MenuModel } from './menu';
 
 /** 收集模型里的全部动作条目。 */
@@ -110,10 +110,34 @@ describe('buildMenuModel', () => {
     const models = buildMenuModel('windows');
     expect(findItem(models, 'app.command-palette')?.combos).toEqual(['F1', 'Ctrl+Shift+A']);
   });
+
+  it('shouldPlaceQuitAtEndOfFileMenu', () => {
+    const models = buildMenuModel('windows');
+    const file = models.find((model) => model.menu === 'file');
+    const direct = file?.direct ?? [];
+    expect(direct[direct.length - 1]?.actionId).toBe('app.quit');
+  });
+
+  it('shouldMarkUnwiredActionUnavailable', () => {
+    const models = buildMenuModel('windows');
+    expect(findItem(models, 'help.about')?.available).toBe(false);
+    expect(findItem(models, 'app.quit')?.available).toBe(true);
+  });
 });
 
 describe('currentPlatform', () => {
   it('shouldReturnKnownPlatformWhenBrowserInfoAbsent', () => {
     expect(['windows', 'macos', 'linux']).toContain(currentPlatform());
+  });
+});
+
+describe('formatCombo', () => {
+  it('shouldKeepCanonicalFormOnWindows', () => {
+    expect(formatCombo('Ctrl+Shift+W', 'windows')).toBe('Ctrl+Shift+W');
+  });
+
+  it('shouldUseSymbolsOnMacos', () => {
+    expect(formatCombo('Meta+W', 'macos')).toBe('⌘W');
+    expect(formatCombo('Ctrl+Alt+1', 'macos')).toBe('⌃⌥1');
   });
 });
