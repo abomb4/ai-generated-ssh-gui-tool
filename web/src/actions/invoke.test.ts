@@ -48,4 +48,12 @@ describe('invokeAction', () => {
   it('shouldRejectTerminalActionWhenNoTerminalIsMounted', () => {
     expect(invokeAction('term.copy', { tabKey: 'missing' })).toBe(false);
   });
+
+  it('shouldNotThrowWhenWindowApiIsUnavailable', () => {
+    expect(invokeAction('app.quit')).toBe(true);
+  });
+
+  it('shouldNotThrowWhenClosingWindowFromMenu', () => {
+    expect(invokeAction('win.close-window')).toBe(true);
+  });
 });

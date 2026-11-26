@@ -96,6 +96,7 @@ related_tasks: ["TASK-0017"]
 | 日期 | 变更 | 作者 |
 | --- | --- | --- |
 | 2026-11-26 | 初始建任务，承接 PU-016（基于模板 v1.1） | task-coordinator |
+| 2026-11-26 | 补窗口 `close` 权限，修「退出」无效（OWNER 试用反馈） | code-generator-js-ts |
 
 ## 10 模板变更记录
 

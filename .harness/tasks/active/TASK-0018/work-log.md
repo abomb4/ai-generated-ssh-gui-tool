@@ -14,6 +14,8 @@ created: 2026-11-26
 
 ## 2 日志
 
+- [2026-11-26 20:35] [S3] [code-generator-js-ts] 动作：OWNER 试用反馈「文件 → 退出」点击无反应；结果：定位为 `crates/app/capabilities/default.json` 缺 `core:window:allow-close`，`getCurrentWindow().close()` 被 ACL 拒绝且 Promise 被静默丢弃；修复为补该权限、失败转提示，并补「CLI 不可用时不抛异常」用例；重跑 tsc、eslint、215 条用例全绿；下一步：重启桌面端复验，进入 S4 评审
+- [2026-11-26 20:20] [S3] [task-coordinator] 动作：向 OWNER 说明快捷键与置灰项的交付范围；结果：OWNER 确认分屏、复制粘贴可用，仅「退出」异常，其余置灰属预期；下一步：按缺陷修「退出」
 - [2026-11-26 19:50] [S3] [code-generator-js-ts] 动作：跑 `tsc --noEmit`、`eslint .`、`vitest run` 与 `vite build` + `check-size`；结果：0 error，19 个测试文件 213 条用例全绿，首屏 102.3KB gzip（预算 500KB）；下一步：新会话做 S4 评审
 - [2026-11-26 19:45] [S3] [code-generator-js-ts] 动作：完成菜单栏与四类右键同源接线；结果：`registry.ts` 增 `contexts` 与校验并把「退出」排到文件菜单末尾，新增 `actions/context.ts`、`actions/invoke.ts`、`stores/ui.ts`、`shell/terminal/controllers.ts`，`MenuBar` 渲染二级浮层与键位提示，标签、连接、终端右键改走同源模型，删除被取代的 20 条旧文案键；下一步：补单元用例
 - [2026-11-26 19:35] [S3] [code-generator-js-ts] 动作：核对 `standards/js-ts.md` 硬约束；结果：无 `any`、无悬空 Promise、监听器与登记表成对释放、对外只读类型，登记表与本地序号封装在模块内部；下一步：实现右键模型与分发

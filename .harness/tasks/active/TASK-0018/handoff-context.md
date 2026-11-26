@@ -25,7 +25,8 @@ next_action: "新开会话按 handoff-context 的评审提示词做 S4 评审，
 - `MenuBar.tsx`：六个一级菜单、二级浮层悬停展开、键位提示、勾选态与置灰。
 - `TabStrip.tsx`、`ConnectionsPanel.tsx`、`TerminalView.tsx`：三处右键改走同源模型，不再各写回调与文案。
 - 文案：删除被 `action.*` 取代的旧键（`session.menu.*`、`split.menu.*`、`term.menu.*`、`conn.menu.*`、`group.menu.*`、`menu.newConn`、`menu.newGroup`）。
-- 验证：`tsc --noEmit`、`eslint .` 0 error；前端 213 条用例全绿；首屏 102.3KB gzip。
+- 缺陷修复（OWNER 试用反馈）：文件菜单「退出」无效，因 `capabilities/default.json` 缺 `core:window:allow-close`；已补权限并把关闭失败转成提示，`gen/schemas/capabilities.json` 随 `cargo check` 再生。
+- 验证：`tsc --noEmit`、`eslint .` 0 error；前端 215 条用例全绿；首屏 102.3KB gzip；`cargo check -p lithterm-app -j 1` 通过。
 
 ## 3 当前卡点
 
@@ -90,6 +91,7 @@ next_action: "新开会话按 handoff-context 的评审提示词做 S4 评审，
 - 连接清单右键不再提供「新建连接」（按 4.3.4 动作表），入口为文件菜单与面板头部按钮。
 - 分屏右键挂在标签条空白区，设计未指明触发位置。
 - 终端粘贴仍为单行直写，多行确认随 PU-007。
+- 「退出」修复依赖窗口 `close` 权限，评测时需重启桌面端（`pnpm tauri dev` 会重新编译宿主层）。
 产出：.harness/tasks/active/TASK-0018/review.md（复评在原文追加复核记录）。
 ```
 

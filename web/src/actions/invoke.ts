@@ -63,9 +63,16 @@ function resolveController(context: ActionInvocationContext): TerminalController
   return focused === null ? null : focused.controller;
 }
 
-/** 关闭当前窗口；关闭确认由窗口关闭守卫统一处理。 */
+/** 关闭当前窗口；关闭确认由窗口关闭守卫统一处理，失败时提示而不是静默。 */
 function closeWindow(): boolean {
-  void getCurrentWindow().close();
+  const reportFailure = (cause: unknown): void => {
+    useToastStore.getState().push(describeError(cause, t));
+  };
+  try {
+    void getCurrentWindow().close().catch(reportFailure);
+  } catch (cause: unknown) {
+    reportFailure(cause);
+  }
   return true;
 }
 

@@ -7,7 +7,7 @@ status: living
 stakeholder: OWNER
 related_tasks: ["TASK-0008"]
 based_on: ["REQ-0001", "ARCH-0001", "DD-0001"]
-version: 0.13
+version: 0.14
 updated: 2026-11-26
 author: task-coordinator
 ---
@@ -164,6 +164,7 @@ author: task-coordinator
 | 已声明但未接线的动作 | `TASK-0018` 交接摘要 | 主题、缩放、命令面板、设置、导入导出、隧道、文件传输、新窗口、快速连接、移动到分组共 20 余条动作置灰不隐藏；`invoke.ts` 无 handler | PU-014、PU-017、PU-025、S7、S8、PU-010 | 未开始 |
 | 标签右键文案与 4.3.2 措辞差异 | `TASK-0018` 交接摘要 | 标题统一取 `action.*`（「向左分屏」），4.3.2 写「向左分屏并复制此会话」；分屏右键挂在标签条空白区，设计未指明触发位置 | PU-030 | 未开始 |
 | 连接清单右键不再有「新建连接」 | `TASK-0018` 交接摘要 | 按 4.3.4 动作表，`conn.new` 只在文件菜单；入口为文件菜单与面板头部、底部按钮 | 无（按设计执行） | 已接受 |
+| 文件菜单「退出」点击无反应 | OWNER 试用反馈 | `capabilities/default.json` 只给了 `allow-destroy`，`getCurrentWindow().close()` 被 ACL 拒绝且 Promise 被静默丢弃 | `TASK-0018`（已补 `core:window:allow-close` 并加失败提示） | 已关闭 |
 
 ## 6 依赖与关键路径
 
@@ -205,6 +206,7 @@ author: task-coordinator
 | 0.11 | 2026-11-26 | 按 OWNER 要求把可见界面单元前置并重排待开始表：S6 动作面（PU-016、PU-014、PU-017、PU-015）→ S7 面板与工具栏 → S9 设置三项（PU-025 至 PU-028）→ S8 隧道与 SFTP → S3 收尾与 S4 两项 → PU-011、PU-030 → PU-029 打包；关键路径改以动作面为起点；PU-013 开工并登记 TASK-0017，单元总数不变 | task-coordinator |
 | 0.12 | 2026-11-26 | PU-013 通过 G4 并移入已完成（`RV-0004` blocking 0，R-001 至 R-007 已整改，前端 185 条用例）；PU-030 补 4.3.4 映射表两行回写；台账新增编码勾选态、菜单平台嗅探、映射表过期三项 | code-generator-js-ts |
 | 0.13 | 2026-11-26 | PU-016 开工并完成编码（`TASK-0018`）：菜单栏、二级浮层与四类右键同源，前端 213 条用例全绿、首屏 102.3KB gzip；台账新增未接线动作、标签右键文案差异、连接清单右键入口三项 | code-generator-js-ts |
+| 0.14 | 2026-11-26 | 修 PU-016 试用缺陷：文件菜单「退出」因缺 `core:window:allow-close` 无效，补权限并加失败提示，前端 215 条用例全绿；台账新增该缺陷一行并关闭 | code-generator-js-ts |
 
 ## 9 模板变更记录
 
