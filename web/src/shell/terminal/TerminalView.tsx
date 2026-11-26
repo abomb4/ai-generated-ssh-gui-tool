@@ -302,7 +302,8 @@ export function TerminalView({
     if (host === null) {
       return;
     }
-    bundle.search.findNext(findQuery, buildSearchOptions(findCase, readFindColors(host)));
+    const colors = readFindColors(getComputedStyle(host));
+    bundle.search.findNext(findQuery, buildSearchOptions(findCase, colors));
   }, [findOpen, findQuery, findCase]);
 
   // 会话离开就绪态时收起查找条：设计上查找只在 ready 可用
@@ -328,7 +329,7 @@ export function TerminalView({
     if (bundle === null || host === null || findQuery === '') {
       return;
     }
-    const options = buildSearchOptions(findCase, readFindColors(host));
+    const options = buildSearchOptions(findCase, readFindColors(getComputedStyle(host)));
     if (backward) {
       bundle.search.findPrevious(findQuery, options);
       return;

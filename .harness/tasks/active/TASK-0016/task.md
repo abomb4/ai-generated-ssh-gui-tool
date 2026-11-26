@@ -52,12 +52,13 @@ related_tasks: ["TASK-0006"]
 | S3 | `web/src/shell/terminal/TerminalView.tsx` | done |
 | S3 | `web/src/styles/shell.css`、`web/src/styles/tokens.css` | done |
 | S3 | `web/src/locales/zh-CN.json` | done |
+| S4 | `review.md`（`RV-0003`） | review |
 
 ## 6 阶段状态
 
 | 阶段 | 状态 | 门禁 | 确认人 / 日期 |
 | --- | --- | --- | --- |
-| S3 编码 | done | G4 待确认 |  |
+| S3 编码 | in_progress | G4 待确认 |  |
 
 ## 7 任务分解
 
@@ -68,6 +69,8 @@ related_tasks: ["TASK-0006"]
 | TASK-0016/S3-02 | S3 | 查找条组件与终端视图接线：打开、输入、跳转、大小写、关闭清除 | S3-01 | done | `FindBar.tsx`、`TerminalView.tsx`、`shell.css`、`tokens.css`、`zh-CN.json` | 2026-11-26 完成 |
 | TASK-0016/S3-03 | S3 | 静态检查与用例全绿（tsc、eslint、vitest） | S3-02 | done | 工作日志中的命令与结果 | 2026-11-26 全绿 |
 | TASK-0016/S3-04 | S3 | 产出评审提示词并登记已知偏离（FR-043 无对应 TP） | S3-03 | done | `handoff-context.md` 的「评审提示词」 | 2026-11-26 完成 |
+| TASK-0016/S3-05 | S3 | 按 `RV-0003` 整改：R-001 终端高亮不再随界面主题反相；R-002 改按物理键位判定；R-004 补 `readFindColors` 用例 | S3-04 | done | `tokens.css`、`search.ts`、`search.test.ts`、`TerminalView.tsx` | 2026-11-26 完成，用例 151 条 |
+| TASK-0016/S3-06 | S3 | 处置 R-003、R-005、R-006：登记偏离与承接单元，刷新复评提示词 | S3-05 | done | 本文件变更记录、`PL-0001` 台账、`handoff-context.md` | 2026-11-26 完成 |
 
 ## 8 阻塞项
 
@@ -80,6 +83,8 @@ related_tasks: ["TASK-0006"]
 | 日期 | 变更 | 作者 |
 | --- | --- | --- |
 | 2026-11-26 | 初始建任务，按 `PL-0001` 的 PU-005 开工（基于模板 v1.1） | task-coordinator |
+| 2026-11-26 | `RV-0003` 退回 S3：R-001 改「终端类令牌不随界面主题反相」，R-002 改按物理键位判定，R-004 补取色用例 | code-generator-js-ts |
+| 2026-11-26 | 登记偏离：R-003 查找条状态暂留组件内，S6 把 `term.find` 收敛进注册表时迁入 `useUiStore`（承接 PU-013、PU-014）；R-005 的 `term.*` 前缀与 R-006 的交互用例基建由 PU-030 回写设计后另开任务 | code-generator-js-ts |
 
 ## 10 模板变更记录
 

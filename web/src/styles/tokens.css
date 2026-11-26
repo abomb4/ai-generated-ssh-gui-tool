@@ -81,9 +81,13 @@
   --t-fg: #c9d1d9;
   --t-cursor: #7ec7ff;
   --t-sel: rgba(76, 154, 255, 0.28);
-  /* 查找高亮：xterm 装饰要求不透明 #RRGGBB，概览条标记复用 --warn 与 --ac */
-  --t-find: #4a3a12;
-  --t-find-active: #4c9aff;
+  /*
+   * 查找高亮：xterm 装饰只改背景、不改文字色，所以这两项必须按终端底色取值。
+   * 终端配色在 S9 接入主题前固定为深色，界面主题切到 light 时也不反相，
+   * 否则浅色高亮配浅色文字会不可辨认（RV-0003 R-001）。
+   */
+  --t-find: #6b5520;
+  --t-find-active: #2b5fa8;
   --c0: #3b4048;
   --c1: #e5534b;
   --c2: #4caf6d;
@@ -110,10 +114,6 @@
   --bg-2: #fafbfc;
   --bg-3: #eef1f5;
   --bg-4: #e3e8ef;
-
-  /* 终端查找高亮：浅色下反相，避免与白底混同 */
-  --t-find: #ffe9a8;
-  --t-find-active: #2f6fed;
 
   --bd: #dfe4ea;
   --bd-2: #cbd3dd;

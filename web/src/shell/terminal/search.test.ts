@@ -1,18 +1,32 @@
 // Ref: TASK-0016 / FR-043、DD-0001 4.3.3「其它交互」
 import { describe, expect, it } from 'vitest';
 
-import { EMPTY_FIND_COUNT, buildSearchOptions, formatFindCount, isFindChord } from './search';
+import {
+  EMPTY_FIND_COUNT,
+  buildSearchOptions,
+  formatFindCount,
+  isFindChord,
+  readFindColors,
+} from './search';
 import type { FindColors } from './search';
 
 function chord(overrides: Partial<Parameters<typeof isFindChord>[0]> = {}) {
   return {
     type: 'keydown',
+    code: 'KeyF',
     key: 'f',
     ctrlKey: true,
     metaKey: false,
     altKey: false,
     shiftKey: true,
     ...overrides,
+  };
+}
+
+/** 只实现取变量能力的样式替身，避免测试依赖 DOM。 */
+function styleVars(values: Readonly<Record<string, string>>) {
+  return {
+    getPropertyValue: (name: string): string => values[name] ?? '',
   };
 }
 
@@ -29,8 +43,17 @@ describe('isFindChord', () => {
     expect(isFindChord(chord({ ctrlKey: false, metaKey: true }))).toBe(true);
   });
 
-  it('字母大小写不影响判定', () => {
-    expect(isFindChord(chord({ key: 'F' }))).toBe(true);
+  it('按物理键位判定，非拉丁布局同样打开', () => {
+    expect(isFindChord(chord({ key: 'а' }))).toBe(true);
+  });
+
+  it('物理键位不是 F 时，字符是 f 也不算', () => {
+    expect(isFindChord(chord({ code: 'KeyV' }))).toBe(false);
+  });
+
+  it('没有物理键位时退回字符判定并忽略大小写', () => {
+    expect(isFindChord(chord({ code: '', key: 'F' }))).toBe(true);
+    expect(isFindChord(chord({ code: '', key: 'v' }))).toBe(false);
   });
 
   it('裸 Ctrl+F 不拦截，留给 shell', () => {
@@ -46,11 +69,37 @@ describe('isFindChord', () => {
   });
 
   it('非 F 键不算', () => {
-    expect(isFindChord(chord({ key: 'v' }))).toBe(false);
+    expect(isFindChord(chord({ code: 'KeyV', key: 'v' }))).toBe(false);
   });
 
   it('keyup 不算', () => {
     expect(isFindChord(chord({ type: 'keyup' }))).toBe(false);
+  });
+});
+
+describe('readFindColors', () => {
+  it('按四个令牌逐项取值', () => {
+    const style = styleVars({
+      '--t-find': '#6b5520',
+      '--warn': '#e0b341',
+      '--t-find-active': '#2b5fa8',
+      '--ac': '#4c9aff',
+    });
+    expect(readFindColors(style)).toEqual({
+      match: '#6b5520',
+      matchRuler: '#e0b341',
+      active: '#2b5fa8',
+      activeRuler: '#4c9aff',
+    });
+  });
+
+  it('令牌缺失时四项均为空串，高亮退化为无背景', () => {
+    expect(readFindColors(styleVars({}))).toEqual({
+      match: '',
+      matchRuler: '',
+      active: '',
+      activeRuler: '',
+    });
   });
 });
 
