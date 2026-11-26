@@ -8,7 +8,6 @@ import { getCurrentWindow } from '@tauri-apps/api/window';
 import { App } from './App';
 import { FatalScreen } from './shell/FatalScreen';
 import { installNativeChrome } from './shell/native-chrome';
-import { ConfirmDialogWindow } from './shell/ui/ConfirmDialogWindow';
 import { usePrefsStore } from './stores/prefs';
 import { applyEffectivePrefs } from './styles/theme';
 
@@ -19,13 +18,6 @@ import './styles/shell.css';
 const ROOT_ID = 'root';
 /// 隐藏窗口可能不派发 requestAnimationFrame，用定时器兜底等待一帧
 const FIRST_PAINT_TIMEOUT_MS = 120;
-/// 确认子窗口的路由哈希，与宿主 `window.rs` 的 `CONFIRM_URL` 一致
-const CONFIRM_DIALOG_HASH = '#/dialog-confirm';
-
-/** 当前窗口是否是确认子窗口页面。 */
-function isConfirmDialogPage(): boolean {
-  return window.location.hash === CONFIRM_DIALOG_HASH;
-}
 
 function nextPaint(): Promise<void> {
   return new Promise((resolve) => {
@@ -66,9 +58,10 @@ async function bootstrap(): Promise<void> {
   try {
     const snapshot = await usePrefsStore.getState().load();
     applyEffectivePrefs(snapshot.effective);
-    const dialogMode = isConfirmDialogPage();
     root.render(
-      <StrictMode>{dialogMode ? <ConfirmDialogWindow /> : <App />}</StrictMode>,
+      <StrictMode>
+        <App />
+      </StrictMode>,
     );
   } catch (error: unknown) {
     console.error('启动失败', error);
@@ -80,10 +73,7 @@ async function bootstrap(): Promise<void> {
   }
 
   await nextPaint();
-  // 确认子窗口由宿主在页面加载完成后显示，主窗口才由前端显示
-  if (!isConfirmDialogPage()) {
-    await revealWindow();
-  }
+  await revealWindow();
 }
 
 bootstrap().catch((error: unknown) => {

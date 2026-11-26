@@ -22,6 +22,7 @@ custom-protocol = ["tauri/custom-protocol"]
 lithterm-core = { path = "../core" }
 tauri = { version = "2.12", features = [] }
 tauri-plugin-clipboard-manager = "2"
+tauri-plugin-dialog = "2"
 tokio.workspace = true
 serde.workspace = true
 serde_json.workspace = true
