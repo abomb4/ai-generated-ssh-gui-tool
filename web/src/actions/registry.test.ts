@@ -1,0 +1,198 @@
+import { describe, expect, it } from 'vitest';
+
+import { hasMessage } from '../locales';
+import {
+  ACTION_DESCRIPTORS,
+  ActionRegistryError,
+  MENU_ORDER,
+  assertRegistry,
+  defaultCombosFor,
+  validateRegistry,
+} from './registry';
+import type { ActionDescriptor } from './registry';
+
+/** 构造一条合法声明，供负向用例覆盖单个字段。 */
+function makeDescriptor(
+  overrides: Partial<ActionDescriptor> & Pick<ActionDescriptor, 'id' | 'domain'>,
+): ActionDescriptor {
+  return {
+    id: overrides.id,
+    domain: overrides.domain,
+    titleKey: overrides.titleKey ?? `action.${overrides.id}`,
+    menu: overrides.menu ?? null,
+    scope: overrides.scope ?? 'global',
+    defaultCombos: overrides.defaultCombos ?? [],
+    platformCombos: overrides.platformCombos ?? null,
+    enabledWhen: overrides.enabledWhen ?? null,
+    checkedWhen: overrides.checkedWhen ?? null,
+  };
+}
+
+/** 把六个菜单都补上，让用例只关注被测规则。 */
+function withAllMenus(descriptors: readonly ActionDescriptor[]): readonly ActionDescriptor[] {
+  const filled: ActionDescriptor[] = [...descriptors];
+  for (const menu of MENU_ORDER) {
+    const exists = filled.some((descriptor) => descriptor.menu?.menu === menu);
+    if (exists) {
+      continue;
+    }
+    filled.push(
+      makeDescriptor({ id: `app.${menu}-filler`, domain: 'app', menu: { menu, submenu: null } }),
+    );
+  }
+  return filled;
+}
+
+describe('ACTION_DESCRIPTORS', () => {
+  it('shouldDeclareSeventyTwoActionsWhenLoaded', () => {
+    expect(ACTION_DESCRIPTORS).toHaveLength(72);
+  });
+
+  it('shouldHaveUniqueIdsWhenDeclared', () => {
+    const ids = new Set(ACTION_DESCRIPTORS.map((descriptor) => descriptor.id));
+    expect(ids.size).toBe(ACTION_DESCRIPTORS.length);
+  });
+
+  it('shouldPassValidationWhenBuiltIn', () => {
+    expect(validateRegistry(ACTION_DESCRIPTORS, hasMessage)).toEqual([]);
+  });
+
+  it('shouldUseActionDotIdAsTitleKey', () => {
+    for (const descriptor of ACTION_DESCRIPTORS) {
+      expect(descriptor.titleKey).toBe(`action.${descriptor.id}`);
+      expect(hasMessage(descriptor.titleKey)).toBe(true);
+    }
+  });
+
+  it('shouldInjectPlatformCombosWhenDeclared', () => {
+    const closeWindow = ACTION_DESCRIPTORS.find((descriptor) => descriptor.id === 'win.close-window');
+    expect(closeWindow).toBeDefined();
+    if (closeWindow === undefined) {
+      return;
+    }
+    expect(defaultCombosFor(closeWindow, 'windows')).toEqual(['Alt+F4']);
+    expect(defaultCombosFor(closeWindow, 'macos')).toEqual(['Meta+W']);
+    expect(defaultCombosFor(closeWindow, 'linux')).toEqual(['Alt+F4']);
+  });
+});
+
+describe('validateRegistry', () => {
+  it('shouldReportDuplicateIdWhenDeclaredTwice', () => {
+    const first = makeDescriptor({ id: 'conn.new', domain: 'conn', menu: { menu: 'file', submenu: null } });
+    const second = makeDescriptor({ id: 'conn.new', domain: 'conn', menu: { menu: 'file', submenu: null } });
+    const problems = validateRegistry(withAllMenus([first, second]), hasMessage);
+    expect(problems.some((problem) => problem.includes('动作标识重复'))).toBe(true);
+  });
+
+  it('shouldReportMissingTitleKeyWhenMessageAbsent', () => {
+    const descriptor = makeDescriptor({ id: 'conn.new', domain: 'conn', menu: { menu: 'file', submenu: null } });
+    const problems = validateRegistry(withAllMenus([descriptor]), () => false);
+    expect(problems.some((problem) => problem.includes('缺少文案键'))).toBe(true);
+  });
+
+  it('shouldReportConflictWhenSameComboInSameScope', () => {
+    const first = makeDescriptor({
+      id: 'conn.new',
+      domain: 'conn',
+      menu: { menu: 'file', submenu: null },
+      defaultCombos: ['Ctrl+Shift+N'],
+    });
+    const second = makeDescriptor({
+      id: 'conn.quick',
+      domain: 'conn',
+      menu: { menu: 'file', submenu: null },
+      defaultCombos: ['Ctrl+Shift+N'],
+    });
+    const problems = validateRegistry(withAllMenus([first, second]), hasMessage);
+    expect(problems.some((problem) => problem.includes('组合键跨动作冲突'))).toBe(true);
+  });
+
+  it('shouldAllowSameComboWhenScopesDiffer', () => {
+    const globalAction = makeDescriptor({
+      id: 'conn.new',
+      domain: 'conn',
+      menu: { menu: 'file', submenu: null },
+      defaultCombos: ['Ctrl+Shift+N'],
+    });
+    const panelAction = makeDescriptor({
+      id: 'sftp.refresh',
+      domain: 'sftp',
+      scope: 'panel',
+      menu: { menu: 'file', submenu: null },
+      defaultCombos: ['Ctrl+Shift+N'],
+    });
+    const problems = validateRegistry(withAllMenus([globalAction, panelAction]), hasMessage);
+    expect(problems.some((problem) => problem.includes('组合键跨动作冲突'))).toBe(false);
+  });
+
+  it('shouldRejectBareCtrlWhenActionIsNotTermCopy', () => {
+    const descriptor = makeDescriptor({
+      id: 'conn.quick',
+      domain: 'conn',
+      menu: { menu: 'file', submenu: null },
+      defaultCombos: ['Ctrl+Q'],
+    });
+    const problems = validateRegistry(withAllMenus([descriptor]), hasMessage);
+    expect(problems.some((problem) => problem.includes('裸 Ctrl'))).toBe(true);
+  });
+
+  it('shouldRejectBareNonFunctionKeyWhenNoModifier', () => {
+    const descriptor = makeDescriptor({
+      id: 'conn.quick',
+      domain: 'conn',
+      menu: { menu: 'file', submenu: null },
+      defaultCombos: ['A'],
+    });
+    const problems = validateRegistry(withAllMenus([descriptor]), hasMessage);
+    expect(problems.some((problem) => problem.includes('非功能键必须带修饰键'))).toBe(true);
+  });
+
+  it('shouldRejectMoreThanFourCombosWhenDeclared', () => {
+    const descriptor = makeDescriptor({
+      id: 'conn.quick',
+      domain: 'conn',
+      menu: { menu: 'file', submenu: null },
+      defaultCombos: ['Ctrl+Shift+1', 'Ctrl+Shift+2', 'Ctrl+Shift+3', 'Ctrl+Shift+4', 'Ctrl+Shift+5'],
+    });
+    const problems = validateRegistry(withAllMenus([descriptor]), hasMessage);
+    expect(problems.some((problem) => problem.includes('出厂键位超过'))).toBe(true);
+  });
+
+  it('shouldReportDomainWhenNoMenuPlacement', () => {
+    const descriptor = makeDescriptor({ id: 'conn.new', domain: 'conn', menu: null });
+    const problems = validateRegistry(withAllMenus([descriptor]), hasMessage);
+    expect(problems.some((problem) => problem.includes('动作域没有落在任何一级菜单'))).toBe(true);
+  });
+
+  it('shouldReportMenuWhenNoActionPlaced', () => {
+    const descriptor = makeDescriptor({ id: 'help.about', domain: 'help', menu: { menu: 'help', submenu: null } });
+    const problems = validateRegistry([descriptor], hasMessage);
+    expect(problems.filter((problem) => problem.includes('一级菜单没有任何动作'))).toHaveLength(5);
+  });
+
+  it('shouldReportPrefixMismatchWhenDomainDiffersFromId', () => {
+    const descriptor = makeDescriptor({ id: 'conn.new', domain: 'sftp', menu: { menu: 'file', submenu: null } });
+    const problems = validateRegistry(withAllMenus([descriptor]), hasMessage);
+    expect(problems.some((problem) => problem.includes('动作域与标识前缀不一致'))).toBe(true);
+  });
+});
+
+describe('assertRegistry', () => {
+  it('shouldThrowWithProblemListWhenRegistryInvalid', () => {
+    const descriptor = makeDescriptor({ id: 'conn.new', domain: 'conn', menu: null });
+    let caught: unknown = null;
+    try {
+      assertRegistry([descriptor], hasMessage);
+    } catch (error) {
+      caught = error;
+    }
+    expect(caught).toBeInstanceOf(ActionRegistryError);
+    if (caught instanceof ActionRegistryError) {
+      expect(caught.problems.length).toBeGreaterThan(0);
+    }
+  });
+
+  it('shouldNotThrowWhenRegistryValid', () => {
+    expect(() => assertRegistry(ACTION_DESCRIPTORS, hasMessage)).not.toThrow();
+  });
+});

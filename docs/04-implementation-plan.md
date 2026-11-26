@@ -7,7 +7,7 @@ status: living
 stakeholder: OWNER
 related_tasks: ["TASK-0008"]
 based_on: ["REQ-0001", "ARCH-0001", "DD-0001"]
-version: 0.7
+version: 0.11
 updated: 2026-11-26
 author: task-coordinator
 ---
@@ -69,15 +69,15 @@ author: task-coordinator
 | S3 SSH 主链路 | CMP-007、CMP-008、CMP-002、CMP-006、CMP-013 / FR-007 至 FR-011、FR-014、FR-015、FR-018 | 6 | 1 | 0 | 5 | 进行中 | 主链路已过 G4，收尾五项待开 |
 | S4 终端完善 | CMP-002、CMP-007 / FR-043 至 FR-047 | 3 | 1 | 0 | 2 | 进行中 | 只依赖 S3；PU-005 已过 G4 |
 | S5 布局 | CMP-001、CMP-006 / FR-012、FR-013、FR-017 | 1 | 1 | 0 | 0 | 已完成 | OWNER 验收通过，G4 豁免 |
-| S6 动作面 | CMP-003 / FR-028 至 FR-030、FR-032 至 FR-034、FR-038 | 5 | 0 | 0 | 5 | 未开始 | 依赖布局落地 |
-| S7 面板与工具栏 | CMP-001、CMP-005、CMP-006 / FR-023 至 FR-026、FR-035 至 FR-037 | 4 | 0 | 0 | 4 | 未开始 | 依赖布局落地 |
-| S8 隧道与 SFTP | CMP-009、CMP-010、CMP-005 / FR-019 至 FR-022、FR-048 至 FR-051 | 3 | 0 | 0 | 3 | 未开始 | 依赖面板与文件视图 |
-| S9 设置与发布 | CMP-014、CMP-004、CMP-013、CMP-003 / FR-031、FR-039 至 FR-042、FR-052 至 FR-054 | 5 | 0 | 0 | 5 | 未开始 | 依赖动作面与面板 |
+| S6 动作面 | CMP-003 / FR-028 至 FR-030、FR-032 至 FR-034、FR-038 | 5 | 0 | 1 | 4 | 进行中 | PU-013 开工，其余按菜单优先排序 |
+| S7 面板与工具栏 | CMP-001、CMP-005、CMP-006 / FR-023 至 FR-026、FR-035 至 FR-037 | 4 | 0 | 0 | 4 | 未开始 | 依赖布局落地，排在动作面之后 |
+| S8 隧道与 SFTP | CMP-009、CMP-010、CMP-005 / FR-019 至 FR-022、FR-048 至 FR-051 | 3 | 0 | 0 | 3 | 未开始 | 依赖面板与文件视图，排在外壳单元之后 |
+| S9 设置与发布 | CMP-014、CMP-004、CMP-013、CMP-003 / FR-031、FR-039 至 FR-042、FR-052 至 FR-054 | 5 | 0 | 0 | 5 | 未开始 | 设置类紧跟面板，打包留到末尾 |
 | S10 内存展示 | CMP-013、CMP-001、CMP-006 / FR-037、FR-059、FR-060 | 1 | 1 | 0 | 0 | 已完成 | TASK-0014；G4 通过，OWNER 验收「已展示」 |
 | 跨切片 | 设计与实现的差异回写 | 1 | 0 | 0 | 1 | 未开始 | 可随时插入 |
 | 流程改进 | AI 临时文件规范与归档脚本 | 2 | 2 | 0 | 0 | 已完成 | TASK-0009、TASK-0010 均已归档 |
 | 启动性能 | 启动诊断与优化 | 1 | 1 | 0 | 0 | 已完成 | TASK-0015；本机 `NFR-001` 未达标按已接受风险登记 |
-| 合计 | — | 34 | 9 | 0 | 25 | — | — |
+| 合计 | — | 34 | 9 | 1 | 24 | — | — |
 
 ## 4 交付单元
 
@@ -97,40 +97,38 @@ author: task-coordinator
 
 ### 4.2 进行中
 
-暂无进行中单元。
-
 | 单元 | 切片 | 承载任务 | 当前进度 | 剩余判据 | 下一步 |
 | --- | --- | --- | --- | --- | --- |
+| PU-013 | S6 动作面 | `TASK-0017` | 72 条动作、菜单模型与 26 条用例已落地，`tsc`/`eslint` 0 error、前端 177 条全绿 | G4 评审通过 | 新会话做 S4 评审 |
 
 ### 4.3 待开始
 
 | 单元 | 切片 | 目标 | 验收判据 | 依赖 | 主要落点 |
 | --- | --- | --- | --- | --- | --- |
-| PU-006 | S4 终端完善 | 回滚上限与内存守卫：默认 10 万行、1 千至 100 万行钳制、超过 30 万行按 30 万行生效、分配失败降级（FR-045） | 四个档位按 TP-024 生效；注入分配失败报 `E-PLAT-205` 且会话继续可用（TP-023） | PU-003 | `web/src/shell/terminal/instance.ts`、`crates/core/src/config/effective.rs` |
-| PU-007 | S4 终端完善 | 复制粘贴与滚动：选中即复制开关、多行粘贴确认、跟随与停止跟随、翻页与到顶（FR-046、FR-047） | 开关切换后行为即时变化；粘贴 3 行弹确认并显示行数（TP-029）；滚回上方后新输出不强制跳底 | PU-003 | `web/src/shell/terminal/clipboard.ts`、`web/src/shell/terminal/keys.ts` |
-| PU-008 | S3 SSH 主链路 | 主机密钥与质询对话框：指纹确认与风险提示、多轮质询按轮应答、移除旧记录（FR-010、FR-055） | 未知主机弹正式对话框而非 `window.confirm`；质询第二轮不回显；移除记录后重连重新弹确认（TP-055） | PU-003 | `web/src/shell/terminal/prompts.ts`、`crates/app/src/ipc/ssh.rs` |
-| PU-009 | S3 SSH 主链路 | 保活看门狗：按周期发送带回复的探针，连续静默置 `suspect`，收到入站数据后清除（FR-056） | 假服务端不回应答时第 3 个周期置 `suspect` 且不自动重连；数据恢复后标记自动清除（TP-019） | PU-003 | `crates/core/src/session/actor.rs`、`web/src/stores/sessions.ts` |
-| PU-010 | S3 SSH 主链路 | 临时快速连接：接受 `user@host:port` 直接建立会话，不写入连接库（FR-004） | 临时目标可建立会话，连接库条目数不变 | PU-002、PU-003 | `crates/app/src/ipc/conn.rs`、`web/src/shell/connections/QuickConnect.tsx` |
-| PU-011 | S2 连接库 | 凭据持久化：系统钥匙串后端与补偿队列落盘（FR-007、FR-009） | 重启后 `cred_exists` 仍为真；钥匙串不可用时降级并提示本次运行有效（TP-007）；删除失败进补偿队列并在重启后执行（TP-008） | PU-002 | `crates/core/src/credential/**` |
-| PU-012 | S3 SSH 主链路 | 事件载荷运行时校验：收窄 `phase`、`ui_state`、`exit` 的取值与错误结构 | 非法载荷被丢弃并记日志，界面状态不变 | PU-003 | `web/src/ipc/parse.ts` |
-| PU-013 | S6 动作面 | 动作注册表：72 条动作的声明字段、动作域到六个菜单的映射、构建期断言（FR-034、FR-038） | 重复 ID、缺失文案键、跨动作默认键冲突在构建期失败（TP-034） | PU-004 | `web/src/actions/registry.ts`、`web/src/actions/menu.ts` |
-| PU-014 | S6 动作面 | 按键解析与组合键归一：五级优先级、裸 `Ctrl` 归属、三种写法归一为同一条（FR-033） | 终端聚焦时裸 `Ctrl+W` 下发远端，绑定后应用优先；`Ctrl+Shift+w` 的三种写法归一（TP-033） | PU-013 | `web/src/actions/key.ts`、`web/src/shell/terminal/keys.ts` |
-| PU-015 | S6 动作面 | 快捷键自定义：`key_*` 三条命令、每动作最多 4 个组合、冲突检测与失效项（FR-032） | 第 5 个组合被拒并提示上限；失效项标 `stale`，重置后恢复出厂绑定（TP-053） | PU-014 | `crates/app/src/ipc/key.rs`、`web/src/shell/keys/**` |
 | PU-016 | S6 动作面 | 菜单与右键菜单同源：六个一级菜单、二级浮层、按目标生成右键项（FR-034、FR-038） | 每个动作域都落在某个一级菜单下（TP-034）；标签、分屏、连接、终端四类右键项与菜单取同一注册表 | PU-013 | `web/src/shell/MenuBar.tsx`、`web/src/actions/**` |
+| PU-014 | S6 动作面 | 按键解析与组合键归一：五级优先级、裸 `Ctrl` 归属、三种写法归一为同一条（FR-033） | 终端聚焦时裸 `Ctrl+W` 下发远端，绑定后应用优先；`Ctrl+Shift+w` 的三种写法归一（TP-033） | PU-013 | `web/src/actions/key.ts`、`web/src/shell/terminal/keys.ts` |
 | PU-017 | S6 动作面 | 命令面板：动作、连接、快捷命令三类条目、模糊排序、回车直达（FR-028、FR-029、FR-030） | 前缀命中排在词边界与子序列之前；空输入按最近使用倒序；不可用项置灰（TP-035、TP-058） | PU-013 | `web/src/shell/palette/**` |
+| PU-015 | S6 动作面 | 快捷键自定义：`key_*` 三条命令、每动作最多 4 个组合、冲突检测与失效项（FR-032） | 第 5 个组合被拒并提示上限；失效项标 `stale`，重置后恢复出厂绑定（TP-053） | PU-014 | `crates/app/src/ipc/key.rs`、`web/src/shell/keys/**` |
 | PU-018 | S7 面板与工具栏 | 三面板与视图迁移：左右底三块面板、视图归属与拖动迁移、尺寸与自动隐藏（FR-035） | 同一视图不出现在两块面板；清空后底面板隐藏；宽度 200 至 600、高度 120 至 600（TP-037、TP-062） | PU-004 | `web/src/shell/panels/**` |
 | PU-019 | S7 面板与工具栏 | 六视图内容与快捷命令管理：连接清单、会话、文件、发送记录、传输、通知，快捷命令的新建、编辑与排序（FR-025、FR-036） | 每块面板按出厂归属显示对应视图；会话视图与标签读同一状态；快捷命令全文与顺序重启后保留 | PU-018 | `web/src/shell/panels/views/**` |
 | PU-020 | S7 面板与工具栏 | 发送栏与发送记录：范围二选一、批量发送失败明细、快捷命令发送语义（FR-023、FR-024） | 只向 `ready` 会话写入，非 `ready` 列入失败明细；成功与失败聚合成一条记录（TP-057、TP-060） | PU-019 | `web/src/shell/panels/SendBar.tsx` |
 | PU-021 | S7 面板与工具栏 | 工具栏与状态栏：两条工具栏的停靠、锁定与横向滚动，状态栏字段顺序（FR-026、FR-037） | 工具栏溢出后可横向滚动；状态栏字段按设计顺序显示 | PU-018 | `web/src/shell/Toolbar.tsx`、`web/src/shell/StatusBar.tsx` |
-| PU-022 | S8 隧道与 SFTP | 隧道三型：本地、远程、动态转发与规则级隔离（FR-019 至 FR-022） | SOCKS5 回包符合 RFC 1928（TP-038）；端口占用只让该规则失败，其它规则保持活动（TP-039） | PU-003、PU-019 | `crates/core/src/tunnel/**`、`crates/app/src/ipc/tunnel.rs` |
-| PU-023 | S8 隧道与 SFTP | SFTP 浏览与文件操作：会话跟随焦点、列目录、新建、改名、递归删除、权限与属主（FR-048、FR-050、FR-051） | 未勾递归删除被拒并提示；chmod 失败归 `E-FILE-001` 且队列其余项继续（TP-042） | PU-019 | `crates/core/src/sftp/**`、`web/src/shell/panels/views/Files.tsx` |
-| PU-024 | S8 隧道与 SFTP | 传输队列与断点续传：分块、进度、取消、续传、目标更大时确认（FR-049） | 4MB 处中断后从 4MB 续传且 SHA-256 与源一致（TP-040）；目标更大时弹确认（TP-041） | PU-023 | `crates/core/src/sftp/transfer.rs` |
 | PU-025 | S9 设置与发布 | 偏好读写与设置六类：`pref_update`、`pref_reset`、设置项索引与搜索定位（FR-052、FR-058） | 设置项与配置键一一对应；搜索「回滚」定位到终端回滚项并高亮（TP-059） | PU-004 | `crates/app/src/ipc/pref.rs`、`web/src/shell/settings/**` |
 | PU-026 | S9 设置与发布 | 主题、字体与界面缩放：三态主题跟随系统、内置与自定义主题、字体回退、界面缩放与终端字号独立（FR-039 至 FR-042） | 系统主题切换 200ms 内生效且不重建终端；缩放 80 至 150 钳制；删除当前主题回落到默认（TP-036、TP-052） | PU-025 | `web/src/styles/theme.ts`、`web/src/stores/prefs.ts` |
 | PU-027 | S9 设置与发布 | 多窗口与窗口迁移：同进程多窗口、标签在新窗口打开、关闭活动窗口前确认（FR-016） | 两窗口会话互不影响；迁移后旧窗不留副本且缓冲不丢（TP-056） | PU-004 | `crates/app/src/window.rs`、`web/src/shell/Shell.tsx` |
 | PU-028 | S9 设置与发布 | 配置导出导入：四个类别的导出白名单与逐条校验导入（FR-054） | 导出文件不含密码与私钥口令；导入后除凭据引用外字段逐一相等（TP-004） | PU-002 | `crates/core/src/config/export.rs` |
-| PU-029 | S9 设置与发布 | 打包六产物：三平台两变体、便携判定、诊断包首行 | 每包可启动；`BUILD_FLAVOR` 与数据目录写入诊断包首行（TP-045、TP-044） | PU-027 | `crates/app/tauri.conf.json`、`scripts/package.*` |
+| PU-022 | S8 隧道与 SFTP | 隧道三型：本地、远程、动态转发与规则级隔离（FR-019 至 FR-022） | SOCKS5 回包符合 RFC 1928（TP-038）；端口占用只让该规则失败，其它规则保持活动（TP-039） | PU-003、PU-019 | `crates/core/src/tunnel/**`、`crates/app/src/ipc/tunnel.rs` |
+| PU-023 | S8 隧道与 SFTP | SFTP 浏览与文件操作：会话跟随焦点、列目录、新建、改名、递归删除、权限与属主（FR-048、FR-050、FR-051） | 未勾递归删除被拒并提示；chmod 失败归 `E-FILE-001` 且队列其余项继续（TP-042） | PU-019 | `crates/core/src/sftp/**`、`web/src/shell/panels/views/Files.tsx` |
+| PU-024 | S8 隧道与 SFTP | 传输队列与断点续传：分块、进度、取消、续传、目标更大时确认（FR-049） | 4MB 处中断后从 4MB 续传且 SHA-256 与源一致（TP-040）；目标更大时弹确认（TP-041） | PU-023 | `crates/core/src/sftp/transfer.rs` |
+| PU-008 | S3 SSH 主链路 | 主机密钥与质询对话框：指纹确认与风险提示、多轮质询按轮应答、移除旧记录（FR-010、FR-055） | 未知主机弹正式对话框而非 `window.confirm`；质询第二轮不回显；移除记录后重连重新弹确认（TP-055） | PU-003、PU-016 | `web/src/shell/terminal/prompts.ts`、`crates/app/src/ipc/ssh.rs` |
+| PU-009 | S3 SSH 主链路 | 保活看门狗：按周期发送带回复的探针，连续静默置 `suspect`，收到入站数据后清除（FR-056） | 假服务端不回应答时第 3 个周期置 `suspect` 且不自动重连；数据恢复后标记自动清除（TP-019） | PU-003 | `crates/core/src/session/actor.rs`、`web/src/stores/sessions.ts` |
+| PU-010 | S3 SSH 主链路 | 临时快速连接：接受 `user@host:port` 直接建立会话，不写入连接库（FR-004） | 临时目标可建立会话，连接库条目数不变 | PU-002、PU-003 | `crates/app/src/ipc/conn.rs`、`web/src/shell/connections/QuickConnect.tsx` |
+| PU-012 | S3 SSH 主链路 | 事件载荷运行时校验：收窄 `phase`、`ui_state`、`exit` 的取值与错误结构 | 非法载荷被丢弃并记日志，界面状态不变 | PU-003 | `web/src/ipc/parse.ts` |
+| PU-006 | S4 终端完善 | 回滚上限与内存守卫：默认 10 万行、1 千至 100 万行钳制、超过 30 万行按 30 万行生效、分配失败降级（FR-045） | 四个档位按 TP-024 生效；注入分配失败报 `E-PLAT-205` 且会话继续可用（TP-023） | PU-003 | `web/src/shell/terminal/instance.ts`、`crates/core/src/config/effective.rs` |
+| PU-007 | S4 终端完善 | 复制粘贴与滚动：选中即复制开关、多行粘贴确认、跟随与停止跟随、翻页与到顶（FR-046、FR-047） | 开关切换后行为即时变化；粘贴 3 行弹确认并显示行数（TP-029）；滚回上方后新输出不强制跳底 | PU-003 | `web/src/shell/terminal/clipboard.ts`、`web/src/shell/terminal/keys.ts` |
+| PU-011 | S2 连接库 | 凭据持久化：系统钥匙串后端与补偿队列落盘（FR-007、FR-009） | 重启后 `cred_exists` 仍为真；钥匙串不可用时降级并提示本次运行有效（TP-007）；删除失败进补偿队列并在重启后执行（TP-008） | PU-002 | `crates/core/src/credential/**` |
 | PU-030 | 跨切片 | 设计与实现差异回写：S1 的三处偏离（`devUrl` 移除、窗口显示时机改宿主驱动、`AppError` 文本字段改 `Box<str>`）与连接清单双击语义的调整；FR-043 相关的三项（终端令牌取用规则、`term.*` 文案前缀、终端查找的 TP-069）已由 `TASK-0016` 在 `DD-0001` v1.5 回写完成，本单元只剩 S1 与双击语义 | `ARCH-0001` 与 `DD-0001` 中不存在与代码不一致的条款；每条差异在 `DD-0001` 的变更记录有对应行；`doc-lint` 0 error | 无 | `docs/02-architecture-design.md`、`docs/03-implementation-design.md` |
+| PU-029 | S9 设置与发布 | 打包六产物：三平台两变体、便携判定、诊断包首行 | 每包可启动；`BUILD_FLAVOR` 与数据目录写入诊断包首行（TP-045、TP-044） | PU-027 | `crates/app/tauri.conf.json`、`scripts/package.*` |
 
 
 ## 5 遗留与缺口台账
@@ -165,11 +163,12 @@ author: task-coordinator
 
 | 项 | 内容 |
 | --- | --- |
-| 关键路径 | PU-004 → PU-018 → PU-019 → PU-023 → PU-024：布局没落地，面板与视图无处挂载；文件视图没落地，传输队列没有入口 |
-| 可并行 | S3 收尾五项（PU-008 至 PU-012）与 S4 三项（PU-005 至 PU-007）不改同一批文件，可在 S5 编码期间插入 |
+| 关键路径 | PU-013 → PU-016 → PU-018 → PU-019 → PU-023 → PU-024：动作面没落地，菜单与右键菜单仍各自写死；面板没落地，文件视图与传输队列无处挂载 |
+| 可并行 | S3 收尾四项（PU-008、PU-009、PU-010、PU-012）与 S4 两项（PU-006、PU-007）不改同一批文件，可在可见界面单元之间插入 |
 | 顺序偏离 | 2026-11-25 起 S5 先于 S4 开工，现有留痕未记录原因；S4 只依赖 S3，不因 S5 提前而失效，本计划保留其为待开始 |
 | 顺序偏离 | S10 在 S7 之前完成：状态栏骨架已在 S1 存在，总内存只追加末尾字段；S7 落地时需复核字段顺序与工具栏布局，不影响 PU-033 的独立验收 |
-| 建议顺序 | 先关 S5，再开 S3 收尾五项与 S4 三项，之后 S6；动作面接入后再改确认对话框会返工 |
+| 顺序偏离 | OWNER 于 2026-11-26 要求「把普通用户能看到的东西放前面」：S6 动作面、S7 面板与工具栏、S9 设置三项（PU-025 至 PU-028）排在 S3 收尾与 S4 两项之前；打包（PU-029）留到整个待开始表末尾，避免早打包后返工 |
+| 建议顺序 | 按待开始表自上而下推进；每个单元结束进 S4 评审，G4 通过后再开下一个单元 |
 | 门禁 | 每个单元结束进 S4 评审（新会话），G4 通过后才归档；文档回写单独成单元（PU-030），不并进编码任务 |
 
 ## 7 完成度自检
@@ -197,6 +196,7 @@ author: task-coordinator
 | 0.8 | 2026-11-26 | PU-005（S4 终端全文搜索）开工，登记 TASK-0016 并移入进行中 | task-coordinator |
 | 0.9 | 2026-11-26 | `RV-0003` 退回后整改完成：登记查找条状态归属、交互用例基建、终端令牌与界面主题关系三项遗留及承接单元 | code-generator-js-ts |
 | 0.10 | 2026-11-26 | PU-005 通过 G4 并移入已完成（`RV-0003` 复评 blocking 0）；`DD-0001` v1.5 回写终端令牌取用规则、`term.*` 前缀与 TP-069，PU-030 收窄为 S1 三处偏离与双击语义；新增浅色主题真机缺口与 S9 对比度复算两项遗留 | code-generator-js-ts |
+| 0.11 | 2026-11-26 | 按 OWNER 要求把可见界面单元前置并重排待开始表：S6 动作面（PU-016、PU-014、PU-017、PU-015）→ S7 面板与工具栏 → S9 设置三项（PU-025 至 PU-028）→ S8 隧道与 SFTP → S3 收尾与 S4 两项 → PU-011、PU-030 → PU-029 打包；关键路径改以动作面为起点；PU-013 开工并登记 TASK-0017，单元总数不变 | task-coordinator |
 
 ## 9 模板变更记录
 

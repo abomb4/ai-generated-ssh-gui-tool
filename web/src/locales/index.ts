@@ -13,6 +13,11 @@ export function t(key: string): string {
   return text;
 }
 
+/** 文案键是否存在；注册表校验用它代替取文案，避免缺键只记 warn。 */
+export function hasMessage(key: string): boolean {
+  return MESSAGES[key] !== undefined;
+}
+
 /** 供单测与排查使用的键总数。 */
 export function messageCount(): number {
   return Object.keys(MESSAGES).length;
