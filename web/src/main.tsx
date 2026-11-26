@@ -1,9 +1,8 @@
-// 启动入口：先拿偏好快照并套用主题，再渲染首帧，最后显示窗口。
-// Ref: TASK-0004 / DD-0001 4.2.1 启动顺序第 7 步（前端首帧完成后再显示窗口）
+// 启动入口：先拿偏好快照并套用主题，再渲染界面；窗口显示由宿主在主体框架就绪后触发。
+// Ref: TASK-0004、TASK-0015 / DD-0001 4.2.1 启动顺序第 7 步
 
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { getCurrentWindow } from '@tauri-apps/api/window';
 
 import { App } from './App';
 import { FatalScreen } from './shell/FatalScreen';
@@ -19,33 +18,6 @@ import './styles/shell.css';
 markStartup('module_start');
 
 const ROOT_ID = 'root';
-/// 隐藏窗口可能不派发 requestAnimationFrame，用定时器兜底等待一帧
-const FIRST_PAINT_TIMEOUT_MS = 120;
-
-function nextPaint(): Promise<void> {
-  return new Promise((resolve) => {
-    let settled = false;
-    const finish = (): void => {
-      if (!settled) {
-        settled = true;
-        resolve();
-      }
-    };
-    requestAnimationFrame(() => {
-      requestAnimationFrame(finish);
-    });
-    setTimeout(finish, FIRST_PAINT_TIMEOUT_MS);
-  });
-}
-
-async function revealWindow(): Promise<void> {
-  try {
-    await getCurrentWindow().show();
-  } catch (error: unknown) {
-    // 显示失败时由宿主在 3s 后兜底显示，这里只留痕
-    console.error('显示窗口失败', error);
-  }
-}
 
 async function bootstrap(): Promise<void> {
   const container = document.getElementById(ROOT_ID);
@@ -77,10 +49,6 @@ async function bootstrap(): Promise<void> {
       </StrictMode>,
     );
   }
-
-  await nextPaint();
-  markStartup('painted');
-  await revealWindow();
 }
 
 bootstrap().catch((error: unknown) => {

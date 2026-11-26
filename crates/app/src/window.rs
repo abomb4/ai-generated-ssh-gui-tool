@@ -3,7 +3,7 @@
 //! Ref: TASK-0004 / DD-0001 4.2.2「窗口、菜单与平台能力」、ARCH-0001 4.3
 //!
 //! 窗口默认值固定：1280×800、主屏居中、不记忆几何（FR-017）。创建时 `visible = false`，
-//! 页面加载完成后显示；窗口与 WebView 都取深色默认背景，显示到首帧之间不会露出白块。
+//! 等前端主体框架挂载完成后再显示，并先按有效主题设置背景，保证第一帧就是界面本身。
 //! 同时留一个定时兜底，防止前端异常时窗口永不出现。
 //! WebView 用户数据目录指向 `<数据目录>/webview/`，使不同数据目录的实例互不锁死。
 
@@ -33,9 +33,10 @@ const MIN_WIDTH: f64 = 900.0;
 const MIN_HEIGHT: f64 = 560.0;
 /// 兜底显示延迟
 const FAILSAFE_DELAY: Duration = Duration::from_secs(3);
-/// 窗口与 WebView 的默认背景色，取 `web/src/styles/tokens.css` 的 `--bg-0`（#14161a）；
-/// 同时写入窗口擦除画刷与 WebView2 默认背景，避免显示到首帧之间露出白块。
-const BACKGROUND_COLOR: Color = Color(0x14, 0x16, 0x1a, 0xff);
+/// 暗色主题的窗口默认背景，取 `web/src/styles/tokens.css` 的 `--bg-0`（#14161a）。
+const BACKGROUND_DARK: Color = Color(0x14, 0x16, 0x1a, 0xff);
+/// 亮色主题的窗口默认背景，取 `web/src/styles/tokens.css` 的 `--bg-0`（#f4f5f7）。
+const BACKGROUND_LIGHT: Color = Color(0xf4, 0xf5, 0xf7, 0xff);
 
 /// 创建主窗口。
 pub fn create_main(
@@ -55,11 +56,10 @@ pub fn create_main(
             .min_inner_size(MIN_WIDTH, MIN_HEIGHT)
             .center()
             .resizable(true)
-            .background_color(BACKGROUND_COLOR)
             .visible(false)
-            // 隐藏窗口里 rAF 与定时器会被冻结，前端自己调 show() 不可靠，
-            // 因此显示时机由页面加载完成事件驱动
-            .on_page_load(|webview, payload| {
+            // 隐藏窗口里 rAF 与定时器会被冻结，前端不能靠 rAF 判断首帧；
+            // 显示改由前端主体框架挂载完成后的 `startup:mark` 事件驱动
+            .on_page_load(|_webview, payload| {
                 let event = payload.event();
                 tracing::info!(
                     event = ?event,
@@ -68,11 +68,7 @@ pub fn create_main(
                     "页面加载"
                 );
                 if matches!(event, PageLoadEvent::Finished) {
-                    if let Err(error) = webview.show() {
-                        tracing::error!(%error, "页面加载完成后显示窗口失败");
-                    } else {
-                        startup::mark("window_shown");
-                    }
+                    startup::mark("page_finished");
                 }
             });
 
@@ -90,8 +86,47 @@ pub fn create_main(
     })
 }
 
-/// 兜底显示：正常情况下窗口在页面加载完成时已显示；若 3s 后仍不可见，
-/// 说明加载事件没到达（资源缺失、WebView 异常），由宿主强制显示并记 warn。
+/// 按有效主题设置窗口与 WebView 的默认背景，保证显示前底色就与界面一致。
+///
+/// `dark` 为真取暗色 `--bg-0`，否则取亮色 `--bg-0`；失败只记 warn，不阻断启动。
+pub fn apply_theme_background(window: &WebviewWindow, dark: bool) {
+    if let Err(error) = window.set_background_color(Some(background_color(dark))) {
+        tracing::warn!(%error, "设置窗口背景色失败");
+    }
+}
+
+/// 前端主体框架就绪后的显示入口。
+///
+/// `dark` 来自前端有效主题；先按主题设置背景再显示，窗口出现的第一帧即为界面本身。
+pub fn reveal_after_shell_ready(app: &AppHandle, dark: Option<bool>) {
+    let window = match app.get_webview_window(MAIN_WINDOW_LABEL) {
+        Some(window) => window,
+        None => {
+            tracing::warn!("前端主体框架就绪时找不到主窗口");
+            return;
+        }
+    };
+    if let Some(dark) = dark {
+        apply_theme_background(&window, dark);
+    }
+    if let Err(error) = window.show() {
+        tracing::error!(%error, "主体框架就绪后显示窗口失败");
+        return;
+    }
+    startup::mark("window_shown");
+}
+
+/// 主题到窗口默认背景的映射；色值与 `tokens.css` 的 `--bg-0` 同源。
+fn background_color(dark: bool) -> Color {
+    if dark {
+        BACKGROUND_DARK
+    } else {
+        BACKGROUND_LIGHT
+    }
+}
+
+/// 兜底显示：正常情况下窗口在前端主体框架就绪后已显示；若 3s 后仍不可见，
+/// 说明就绪事件没到达（资源缺失、WebView 异常），由宿主强制显示并记 warn。
 pub fn schedule_failsafe_show(app: AppHandle) {
     std::thread::spawn(move || {
         std::thread::sleep(FAILSAFE_DELAY);

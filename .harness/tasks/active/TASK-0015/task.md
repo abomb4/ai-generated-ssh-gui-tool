@@ -20,11 +20,11 @@ related_tasks: ["TASK-0004"]
 
 ## 2 目标与验收标准
 
-- 目标：在 Windows 11 + SSD 上把冷启动到主窗口可交互压到 `NFR-001` 的 ≤1.5s（5 次取中位数），并让启动全过程不出现白色帧。
+- 目标：在 Windows 11 + SSD 上把冷启动到主窗口可交互压到 `NFR-001` 的 ≤1.5s（5 次取中位数），并让窗口出现时主体框架已就绪、不出现与主题不符的空白帧。
 - 验收标准：
-  - 给定同一构建连续启动 5 次，日志能给出「进程入口 → WebView2 就绪 → 页面加载 → 窗口显示 → 前端首帧」各段毫秒值，相邻打点可直接相减。
+  - 给定同一构建连续启动 5 次，日志能给出「进程入口 → WebView2 就绪 → 页面加载 → 主体框架就绪 → 窗口显示」各段毫秒值，相邻打点可直接相减。
   - 给定 release 构建在 Windows 11 + SSD 连续启动 5 次，冷启动中位数 ≤ 1.5s（`NFR-001`）。
-  - 给定启动全过程目视或录屏，窗口可见后不出现白色帧。
+  - 给定浅色与暗色两种主题分别启动，窗口可见时主体框架已挂载，不出现先黑后白或先白后黑的空白帧。
   - 给定无会话首屏，若实测证明终端模块在关键路径上，则首屏不加载终端模块；未证明时不做该改动。
   - `cargo fmt --check`、`cargo clippy -- -D warnings`、`cargo test --workspace`、前端 `tsc` / `eslint` / `vitest` / `vite build` 全绿。
 
@@ -67,7 +67,8 @@ related_tasks: ["TASK-0004"]
 | TASK-0015/S3-02 | S3 | OWNER 连续启动 5 次并回收日志，标出各段耗时 | S3-01 | done | 日志样本与分段结论 | 2026-11-26 |
 | TASK-0015/S3-03 | S3 | 按最大耗时段做第一轮优化 | S3-02 | done | 对应源码与测试 | 2026-11-26 |
 | TASK-0015/S3-04 | S3 | 复测并迭代，直到单轮收益低于 50ms 或触及 WebView2 冷启动下限 | S3-03 | done | 复测日志与结论 | 2026-11-26 |
-| TASK-0015/S3-05 | S3 | 校验门、评审提示词与交接 | S3-04 | in_progress | 校验记录、handoff-context.md | 2026-11-26 |
+| TASK-0015/S3-06 | S3 | 窗口显示时机改为主体框架就绪后，并按有效主题设置背景 | S3-04 | done | `crates/app/src/window.rs`、`crates/app/src/lib.rs`、`web/src/main.tsx`、`web/src/shell/Shell.tsx`、`web/src/startup.ts` | 2026-11-26 |
+| TASK-0015/S3-05 | S3 | 校验门、评审提示词与交接 | S3-06 | in_progress | 校验记录、handoff-context.md | 2026-11-26 |
 
 ## 8 阻塞项
 
@@ -82,6 +83,7 @@ related_tasks: ["TASK-0004"]
 | 2026-11-26 | S3-02 完成：6 次 debug 样本显示 WebView2 环境创建 1026–10442ms 是唯一大段，页面 147–644ms，显示到 `painted` 141–228ms；证实白闪来自默认白色背景而非渲染慢 | code-generator-rust |
 | 2026-11-26 | S3-03 第一轮：窗口与 WebView 默认背景改 `#14161a`；`TerminalView` 改懒加载，主包 gzip 193.0KB→90.4KB，页面段冒烟降至 96ms | code-generator-rust |
 | 2026-11-26 | S3-04 复测：11 次 release 样本（含 3 次人工计时）环境段中位 1400ms、页面段中位 190ms、到 `window_shown` 中位 1661ms、`painted` 中位 1833ms；exe 创建到 `run` 入口 230–642ms；页面段与宿主侧已无 >50ms 可优化空间，剩余为 WebView2 冷启动与 Windows 加载/扫描 | code-generator-rust |
+| 2026-11-26 | S3-06 按 OWNER 反馈修正显示时机：窗口不再在 `PageLoadEvent::Finished` 显示，改由前端 `Shell` 的布局副作用上报 `shell_ready` 后显示，并按有效主题设置窗口背景；冒烟样本 `shell_ready` 1739ms、`window_shown` 1739ms、`dark=Some(false)`，窗口出现时外壳已挂载 | code-generator-rust |
 
 ## 10 模板变更记录
 

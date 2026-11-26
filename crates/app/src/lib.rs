@@ -188,14 +188,22 @@ pub fn run(args: Vec<OsString>) -> Result<(), AppError> {
         .setup(move |app| {
             startup::mark("setup_enter");
             // 先订阅前端打点，再建窗，避免丢掉最早的 `module_start` 事件
-            app.listen(startup::FRONTEND_MARK_EVENT, |event| {
-                startup::frontend_mark(event.payload());
+            let app_handle = app.handle().clone();
+            app.listen(startup::FRONTEND_MARK_EVENT, move |event| {
+                let mark = match startup::frontend_mark(event.payload()) {
+                    Some(mark) => mark,
+                    None => return,
+                };
+                if mark.stage == startup::SHELL_READY_STAGE {
+                    window::reveal_after_shell_ready(&app_handle, mark.dark);
+                }
             });
 
             let window = window::create_main(app, &paths.webview_dir, paths.portable)?;
             startup::mark("window_created");
             let system_dark = platform::theme::is_dark(&window);
             startup::mark("theme_resolved");
+            window::apply_theme_background(&window, system_dark);
 
             // `config.json` 的读写随 S9 的设置页接入；本切片偏好仍取内置默认值
             let prefs = lithterm_core::resolve_snapshot(&BTreeMap::new(), system_dark);
