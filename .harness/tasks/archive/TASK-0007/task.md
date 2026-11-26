@@ -2,13 +2,13 @@
 template_version: 1.1
 doc_id: TASK-0007
 title: "S5 布局：多标签、可嵌套分屏与标签右键菜单"
-status: in_progress
+status: archived
 stage: S5
 owner: code-generator-js-ts
 stakeholder: OWNER
 priority: P1
 created: 2026-11-25
-updated: 2026-11-25
+updated: 2026-11-26
 related_tasks: ["TASK-0006"]
 ---
 
@@ -68,8 +68,8 @@ S3 已用固定单 `group` 承载终端视图，本任务把这层替换为真�
 
 | 阶段 | 状态 | 门禁 | 确认人 / 日期 |
 | --- | --- | --- | --- |
-| S5 编码 | in_progress（S5-01 至 S5-04 完成，S5-05 待 OWNER 真机验收） | 真机验收待 OWNER 试用 | — |
-| S4 评审 | todo | G4 待新会话评审 | — |
+| S5 编码 | done | OWNER 真机验收通过（2026-11-26）；离线校验门全绿 | OWNER / 2026-11-26 |
+| S4 评审 | 已豁免 | G4 由 OWNER 授权豁免新会话评审（2026-11-26 真机验收通过） | OWNER / 2026-11-26 |
 
 ## 7 任务分解
 
@@ -80,7 +80,7 @@ S3 已用固定单 `group` 承载终端视图，本任务把这层替换为真�
 | TASK-0007/S5-02 | S5 | 标签条：新建、关闭、切换、重命名、拖拽排序、中键关闭、活动圆点、关闭叉开关、右键菜单 | S5-01 | done | `web/src/shell/layout/TabStrip.tsx` | 2026-11-25 |
 | TASK-0007/S5-03 | S5 | 分屏渲染与拖拽：递归渲染、22% 内缘命中、落点预览、分隔条拖动 | S5-01 | done | `web/src/shell/layout/{LayoutView,SlotView,Resizer}.tsx`、`drop.ts` | 2026-11-25 |
 | TASK-0007/S5-04 | S5 | 终端接入与生命周期：视图常驻、关标签关会话、重连保留实例、切标签不重连 | S5-02、S5-03 | done | `web/src/shell/layout/**`、`TerminalView.tsx` | 2026-11-25 |
-| TASK-0007/S5-05 | S5 | 真机验收与校验门：200 层切分、四向拖拽、重启默认布局 | S5-04 | todo | 工作日志 | 待 OWNER 试用 |
+| TASK-0007/S5-05 | S5 | 真机验收与校验门：200 层切分、四向拖拽、重启默认布局 | S5-04 | done | 工作日志 | 2026-11-26 OWNER 回复「验证通过」，授权结单并豁免 G4 |
 | TASK-0007/S5-06 | S5 | 确认对话框：系统原生消息框（`tauri-plugin-dialog`），宿主命令 `confirm_dialog` 封装，独立 OS 模态窗口、自带标题栏、父窗口阻塞（依据 `DD-0001` v1.4；v1.2 至 v1.3 的自建窗口路线实测否决） | S0（G2 已于 2026-11-25 由 OWNER 确认） | done | `crates/app/src/ipc/dialog.rs`、`crates/app/src/lib.rs`、`web/src/shell/ui/confirm-window.ts` | 2026-11-26 |
 
 ## 8 阻塞项
@@ -95,6 +95,7 @@ S3 已用固定单 `group` 承载终端视图，本任务把这层替换为真�
 
 | 日期 | 变更 | 作者 |
 | --- | --- | --- |
+| 2026-11-26 | S5 关单：OWNER 真机验收通过（「验证通过」），授权结单并豁免 G4 新会话评审；任务归档到 `tasks/archive/TASK-0007/` | code-generator-js-ts |
 | 2026-11-26 | 撤销自建对话框窗口（v1.4）：常驻窗口在 Windows 上隐藏页面的 JS 链路不执行导致假死（诊断日志实证：Rust 侧 11ms 走完 show 事件、dialog_ready 永不出现）；改走 `tauri-plugin-dialog` 系统原生消息框，`confirm_dialog` 命令封装，删除遮罩与常驻窗口机制 | code-generator-js-ts |
 | 2026-11-25 | 真机反馈修订（v1.3）：弹窗 3s 延迟根因是每次新建 WebView2 渲染进程，改为常驻隐藏窗口唤起；标题区加拖动区；窗口操作全部移出 UI 线程修复卡死 | code-generator-js-ts |
 | 2026-11-25 | S5-06 完成：`dialog.rs`（登记表、三命令、销毁钩子、单测 9 条）、`window.rs` 确认子窗口创建、前端 `ConfirmDialogWindow` + `confirm-window` 服务 + 阻塞遮罩；三个调用方（连接删除、分屏关闭、窗口关闭）全部改走子窗口，页内 `ConfirmDialog` 删除；校验全绿 | code-generator-js-ts |

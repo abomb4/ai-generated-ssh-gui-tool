@@ -57,6 +57,7 @@
 | L-017 | Windows 要关宿主拖放处理器 | WebView2 拖放拦截会让 HTML5 拖拽不触发，窗口创建时 disable_drag_drop_handler | TASK-0007 | 2026-11-25 |
 | L-018 | 右键菜单全局单例 | 菜单内容交给全局 store，一个宿主统一渲染与关闭，组件不再自持菜单状态 | TASK-0007 | 2026-11-25 |
 | L-019 | 关窗确认先拦截再销毁 | onCloseRequested 里 preventDefault，确认后 destroy；需要 allow-destroy 能力 | TASK-0007 | 2026-11-25 |
+| L-020 | Tauri 确认对话框用系统原生消息框 | 自建 WebView2 子窗口约 3s 延迟且常驻隐藏窗口 JS 不执行导致假死，改用 tauri-plugin-dialog 系统消息框 | TASK-0007 | 2026-11-26 |
 
 ## 4 条目文件
 
