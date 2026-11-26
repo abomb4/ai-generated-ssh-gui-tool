@@ -2,7 +2,7 @@
 template_version: 1.1
 doc_id: TASK-0016
 title: "S4 终端完善：终端全文搜索（FR-043）"
-status: in_progress
+status: archived
 stage: S3
 owner: code-generator-js-ts
 stakeholder: OWNER
@@ -58,7 +58,8 @@ related_tasks: ["TASK-0006"]
 
 | 阶段 | 状态 | 门禁 | 确认人 / 日期 |
 | --- | --- | --- | --- |
-| S3 编码 | in_progress | G4 待确认 |  |
+| S3 编码 | done | G4 已确认 | OWNER / 2026-11-26 |
+| S4 评审 | done | G4 已确认（`RV-0003` 复评 blocking 0） | OWNER / 2026-11-26 |
 
 ## 7 任务分解
 
@@ -85,6 +86,7 @@ related_tasks: ["TASK-0006"]
 | 2026-11-26 | 初始建任务，按 `PL-0001` 的 PU-005 开工（基于模板 v1.1） | task-coordinator |
 | 2026-11-26 | `RV-0003` 退回 S3：R-001 改「终端类令牌不随界面主题反相」，R-002 改按物理键位判定，R-004 补取色用例 | code-generator-js-ts |
 | 2026-11-26 | 登记偏离：R-003 查找条状态暂留组件内，S6 把 `term.find` 收敛进注册表时迁入 `useUiStore`（承接 PU-013、PU-014）；R-005 的 `term.*` 前缀与 R-006 的交互用例基建由 PU-030 回写设计后另开任务 | code-generator-js-ts |
+| 2026-11-26 | G4 通过（`RV-0003` 复评 blocking 0，R-007 处置）：按 OWNER 指示把 `DD-0001` v1.5 回写（4.3.7 终端令牌取用规则、6.4 `term.*` 前缀、7.3 TP-069、9 章追溯），`PL-0001` 的 PU-030 收窄，任务置 `done` 并归档 | code-generator-js-ts |
 
 ## 10 模板变更记录
 
