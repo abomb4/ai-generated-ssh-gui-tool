@@ -81,7 +81,7 @@ S3 已用固定单 `group` 承载终端视图，本任务把这层替换为真�
 | TASK-0007/S5-03 | S5 | 分屏渲染与拖拽：递归渲染、22% 内缘命中、落点预览、分隔条拖动 | S5-01 | done | `web/src/shell/layout/{LayoutView,SlotView,Resizer}.tsx`、`drop.ts` | 2026-11-25 |
 | TASK-0007/S5-04 | S5 | 终端接入与生命周期：视图常驻、关标签关会话、重连保留实例、切标签不重连 | S5-02、S5-03 | done | `web/src/shell/layout/**`、`TerminalView.tsx` | 2026-11-25 |
 | TASK-0007/S5-05 | S5 | 真机验收与校验门：200 层切分、四向拖拽、重启默认布局 | S5-04 | todo | 工作日志 | 待 OWNER 试用 |
-| TASK-0007/S5-06 | S5 | 确认对话框子窗口：常驻隐藏窗口唤起、`dialog:answer` 定向应答、排队与父窗口销毁清理、三平台统一父子窗口关系加页面遮罩阻塞、标题区拖动（依据 `DD-0001` v1.3） | S0（G2 已于 2026-11-25 由 OWNER 确认） | done | `crates/app/src/ipc/dialog.rs`、`crates/app/src/window.rs`、`web/src/shell/ui/{ConfirmDialogWindow.tsx,confirm-window.ts}`、`web/src/stores/confirm.ts` | 2026-11-25 |
+| TASK-0007/S5-06 | S5 | 确认对话框：系统原生消息框（`tauri-plugin-dialog`），宿主命令 `confirm_dialog` 封装，独立 OS 模态窗口、自带标题栏、父窗口阻塞（依据 `DD-0001` v1.4；v1.2 至 v1.3 的自建窗口路线实测否决） | S0（G2 已于 2026-11-25 由 OWNER 确认） | done | `crates/app/src/ipc/dialog.rs`、`crates/app/src/lib.rs`、`web/src/shell/ui/confirm-window.ts` | 2026-11-26 |
 
 ## 8 阻塞项
 
@@ -95,6 +95,7 @@ S3 已用固定单 `group` 承载终端视图，本任务把这层替换为真�
 
 | 日期 | 变更 | 作者 |
 | --- | --- | --- |
+| 2026-11-26 | 撤销自建对话框窗口（v1.4）：常驻窗口在 Windows 上隐藏页面的 JS 链路不执行导致假死（诊断日志实证：Rust 侧 11ms 走完 show 事件、dialog_ready 永不出现）；改走 `tauri-plugin-dialog` 系统原生消息框，`confirm_dialog` 命令封装，删除遮罩与常驻窗口机制 | code-generator-js-ts |
 | 2026-11-25 | 真机反馈修订（v1.3）：弹窗 3s 延迟根因是每次新建 WebView2 渲染进程，改为常驻隐藏窗口唤起；标题区加拖动区；窗口操作全部移出 UI 线程修复卡死 | code-generator-js-ts |
 | 2026-11-25 | S5-06 完成：`dialog.rs`（登记表、三命令、销毁钩子、单测 9 条）、`window.rs` 确认子窗口创建、前端 `ConfirmDialogWindow` + `confirm-window` 服务 + 阻塞遮罩；三个调用方（连接删除、分屏关闭、窗口关闭）全部改走子窗口，页内 `ConfirmDialog` 删除；校验全绿 | code-generator-js-ts |
 | 2026-11-25 | 第四轮（OWNER 反馈）：确认类对话框从页内居中浮层改为独立操作系统子窗口；`DD-0001` v1.2 增补确认对话框子窗口机制，新增 S5-06，设计增补待 G2 确认后编码 | code-generator-js-ts |
