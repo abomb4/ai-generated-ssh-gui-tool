@@ -3,13 +3,15 @@
 //! Ref: TASK-0004 / DD-0001 4.2.2「窗口、菜单与平台能力」、ARCH-0001 4.3
 //!
 //! 窗口默认值固定：1280×800、主屏居中、不记忆几何（FR-017）。创建时 `visible = false`，
-//! 前端首帧渲染完成后再显示，避免白屏；同时留一个定时兜底，防止前端异常时窗口永不出现。
+//! 页面加载完成后显示；窗口与 WebView 都取深色默认背景，显示到首帧之间不会露出白块。
+//! 同时留一个定时兜底，防止前端异常时窗口永不出现。
 //! WebView 用户数据目录指向 `<数据目录>/webview/`，使不同数据目录的实例互不锁死。
 
 use std::time::Duration;
 
 use lithterm_core::{AppError, ErrorCode};
 use tauri::webview::PageLoadEvent;
+use tauri::window::Color;
 use tauri::{App, AppHandle, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
 
 use crate::startup;
@@ -31,6 +33,9 @@ const MIN_WIDTH: f64 = 900.0;
 const MIN_HEIGHT: f64 = 560.0;
 /// 兜底显示延迟
 const FAILSAFE_DELAY: Duration = Duration::from_secs(3);
+/// 窗口与 WebView 的默认背景色，取 `web/src/styles/tokens.css` 的 `--bg-0`（#14161a）；
+/// 同时写入窗口擦除画刷与 WebView2 默认背景，避免显示到首帧之间露出白块。
+const BACKGROUND_COLOR: Color = Color(0x14, 0x16, 0x1a, 0xff);
 
 /// 创建主窗口。
 pub fn create_main(
@@ -50,9 +55,10 @@ pub fn create_main(
             .min_inner_size(MIN_WIDTH, MIN_HEIGHT)
             .center()
             .resizable(true)
+            .background_color(BACKGROUND_COLOR)
             .visible(false)
             // 隐藏窗口里 rAF 与定时器会被冻结，前端自己调 show() 不可靠，
-            // 因此「首帧后显示」由页面加载完成事件驱动
+            // 因此显示时机由页面加载完成事件驱动
             .on_page_load(|webview, payload| {
                 let event = payload.event();
                 tracing::info!(

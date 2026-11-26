@@ -64,10 +64,10 @@ related_tasks: ["TASK-0004"]
 | --- | --- | --- | --- | --- | --- | --- |
 | TASK-0015/S0 | S0 | 建任务、登记 INDEX 与 PU-034 | — | done | 本文件、handoff-context.md、work-log.md | 2026-11-26 |
 | TASK-0015/S3-01 | S3 | 启动阶段打点：宿主各阶段 + 前端关键点，日志带自入口毫秒数 | S0 | done | `crates/app/src/startup.rs`、`crates/app/src/lib.rs`、`crates/app/src/window.rs`、`web/src/startup.ts`、`web/src/main.tsx` | 2026-11-26 |
-| TASK-0015/S3-02 | S3 | OWNER 连续启动 5 次并回收日志，标出各段耗时 | S3-01 | in_progress | 日志样本与分段结论 | 2026-11-26 |
-| TASK-0015/S3-03 | S3 | 按最大耗时段做第一轮优化 | S3-02 | todo | 对应源码与测试 |  |
-| TASK-0015/S3-04 | S3 | 复测并迭代，直到单轮收益低于 50ms 或触及 WebView2 冷启动下限 | S3-03 | todo | 复测日志与结论 |  |
-| TASK-0015/S3-05 | S3 | 校验门、评审提示词与交接 | S3-04 | todo | 校验记录、handoff-context.md |  |
+| TASK-0015/S3-02 | S3 | OWNER 连续启动 5 次并回收日志，标出各段耗时 | S3-01 | done | 日志样本与分段结论 | 2026-11-26 |
+| TASK-0015/S3-03 | S3 | 按最大耗时段做第一轮优化 | S3-02 | done | 对应源码与测试 | 2026-11-26 |
+| TASK-0015/S3-04 | S3 | 复测并迭代，直到单轮收益低于 50ms 或触及 WebView2 冷启动下限 | S3-03 | done | 复测日志与结论 | 2026-11-26 |
+| TASK-0015/S3-05 | S3 | 校验门、评审提示词与交接 | S3-04 | in_progress | 校验记录、handoff-context.md | 2026-11-26 |
 
 ## 8 阻塞项
 
@@ -79,6 +79,9 @@ related_tasks: ["TASK-0004"]
 | --- | --- | --- |
 | 2026-11-26 | 初始建任务（基于模板 v1.1），登记 PU-034 | OWNER |
 | 2026-11-26 | S3-01 完成：新增 `startup:mark` 诊断事件（前端 `emit` → 宿主 `listen`）与宿主阶段打点；该事件尚未登记到 `DD-0001` 5.2，G4 前决定保留并回写或删除 | code-generator-rust |
+| 2026-11-26 | S3-02 完成：6 次 debug 样本显示 WebView2 环境创建 1026–10442ms 是唯一大段，页面 147–644ms，显示到 `painted` 141–228ms；证实白闪来自默认白色背景而非渲染慢 | code-generator-rust |
+| 2026-11-26 | S3-03 第一轮：窗口与 WebView 默认背景改 `#14161a`；`TerminalView` 改懒加载，主包 gzip 193.0KB→90.4KB，页面段冒烟降至 96ms | code-generator-rust |
+| 2026-11-26 | S3-04 复测：11 次 release 样本（含 3 次人工计时）环境段中位 1400ms、页面段中位 190ms、到 `window_shown` 中位 1661ms、`painted` 中位 1833ms；exe 创建到 `run` 入口 230–642ms；页面段与宿主侧已无 >50ms 可优化空间，剩余为 WebView2 冷启动与 Windows 加载/扫描 | code-generator-rust |
 
 ## 10 模板变更记录
 
