@@ -1047,6 +1047,51 @@
   pointer-events: none;
 }
 
+/* 查找条：覆盖在终端右上角，不参与布局，开关不改变列行 */
+.findbar {
+  position: absolute;
+  top: var(--sp-4);
+  right: var(--sp-4);
+  z-index: 8;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: var(--sp-1) var(--sp-2);
+  background: var(--bg-1);
+  border: var(--bd-w) solid var(--bd-2);
+  border-radius: var(--r);
+  box-shadow: var(--shadow);
+}
+
+.findbar-input {
+  width: var(--find-w);
+  padding: var(--sp-1) var(--sp-2);
+  font-size: var(--fs-sm);
+  background: var(--bg-2);
+}
+
+.findbar-count {
+  min-width: var(--find-count-w);
+  color: var(--fg-3);
+  font-family: var(--mono);
+  font-size: var(--fs-xs);
+  text-align: center;
+}
+
+.findbar-case {
+  padding: var(--sp-1) var(--sp-2);
+  border: var(--bd-w) solid var(--bd-2);
+  border-radius: var(--r);
+  color: var(--fg-3);
+  font-size: var(--fs-xs);
+}
+
+.findbar-case.on {
+  background: var(--ac-soft);
+  border-color: var(--ac);
+  color: var(--ac);
+}
+
 .tab-pane {
   display: none;
   flex: 1;

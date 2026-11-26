@@ -40,6 +40,8 @@
   --dot-w: calc(8px * var(--ui-zoom));
   --dot-sm: calc(4px * var(--ui-zoom));
   --resizer-w: calc(4px * var(--ui-zoom));
+  --find-w: calc(170px * var(--ui-zoom));
+  --find-count-w: calc(44px * var(--ui-zoom));
 
   /* 背景层级：由外到内逐层变化 */
   --bg-0: #14161a;
@@ -79,6 +81,9 @@
   --t-fg: #c9d1d9;
   --t-cursor: #7ec7ff;
   --t-sel: rgba(76, 154, 255, 0.28);
+  /* 查找高亮：xterm 装饰要求不透明 #RRGGBB，概览条标记复用 --warn 与 --ac */
+  --t-find: #4a3a12;
+  --t-find-active: #4c9aff;
   --c0: #3b4048;
   --c1: #e5534b;
   --c2: #4caf6d;
@@ -105,6 +110,10 @@
   --bg-2: #fafbfc;
   --bg-3: #eef1f5;
   --bg-4: #e3e8ef;
+
+  /* 终端查找高亮：浅色下反相，避免与白底混同 */
+  --t-find: #ffe9a8;
+  --t-find-active: #2f6fed;
 
   --bd: #dfe4ea;
   --bd-2: #cbd3dd;
