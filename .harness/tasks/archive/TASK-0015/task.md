@@ -2,7 +2,7 @@
 template_version: 1.1
 doc_id: TASK-0015
 title: "启动性能优化：NFR-001 冷启动到可交互"
-status: in_progress
+status: archived
 stage: S3
 owner: code-generator-rust
 stakeholder: OWNER
@@ -56,7 +56,7 @@ related_tasks: ["TASK-0004"]
 
 | 阶段 | 状态 | 门禁 | 确认人 / 日期 |
 | --- | --- | --- | --- |
-| S3 编码 | in_progress | G4 待评审 |  |
+| S3 编码 | done | G4 由 OWNER 授权豁免 | OWNER / 2026-11-26 |
 
 ## 7 任务分解
 
@@ -68,7 +68,7 @@ related_tasks: ["TASK-0004"]
 | TASK-0015/S3-03 | S3 | 按最大耗时段做第一轮优化 | S3-02 | done | 对应源码与测试 | 2026-11-26 |
 | TASK-0015/S3-04 | S3 | 复测并迭代，直到单轮收益低于 50ms 或触及 WebView2 冷启动下限 | S3-03 | done | 复测日志与结论 | 2026-11-26 |
 | TASK-0015/S3-06 | S3 | 窗口显示时机改为主体框架就绪后，并按有效主题设置背景 | S3-04 | done | `crates/app/src/window.rs`、`crates/app/src/lib.rs`、`web/src/main.tsx`、`web/src/shell/Shell.tsx`、`web/src/startup.ts` | 2026-11-26 |
-| TASK-0015/S3-05 | S3 | 校验门、评审提示词与交接 | S3-06 | in_progress | 校验记录、handoff-context.md | 2026-11-26 |
+| TASK-0015/S3-05 | S3 | 校验门、评审提示词与交接 | S3-06 | done | 校验记录、handoff-context.md | 2026-11-26 |
 
 ## 8 阻塞项
 
@@ -84,6 +84,7 @@ related_tasks: ["TASK-0004"]
 | 2026-11-26 | S3-03 第一轮：窗口与 WebView 默认背景改 `#14161a`；`TerminalView` 改懒加载，主包 gzip 193.0KB→90.4KB，页面段冒烟降至 96ms | code-generator-rust |
 | 2026-11-26 | S3-04 复测：11 次 release 样本（含 3 次人工计时）环境段中位 1400ms、页面段中位 190ms、到 `window_shown` 中位 1661ms、`painted` 中位 1833ms；exe 创建到 `run` 入口 230–642ms；页面段与宿主侧已无 >50ms 可优化空间，剩余为 WebView2 冷启动与 Windows 加载/扫描 | code-generator-rust |
 | 2026-11-26 | S3-06 按 OWNER 反馈修正显示时机：窗口不再在 `PageLoadEvent::Finished` 显示，改由前端 `Shell` 的布局副作用上报 `shell_ready` 后显示，并按有效主题设置窗口背景；冒烟样本 `shell_ready` 1739ms、`window_shown` 1739ms、`dark=Some(false)`，窗口出现时外壳已挂载 | code-generator-rust |
+| 2026-11-26 | OWNER 决定收口：G4 评审豁免；遗留「本机 NFR-001 未达标（WebView2 冷启动 + Windows 加载/扫描）」按已接受风险记录 | OWNER |
 
 ## 10 模板变更记录
 

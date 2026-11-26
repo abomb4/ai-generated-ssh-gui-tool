@@ -7,7 +7,7 @@ status: living
 stakeholder: OWNER
 related_tasks: ["TASK-0008"]
 based_on: ["REQ-0001", "ARCH-0001", "DD-0001"]
-version: 0.6
+version: 0.7
 updated: 2026-11-26
 author: task-coordinator
 ---
@@ -76,8 +76,8 @@ author: task-coordinator
 | S10 内存展示 | CMP-013、CMP-001、CMP-006 / FR-037、FR-059、FR-060 | 1 | 1 | 0 | 0 | 已完成 | TASK-0014；G4 通过，OWNER 验收「已展示」 |
 | 跨切片 | 设计与实现的差异回写 | 1 | 0 | 0 | 1 | 未开始 | 可随时插入 |
 | 流程改进 | AI 临时文件规范与归档脚本 | 2 | 2 | 0 | 0 | 已完成 | TASK-0009、TASK-0010 均已归档 |
-| 启动性能 | 启动诊断与优化 | 1 | 0 | 1 | 0 | 进行中 | TASK-0015；先测量后改动，目标 `NFR-001` |
-| 合计 | — | 34 | 7 | 1 | 26 | — | — |
+| 启动性能 | 启动诊断与优化 | 1 | 1 | 0 | 0 | 已完成 | TASK-0015；本机 `NFR-001` 未达标按已接受风险登记 |
+| 合计 | — | 34 | 8 | 0 | 26 | — | — |
 
 ## 4 交付单元
 
@@ -92,12 +92,14 @@ author: task-coordinator
 | PU-032 | 流程改进 | `TASK-0010` | Python 归档脚本与协调技能、资产登记 | 非法 ID 拒绝、dry-run 无写入、真实归档与重复拒绝均通过，harness-check 0 error | 无 |
 | PU-033 | S10 内存展示 | `TASK-0014` | Windows 宿主与 WebView2 进程总和、`app:mem` 事件、状态栏总内存与悬停分项、连续失败置灰、Linux/macOS 占位 | OWNER 真机验收「已展示」；G4 通过（RV-0002 复评 R-001 ~ R-008 关闭）；Rust 35 条、前端 134 条用例通过，clippy/tsc/eslint 0 error | Linux 与 macOS 真实采样按 DD 4.2.4 预留，后续另开任务；新窗口事件即时刷新留 S9 |
 | PU-004 | S5 布局 | `TASK-0007` | 布局树纯函数、标签条与右键菜单、四向切分与 22% 落点、终端 portal 常驻、全局右键菜单、关闭确认；确认类对话框按 `DD-0001` v1.4 走系统原生消息框（`tauri-plugin-dialog`） | OWNER 真机验收通过（2026-11-26「验证通过」），G4 由 OWNER 授权豁免；前端 134 条、宿主 35 条用例通过，clippy/tsc/eslint/vite 0 error | `ui.show_tab_close` 关闭叉隐藏顺延 S9，见 PU-025；`Ctrl+Shift+W` 与键位归 S6，见 PU-014 |
+| PU-034 | 启动性能 | `TASK-0015` | 宿主与前端启动阶段打点；窗口改为前端主体框架就绪后显示并按有效主题设背景；`TerminalView` 按需加载，主包 gzip 193.0KB→90.4KB | 11 次 release 采样：环境段中位 1400ms、页面段中位 190ms；`shell_ready` 与 `window_shown` 同一毫秒（debug 1739ms / release 1320ms），`dark=Some(false)`；G4 由 OWNER 授权豁免；宿主 39 条、前端 134 条用例通过 | 本机 `NFR-001` 未达标（release 到窗口中位 1661ms + 加载 230–642ms），按已接受风险登记 |
 
 ### 4.2 进行中
 
+暂无进行中单元。
+
 | 单元 | 切片 | 承载任务 | 当前进度 | 剩余判据 | 下一步 |
 | --- | --- | --- | --- | --- | --- |
-| PU-034 | 启动性能 | `TASK-0015` | 11 次 release 采样：环境段中位 1400ms、页面段中位 190ms；窗口改为前端主体框架就绪后显示并按有效主题设背景，冒烟 `shell_ready`/`window_shown` 同为 1739ms；主包 gzip 90.4KB | 5 次采样日志可分段；release 冷启动中位数 ≤1.5s；浅色与暗色主题可见时均无空帧；校验门全绿 | 代码侧已无 >50ms 可优化段；等 OWNER 双主题目视确认后转 S4 |
 
 ### 4.3 待开始
 
@@ -147,6 +149,7 @@ author: task-coordinator
 | S1 三处实现偏离 | `TASK-0004` 交接摘要 | 代码与 `ARCH-0001`、`DD-0001` 的措辞不一致 | PU-030 | 未开始 |
 | 连接清单双击语义 | `TASK-0006` 交接摘要 | 双击打开会话、编辑器改走右键菜单，与 S2 实现不同 | PU-030 | 未开始 |
 | 终端主题与字号 | `TASK-0006` 交接摘要 | 取固定值，未接偏好 | PU-026 | 未开始 |
+| 启动性能本机未达 NFR-001 | `TASK-0015` 交接摘要 | release 到窗口中位 1661ms，另需 exe 加载 230–642ms；环境段 1400ms 为 WebView2 冷启动，代码侧已无 >50ms 可优化段 | 无（OWNER 已接受） | 已接受 |
 | 编码仅 UTF-8 | `TASK-0006` 交接摘要 | 已回写需求 v1.10 与 `DD-0001` v0.9 | 无（已收口） | 已关闭 |
 | Windows 私钥 ACL 不细查 | `TASK-0006` 交接摘要 | 按只校验可读实现并回写设计，作为已知限制 | 无（已收口） | 已接受 |
 | 断线提示栏带按钮 | `TASK-0006` 交接摘要 | 与原文「覆盖层只提示」冲突，已按 OWNER 要求回写 `DD-0001` v0.9 | 无（已收口） | 已关闭 |
@@ -185,6 +188,7 @@ author: task-coordinator
 | 0.5 | 2026-11-25 | PU-033 通过 G4 并移入已完成：OWNER 真机验收「已展示」，RV-0002 复评 R-001 ~ R-008 全部关闭；S10 早于 S7 完成，S7 落地时复核状态栏布局 | task-coordinator |
 | 0.5 | 2026-11-26 | PU-004（S5 布局）通过 OWNER 真机验收并移入已完成，G4 由 OWNER 授权豁免；任务 TASK-0007 归档 | task-coordinator |
 | 0.6 | 2026-11-26 | 新增临时单元 PU-034（启动性能诊断与优化），登记 TASK-0015 并置进行中；单元总数增至 34 | task-coordinator |
+| 0.7 | 2026-11-26 | PU-034 由 OWNER 收口：G4 豁免并移入已完成；本机未达 `NFR-001` 按已接受风险登记；任务 TASK-0015 归档 | task-coordinator |
 
 ## 9 模板变更记录
 

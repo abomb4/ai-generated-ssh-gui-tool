@@ -1,12 +1,12 @@
 ---
 template_version: 1.1
 task_id: TASK-0015
-updated: 2026-11-26 11:50
+updated: 2026-11-26 12:00
 stage: S3
-status: in_progress
+status: archived
 stakeholder: OWNER
-resume_from: "S3-05 校验与交接"
-next_action: "请 OWNER 在浅色与暗色主题各启动一次，确认窗口出现时外壳已就绪、无黑/白空帧"
+resume_from: "无（任务已收口）"
+next_action: "无（任务已归档）"
 ---
 
 # 交接摘要：启动性能优化（NFR-001）
@@ -28,7 +28,7 @@ next_action: "请 OWNER 在浅色与暗色主题各启动一次，确认窗口�
 
 ## 3 当前卡点
 
-无。需要 OWNER 在浅色与暗色主题下各目视启动一次，确认窗口出现时没有黑/白空帧。
+无。OWNER 已决定收口，G4 豁免；本机 `NFR-001` 未达标按已接受风险记录。
 
 ## 4 下一步（具体到动作）
 
@@ -67,7 +67,7 @@ next_action: "请 OWNER 在浅色与暗色主题各启动一次，确认窗口�
 | --- | --- | --- |
 | G1 需求 | 已确认（`NFR-001` 在 REQ-0001 内） | OWNER |
 | G2 设计 | 已确认（`DD-0001` 4.2.1） | OWNER |
-| G4 评审 | 未确认 |  |
+| G4 评审 | 已豁免 | OWNER / 2026-11-26 |
 
 ## 9 评审提示词
 
