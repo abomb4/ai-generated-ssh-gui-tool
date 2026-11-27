@@ -15,6 +15,7 @@ import { ConnectionsPanel } from './connections/ConnectionsPanel';
 import { LayoutView } from './layout/LayoutView';
 import { ContextMenu } from './menu/ContextMenu';
 import { MenuBar } from './MenuBar';
+import { Palette } from './palette/Palette';
 import { StatusBar } from './StatusBar';
 import { initSessionPrompts } from './terminal/prompts';
 import { Toasts } from './Toasts';
@@ -89,6 +90,7 @@ export function Shell({ info }: ShellProps): JSX.Element {
       </div>
       <StatusBar info={info} />
       <ContextMenu />
+      <Palette />
       <WindowCloseGuard />
       <Toasts />
     </div>

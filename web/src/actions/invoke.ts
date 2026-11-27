@@ -183,6 +183,13 @@ function requestDeleteGroup(groupId: string): boolean {
 /** 已接线的动作；不在表内的动作在渲染层置灰。 */
 const HANDLERS: ReadonlyMap<string, ActionHandler> = new Map<string, ActionHandler>([
   ['app.quit', () => closeWindow()],
+  [
+    'app.command-palette',
+    () => {
+      useUiStore.getState().openPalette();
+      return true;
+    },
+  ],
   ['win.close-window', () => closeWindow()],
 
   [

@@ -1,14 +1,18 @@
-// 交互切片：编辑器与对话框的打开目标、标签重命名态、查找条状态。
+// 交互切片：编辑器与对话框的打开目标、标签重命名态、查找条、命令面板运行态。
 // Ref: TASK-0018 / FR-034、FR-038、DD-0001 4.3.1「状态切片」
 // Ref: TASK-0020 / FR-043、API-113（查找条归 `ui` 切片）
+// Ref: TASK-0021 / FR-028、FR-029（命令面板打开态与最近使用归 `ui` 切片）
 //
-// 动作分发（菜单栏、右键菜单、快捷键与后续命令面板）不能直接碰组件的局部状态，
+// 动作分发（菜单栏、右键菜单、快捷键与命令面板）不能直接碰组件的局部状态，
 // 因此把这些「要打开什么」的意图放在本切片，由对应组件订阅后渲染。
 // 查找条按标签键各存一份：多标签同时开查找互不影响，只按运行期记忆、不落盘。
 
 import { create } from 'zustand';
 
 import type { Group } from '../types/generated/Group';
+
+/** 命令面板最近使用保留的条目数；超出后丢弃最旧的一条。 */
+const PALETTE_RECENT_LIMIT = 20;
 
 /** 打开连接编辑器的目标。 */
 export type ConnectionEditorTarget =
@@ -57,6 +61,10 @@ interface UiState {
   readonly renamingTabKey: string | null;
   /** 按标签键索引的查找条状态 */
   readonly findBars: Readonly<Record<string, FindBarState>>;
+  /** 命令面板是否打开 */
+  readonly paletteOpen: boolean;
+  /** 命令面板最近使用的条目 ID，越靠前越新 */
+  readonly paletteRecent: readonly string[];
   /** 打开连接编辑器 */
   readonly openConnectionEditor: (target: ConnectionEditorTarget) => void;
   /** 关闭连接编辑器 */
@@ -79,6 +87,12 @@ interface UiState {
   readonly toggleFindCase: (tabKey: string) => void;
   /** 丢弃该标签的查找条状态；标签关闭时调用 */
   readonly forgetFind: (tabKey: string) => void;
+  /** 打开命令面板 */
+  readonly openPalette: () => void;
+  /** 关闭命令面板 */
+  readonly closePalette: () => void;
+  /** 记录一次命令面板条目使用；重复使用提到最前 */
+  readonly notePaletteUse: (id: string) => void;
 }
 
 export const useUiStore = create<UiState>()((set) => ({
@@ -86,6 +100,8 @@ export const useUiStore = create<UiState>()((set) => ({
   groupDialog: null,
   renamingTabKey: null,
   findBars: {},
+  paletteOpen: false,
+  paletteRecent: [],
   openConnectionEditor: (target) => {
     set({ connectionEditor: target });
   },
@@ -126,6 +142,18 @@ export const useUiStore = create<UiState>()((set) => ({
       const next = { ...state.findBars };
       delete next[tabKey];
       return { findBars: next };
+    });
+  },
+  openPalette: () => {
+    set({ paletteOpen: true });
+  },
+  closePalette: () => {
+    set({ paletteOpen: false });
+  },
+  notePaletteUse: (id) => {
+    set((state) => {
+      const rest = state.paletteRecent.filter((entry) => entry !== id);
+      return { paletteRecent: [id, ...rest].slice(0, PALETTE_RECENT_LIMIT) };
     });
   },
 }));

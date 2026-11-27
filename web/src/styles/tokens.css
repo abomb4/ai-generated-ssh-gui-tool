@@ -42,6 +42,9 @@
   --resizer-w: calc(4px * var(--ui-zoom));
   --find-w: calc(170px * var(--ui-zoom));
   --find-count-w: calc(44px * var(--ui-zoom));
+  --palette-w: calc(560px * var(--ui-zoom));
+  --palette-top: calc(88px * var(--ui-zoom));
+  --palette-row-h: calc(30px * var(--ui-zoom));
 
   /* 背景层级：由外到内逐层变化 */
   --bg-0: #14161a;

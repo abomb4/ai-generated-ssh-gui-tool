@@ -215,6 +215,16 @@
   "dialog.group.new": "新建分组",
   "dialog.group.rename": "重命名分组",
 
+  "palette.title": "命令面板",
+  "palette.list": "命令面板条目",
+  "palette.placeholder": "搜索动作或连接",
+  "palette.empty": "无匹配项",
+  "palette.reason.unwired": "尚未接入",
+  "palette.reason.disabled": "当前不可用",
+  "palette.hint.move": "↑↓ 选择",
+  "palette.hint.run": "回车执行",
+  "palette.hint.close": "Esc 关闭",
+
   "toast.created": "连接已创建",
   "toast.saved": "已保存",
   "toast.deleted": "已删除",

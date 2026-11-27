@@ -43,6 +43,13 @@ describe('isActionWired', () => {
   });
 });
 
+describe('invokeAction：命令面板', () => {
+  it('shouldOpenPaletteWhenActionInvoked', () => {
+    expect(invokeAction('app.command-palette')).toBe(true);
+    expect(useUiStore.getState().paletteOpen).toBe(true);
+  });
+});
+
 describe('invokeAction：目标缺失', () => {
   it('shouldReturnFalseWhenActionHasNoHandler', () => {
     expect(invokeAction('help.about')).toBe(false);
