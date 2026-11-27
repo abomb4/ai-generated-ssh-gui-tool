@@ -1,19 +1,19 @@
 ---
 template_version: 1.1
 task_id: TASK-0018
-updated: 2026-11-27 09:20
-stage: S3
-status: in_progress
+updated: 2026-11-27 10:10
+stage: S4
+status: archived
 stakeholder: OWNER
-resume_from: "S3/按 RV-0005 整改完成"
-next_action: "新开会话做复评，在 review.md 追加复核记录；blocking 为 0 后改 PU-016 行并归档"
+resume_from: "S4/复评通过待归档"
+next_action: "改 PL-0001 的 PU-016 行后执行 archive-task.py 归档"
 ---
 
 # 交接摘要：S6 动作面：菜单栏渲染与四类右键菜单同源（FR-034、FR-038）
 
 ## 1 一句话现状
 
-`RV-0005` 的 R-001（blocking）与 R-002 至 R-008 已全部整改：右键成员只由注册表 `contexts` 声明、菜单模型只排序，并有集合相等断言；待复评。
+`RV-0005` 复评通过（blocking 0），OWNER 于 2026-11-27 确认 G4；任务已关单，PU-016 已移入实现计划「已完成」，待归档。
 
 ## 2 已完成
 
@@ -29,12 +29,12 @@ next_action: "新开会话做复评，在 review.md 追加复核记录；blockin
 
 ## 3 当前卡点
 
-无。R-001 已关闭：成员只由 `ACTION_DESCRIPTORS.contexts` 决定，`context.test.ts` 逐一断言五类目标的成员集合与声明集合相等。
+无。R-001 已关闭：成员只由 `ACTION_DESCRIPTORS.contexts` 决定，`context.test.ts` 逐一断言五类目标的成员集合与声明集合相等；复评与 G4 均已通过。
 
 ## 4 下一步（具体到动作）
 
-1. 新开会话做复评，在 `review.md` 原文追加复核记录（重点 R-001，另核对 R-002 至 R-008 是否关闭）。
-2. blocking 为 0 后改实现计划的 PU-016 行，并用 `archive-task.py` 归档。
+1. 已改 `PL-0001` 的 PU-016 行为「已完成」并补验证证据。
+2. 已用 `archive-task.py` 归档本任务目录并同步双索引。
 
 ## 5 必须继承的关键决策
 
@@ -69,7 +69,8 @@ next_action: "新开会话做复评，在 review.md 追加复核记录；blockin
 | --- | --- | --- |
 | G1 需求 | 已确认 | OWNER / 2026-11-19 |
 | G2 设计 | 已确认 | OWNER / 2026-11-23 |
-| G4 评审 | 未通过，待复评（`RV-0005`：blocking 1 已整改、minor 7 已整改） | code-reviewer / 2026-11-26 |
+| G4 评审 | 已确认（`RV-0005` 复评通过，blocking 0；R-001 至 R-008 全部关闭） | OWNER / 2026-11-27 |
+| G5 归档 | 已确认 | OWNER / 2026-11-27 |
 
 ## 9 评审提示词
 

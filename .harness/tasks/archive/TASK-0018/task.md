@@ -2,13 +2,13 @@
 template_version: 1.1
 doc_id: TASK-0018
 title: "S6 动作面：菜单栏渲染与四类右键菜单同源（FR-034、FR-038）"
-status: in_progress
-stage: S3
+status: archived
+stage: S4
 owner: code-generator-js-ts
 stakeholder: OWNER
 priority: P0
 created: 2026-11-26
-updated: 2026-11-26
+updated: 2026-11-27
 related_tasks: ["TASK-0017"]
 ---
 
@@ -64,14 +64,14 @@ related_tasks: ["TASK-0017"]
 | S3 | `web/src/shell/layout/TabStrip.tsx` | done |
 | S3 | `web/src/shell/connections/ConnectionsPanel.tsx` | done |
 | S3 | `web/src/shell/terminal/TerminalView.tsx` | done |
-| S4 | `.harness/tasks/active/TASK-0018/review.md` | `RV-0005` 已产出（blocking 1 条，已整改待复评） |
+| S4 | `.harness/tasks/active/TASK-0018/review.md` | `RV-0005` 复评通过，G4 已确认 |
 
 ## 6 阶段状态
 
 | 阶段 | 状态 | 门禁 | 确认人 / 日期 |
 | --- | --- | --- | --- |
 | S3 编码 | done | 无 | 2026-11-27 按 `RV-0005` 整改完成 |
-| S4 评审 | done | G4 待确认 | 待复评 |
+| S4 评审 | done | G4 已确认 | OWNER / 2026-11-27 |
 
 ## 7 任务分解
 
@@ -101,6 +101,7 @@ related_tasks: ["TASK-0017"]
 | 2026-11-26 | 初始建任务，承接 PU-016（基于模板 v1.1） | task-coordinator |
 | 2026-11-26 | 补窗口 `close` 权限，修「退出」无效（OWNER 试用反馈） | code-generator-js-ts |
 | 2026-11-27 | 按 `RV-0005` 整改 R-001 至 R-008，新增 S3-06 | code-generator-js-ts |
+| 2026-11-27 | 复评通过（blocking 0），OWNER 确认 G4，任务关单归档 | task-coordinator |
 
 ## 10 模板变更记录
 

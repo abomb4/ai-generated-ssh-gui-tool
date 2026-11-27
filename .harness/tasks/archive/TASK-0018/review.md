@@ -3,7 +3,7 @@ template_version: 1.0
 doc_id: RV-0005
 doc_type: review
 stage: S4
-status: draft
+status: confirmed
 stakeholder: OWNER
 related_tasks: ["TASK-0018"]
 reviewed_scope:
@@ -30,8 +30,8 @@ reviewed_scope:
   ]
 based_on: ["REQ-0001", "DD-0001", "PL-0001"]
 reviewer: "code-reviewer"
-version: 0.1
-updated: 2026-11-26
+version: 0.3
+updated: 2026-11-27
 ---
 
 # 代码评审：S6 动作面：菜单栏渲染与四类右键菜单同源（FR-034、FR-038）
@@ -128,9 +128,64 @@ updated: 2026-11-26
 | 版本 | 日期 | 变更内容 | 作者 |
 | --- | --- | --- | --- |
 | 0.1 | 2026-11-26 | 初稿（基于模板 v1.0）：blocking 1 条、minor 7 条，结论退回 S3 | code-reviewer |
+| 0.2 | 2026-11-27 | 追加复核记录：R-001 至 R-008 全部关闭，blocking 0，结论改为通过 | code-reviewer |
+| 0.3 | 2026-11-27 | OWNER 确认 G4 通过，状态置 `confirmed` | task-coordinator |
 
 ## 8 模板变更记录
 
 | 模板版本 | 日期 | 变更内容 |
 | --- | --- | --- |
 | 1.0 | 2026-11-18 | 初版：门禁与追溯前置检查、问题分级、规范执行表（先语言硬约束、后通用各节）、结论二选一 |
+
+## 9 复核记录（2026-11-27，`RV-0005` 复评）
+
+本次复核在新会话中进行，未读 `TASK-0018/work-log.md`；只依据 `task.md`、`handoff-context.md`、上文的原问题条目、已确认需求与设计、整改后的代码与测试。原问题条目不改写，逐条记「关闭 / 未关闭」。
+
+### 9.1 复核方式与实测
+
+| 项 | 结果与证据 |
+| --- | --- |
+| 门禁 | `REQ-0001`、`DD-0001` 仍为 `confirmed`（OWNER / 2026-11-25），与初评一致 |
+| 类型检查（`web/`） | `npx tsc --noEmit` 退出码 0 |
+| Lint（`web/`） | `npx eslint .` 退出码 0 |
+| 单元用例（`web/`） | `npx vitest run` 19 个文件 232 条全绿（初评时 215 条，本次新增 17 条） |
+| 评审视角 | 只读需求、设计、任务卡、代码与测试；未采信交接摘要的自述结论，逐条回源码核对 |
+
+### R-001 复核（原 blocking）
+
+| 检查点 | 结果 | 证据 |
+| --- | --- | --- |
+| 成员来源只有注册表 `contexts` | 是 | `context.ts` 的 `membersOf` 以 `ACTION_DESCRIPTORS.filter((descriptor) => descriptor.contexts.includes(target))` 取成员；`TAB_ORDER`、`SPLIT_ORDER`、`TERMINAL_ORDER`、`CONNECTION_ORDER`、`GROUP_ORDER` 只经 `rankIn` 参与排序，不再决定谁出现 |
+| 顺序表缺项时的行为 | 符合 | `membersOf` 先过滤再排序，`rankIn` 对不在表内的成员返回 `order.length`，缺项保留注册表声明次序，不会被顺序表静默丢弃 |
+| 四向分屏归属 | 已补 | `registry.ts` 中 `split.left`、`split.right`、`split.up`、`split.down` 均为 `contexts: ['tab', 'split']`，标签右键可见；`split.close` 仍只属 `split` |
+| 五类目标集合相等断言 | 是 | `context.test.ts` 的「右键成员与注册表一致」用例逐类比较 `sorted(idsOf(model))` 与 `sorted(declaredIn(target))`，覆盖 `tab`、`split`、`connection`、`group`、`terminal`；`toEqual` 双向比对，缺项与多项都会失败 |
+| 启动期入口校验 | 已补 | `validateRegistry` 增加 `menu === null && contexts.length === 0` 即报「动作没有任何入口」，并有 `registry.test.ts` 用例守护；`contexts` 重复归属另有校验用例 |
+| 呈现次序 | 未被整改破坏 | 标签、分屏、连接行、分组行、终端五类的次序断言仍与 `DD-0001` 4.3.2、4.3.4 一致，集合用例与次序用例同时通过 |
+
+判定：**关闭**。右键成员已收敛为注册表 `contexts` 一处，`context.ts` 退回纯排序职责，原「两份互相矛盾的成员定义」不再存在。
+
+### R-002 至 R-008 复核
+
+| ID | 原级别 | 判定 | 证据 |
+| --- | --- | --- | --- |
+| R-002 | minor | 关闭 | `TabContextFacts` 已无 `canCloseGroup`，标签菜单不再有 `'split.close'` 覆盖项；`buildConnectionContextModel` 直接一次返回，无 `let order` 重赋值；`GROUP_ORDER` 单处声明，`'conn.new-group'` 字面量不再重复 |
+| R-003 | minor | 关闭 | `sftp.rename`、`sftp.delete`、`sftp.chmod`、`sftp.chown` 均声明 `contexts: ['file']`，与 `sftp.upload` 等三条一致；`validateRegistry` 的「至少一个入口」规则与用例已落地；渲染随 S8 已登记在实现计划台账 |
+| R-004 | minor | 关闭 | `ConnectionsPanel.tsx` 的根层 `onContextMenu` 只挂在 `div.tree`；`panel-search` 输入框在树容器之外，恢复原生文本菜单；连接行与分组行各自的菜单仍在 `showMenu` 中 `preventDefault` + `stopPropagation`，不会冒泡成根菜单 |
+| R-005 | minor | 关闭 | `invoke.test.ts` 扩到 20 条：分屏切分与关闭、焦点前后切换、均分、标签前后切换与空分屏、关闭其他标签、重连、终端五类动作的转发、连接编辑器与分组对话框、无 Tauri 窗口 API 时的退出与关窗；初评点名的空分屏、单标签、只保留目标标签三类边界均有对应用例 |
+| R-006 | minor | 关闭 | `PL-0001` 台账改为实数 44 条（72 条中 28 条已接线）并按承接单元点名：面板视图与工具栏、布局三向、编码、快捷键一览与关于、诊断包均有着落；另补「终端主题子菜单缺失」与「文件右键已声明未渲染」两行 |
+| R-007 | minor | 关闭 | `registry.ts` 文件头已追加 `Ref: TASK-0018 / FR-038`（`contexts` 归属、`term.copy` 启用条件、退出顺序），与 `TASK-0017` 的原标注并存 |
+| R-008 | minor | 关闭 | `TerminalView.tsx` 注释改为「组合键解析器尚未落地（PU-014），查找与复制在这里临时直判；解析器落地后应迁到注册表默认键位」，与实现现状一致，不再写成 S6 待补项 |
+
+### 9.4 复核观察（不影响结论，不新增问题条目）
+
+- `split.up`、`split.down` 没有独立用例，但与 `split.left`、`split.right` 共用 `splitAround`，差异只在方向入参；集合用例已覆盖四条同时出现在标签与分屏菜单。
+- 菜单栏与右键的实际点击行为仍无组件级用例（仓库缺 jsdom 与 testing-library），沿用初评「未覆盖范围」的登记，后续由测试基建任务承接。
+- 本轮未做桌面端真机重启，「退出」仍按权限行存在与失败提示路径静态判定，真机验证留给 OWNER 试用。
+
+### 9.5 复核结论
+
+- 结论：**通过**。
+- blocking 问题数：0。
+- 新增 minor 问题数：0（R-002 至 R-008 全部关闭）。
+- 遗留项处理：台账类遗留（44 条未接线、文件右键渲染、终端主题子菜单）已按承接单元登记，随对应切片验收，不阻塞 G4。
+- 给 OWNER 的一句话结论（供 G4 确认）：「TASK-0018 的六个一级菜单与标签、分屏、连接行、分组行、终端五类右键已全部由动作注册表生成，右键成员只由注册表的 `contexts` 一处声明、并由五类集合相等用例守护，未接线动作置灰不隐藏；无 blocking 问题，G4 请确认通过。」
