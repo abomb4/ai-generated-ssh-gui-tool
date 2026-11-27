@@ -1,9 +1,11 @@
-// 应用外壳：菜单栏、左侧面板与窗格区、状态栏。
+// 应用外壳：菜单栏、左侧面板与窗格区、状态栏；全局按键路由在此安装。
 // Ref: TASK-0004 / DD-0001 4.3.1「应用外壳与状态切片」、TASK-0005 连接清单、TASK-0006 会话窗格
+// Ref: TASK-0020 / FR-033、DD-0001 4.3.4「按键解析顺序」
 
 import { useEffect, useLayoutEffect } from 'react';
 import type { JSX } from 'react';
 
+import { APP_KEY_DEPS, EMPTY_USER_BINDINGS, installKeyBindings, setHostPlatform } from '../actions/key';
 import { markShellReady } from '../startup';
 import { initMemEvents } from '../stores/mem';
 import { usePrefsStore } from '../stores/prefs';
@@ -33,6 +35,21 @@ export function Shell({ info }: ShellProps): JSX.Element {
   useLayoutEffect(() => {
     markShellReady(dark);
   }, [dark]);
+
+  // 平台值来自宿主 `app_info`；到达后快捷键提示与出厂绑定按平台取用
+  useEffect(() => {
+    setHostPlatform(info?.platform ?? null);
+  }, [info]);
+
+  // 全局按键路由：捕获阶段解析组合键，命中动作时先于 xterm 与浏览器执行
+  useEffect(() => {
+    return installKeyBindings({
+      win: window,
+      doc: document,
+      deps: APP_KEY_DEPS,
+      userBindings: EMPTY_USER_BINDINGS,
+    });
+  }, []);
 
   useEffect(() => {
     let disposeEvents: (() => void) | null = null;

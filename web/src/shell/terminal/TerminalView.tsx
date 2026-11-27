@@ -1,6 +1,6 @@
 // 终端视图：通道消费、输入、尺寸、查找与断线提示。
 // Ref: TASK-0006 / FR-014、FR-015、FR-018、FR-033、FR-046、DD-0001 4.3.3
-// Ref: TASK-0016 / FR-043；TASK-0018 / FR-034、FR-038
+// Ref: TASK-0016 / FR-043；TASK-0018 / FR-034、FR-038；TASK-0020 / FR-033、API-113
 //
 // 一个标签只创建一次 xterm；重连在同一个实例上换会话，历史输出因此保留（FR-015）。
 // 对外的动作入口登记到 `controllers.ts`，菜单栏与右键菜单据此执行终端类动作。
@@ -22,6 +22,7 @@ import {
 import type { SessionPhase } from '../../types/generated/SessionPhase';
 import { useLayoutStore } from '../../stores/layout';
 import { sessionEventsReady, useSessionsStore } from '../../stores/sessions';
+import { EMPTY_FIND_BAR, useUiStore } from '../../stores/ui';
 import { t } from '../../locales';
 import { AckTracker } from './ack';
 import { copyText, pasteText } from './clipboard';
@@ -29,8 +30,8 @@ import { FindBar } from './FindBar';
 import { parseFrames } from './frame';
 import { createTerminal } from './instance';
 import type { TerminalBundle } from './instance';
-import { isMiddleClick, shouldCopySelection } from './keys';
-import { buildSearchOptions, isFindChord, readFindColors } from './search';
+import { isMiddleClick } from './keys';
+import { buildSearchOptions, readFindColors } from './search';
 import { registerTerminalController } from './controllers';
 import { useMenuStore } from '../menu/menu';
 
@@ -67,21 +68,18 @@ export function TerminalView({
   const openMenu = useMenuStore((state) => state.openMenu);
   // 通道回调只创建一次，可见性用 ref 读，避免把 active 放进 effect 依赖重建终端
   const activeRef = useRef(active);
-  // 按键处理同样只注册一次，查找的启用条件用 ref 读当前相位
-  const readyRef = useRef(phase === 'ready');
-  const [findOpen, setFindOpen] = useState(false);
-  const [findQuery, setFindQuery] = useState('');
-  const [findCase, setFindCase] = useState(false);
+  // 查找条状态归 `ui` 切片，按标签键各存一份（API-113）
+  const find = useUiStore((state) => state.findBars[tabKey] ?? EMPTY_FIND_BAR);
+  const openFindInTab = useUiStore((state) => state.openFind);
+  const closeFindInTab = useUiStore((state) => state.closeFind);
+  const setFindQuery = useUiStore((state) => state.setFindQuery);
+  const toggleFindCase = useUiStore((state) => state.toggleFindCase);
   const [findFocusTick, setFindFocusTick] = useState(0);
   const [findResult, setFindResult] = useState<{ index: number; count: number }>(EMPTY_FIND_RESULT);
 
   useEffect(() => {
     activeRef.current = active;
   }, [active]);
-
-  useEffect(() => {
-    readyRef.current = phase === 'ready';
-  }, [phase]);
 
   useEffect(() => {
     const host = hostRef.current;
@@ -190,27 +188,8 @@ export function TerminalView({
       void startSession(true);
     };
 
-    bundle.terminal.attachCustomKeyEventHandler((event) => {
-      // 组合键解析器尚未落地（PU-014），查找与复制在这里临时直判；
-      // 解析器落地后应迁到注册表的默认键位，本处只保留 xterm 需要的拦截语义。
-      if (readyRef.current && isFindChord(event)) {
-        setFindOpen(true);
-        setFindFocusTick((tick) => tick + 1);
-        return false;
-      }
-      const selection = bundle.terminal.getSelection();
-      if (!shouldCopySelection(event, selection)) {
-        return true;
-      }
-      void copyText(selection)
-        .then(() => {
-          bundle.terminal.clearSelection();
-        })
-        .catch((error: unknown) => {
-          console.warn('[term] 复制选区失败', error);
-        });
-      return false;
-    });
+    // 组合键统一由 `actions/key.ts` 在捕获阶段解析：动作与复制被拦下，
+    // 裸 Ctrl 与普通输入原样进 xterm，这里不再单独判定查找与复制。
 
     const inputDisposable = bundle.terminal.onData((data) => {
       if (sessionId === null) {
@@ -259,6 +238,7 @@ export function TerminalView({
       observer.disconnect();
       resultsDisposable.dispose();
       inputDisposable.dispose();
+      useUiStore.getState().forgetFind(tabKey);
       if (sessionId !== null) {
         void sessionClose(sessionId);
       }
@@ -297,7 +277,7 @@ export function TerminalView({
     if (bundle === null) {
       return;
     }
-    if (!findOpen || findQuery === '') {
+    if (!find.open || find.query === '') {
       bundle.search.clearDecorations();
       setFindResult(EMPTY_FIND_RESULT);
       return;
@@ -307,22 +287,20 @@ export function TerminalView({
       return;
     }
     const colors = readFindColors(getComputedStyle(host));
-    bundle.search.findNext(findQuery, buildSearchOptions(findCase, colors));
-  }, [findOpen, findQuery, findCase]);
+    bundle.search.findNext(find.query, buildSearchOptions(find.caseSensitive, colors));
+  }, [find]);
 
   // 会话离开就绪态时收起查找条：设计上查找只在 ready 可用
   useEffect(() => {
     if (phase === 'ready') {
       return;
     }
-    setFindOpen(false);
-    setFindQuery('');
+    closeFindInTab(tabKey);
     setFindResult(EMPTY_FIND_RESULT);
-  }, [phase]);
+  }, [phase, closeFindInTab, tabKey]);
 
-  const closeFind = (): void => {
-    setFindOpen(false);
-    setFindQuery('');
+  const dismissFind = (): void => {
+    closeFindInTab(tabKey);
     setFindResult(EMPTY_FIND_RESULT);
     bundleRef.current?.terminal.focus();
   };
@@ -330,15 +308,15 @@ export function TerminalView({
   const moveFind = (backward: boolean): void => {
     const bundle = bundleRef.current;
     const host = hostRef.current;
-    if (bundle === null || host === null || findQuery === '') {
+    if (bundle === null || host === null || find.query === '') {
       return;
     }
-    const options = buildSearchOptions(findCase, readFindColors(getComputedStyle(host)));
+    const options = buildSearchOptions(find.caseSensitive, readFindColors(getComputedStyle(host)));
     if (backward) {
-      bundle.search.findPrevious(findQuery, options);
+      bundle.search.findPrevious(find.query, options);
       return;
     }
-    bundle.search.findNext(findQuery, options);
+    bundle.search.findNext(find.query, options);
   };
 
   const copySelection = (): void => {
@@ -387,7 +365,7 @@ export function TerminalView({
         bundleRef.current?.terminal.clear();
       },
       openFind: () => {
-        setFindOpen(true);
+        openFindInTab(tabKey);
         setFindFocusTick((tick) => tick + 1);
       },
       hasSelection: () => {
@@ -419,16 +397,18 @@ export function TerminalView({
           </button>
         </div>
       ) : null}
-      {findOpen && ready ? (
+      {find.open && ready ? (
         <FindBar
-          query={findQuery}
-          caseSensitive={findCase}
+          query={find.query}
+          caseSensitive={find.caseSensitive}
           index={findResult.index}
           count={findResult.count}
           focusTick={findFocusTick}
-          onQueryChange={setFindQuery}
+          onQueryChange={(value) => {
+            setFindQuery(tabKey, value);
+          }}
           onToggleCase={() => {
-            setFindCase(!findCase);
+            toggleFindCase(tabKey);
           }}
           onPrevious={() => {
             moveFind(true);
@@ -436,11 +416,12 @@ export function TerminalView({
           onNext={() => {
             moveFind(false);
           }}
-          onClose={closeFind}
+          onClose={dismissFind}
         />
       ) : null}
       <div
         className="term-surface"
+        data-focus-area="pane"
         ref={hostRef}
         onContextMenu={(event) => {
           event.preventDefault();

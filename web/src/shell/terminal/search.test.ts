@@ -1,27 +1,8 @@
 // Ref: TASK-0016 / FR-043、DD-0001 4.3.3「其它交互」
 import { describe, expect, it } from 'vitest';
 
-import {
-  EMPTY_FIND_COUNT,
-  buildSearchOptions,
-  formatFindCount,
-  isFindChord,
-  readFindColors,
-} from './search';
+import { EMPTY_FIND_COUNT, buildSearchOptions, formatFindCount, readFindColors } from './search';
 import type { FindColors } from './search';
-
-function chord(overrides: Partial<Parameters<typeof isFindChord>[0]> = {}) {
-  return {
-    type: 'keydown',
-    code: 'KeyF',
-    key: 'f',
-    ctrlKey: true,
-    metaKey: false,
-    altKey: false,
-    shiftKey: true,
-    ...overrides,
-  };
-}
 
 /** 只实现取变量能力的样式替身，避免测试依赖 DOM。 */
 function styleVars(values: Readonly<Record<string, string>>) {
@@ -36,46 +17,6 @@ const COLORS: FindColors = {
   active: '#4c9aff',
   activeRuler: '#4c9aff',
 };
-
-describe('isFindChord', () => {
-  it('Ctrl+Shift+F 与 Cmd+Shift+F 都打开查找条', () => {
-    expect(isFindChord(chord())).toBe(true);
-    expect(isFindChord(chord({ ctrlKey: false, metaKey: true }))).toBe(true);
-  });
-
-  it('按物理键位判定，非拉丁布局同样打开', () => {
-    expect(isFindChord(chord({ key: 'а' }))).toBe(true);
-  });
-
-  it('物理键位不是 F 时，字符是 f 也不算', () => {
-    expect(isFindChord(chord({ code: 'KeyV' }))).toBe(false);
-  });
-
-  it('没有物理键位时退回字符判定并忽略大小写', () => {
-    expect(isFindChord(chord({ code: '', key: 'F' }))).toBe(true);
-    expect(isFindChord(chord({ code: '', key: 'v' }))).toBe(false);
-  });
-
-  it('裸 Ctrl+F 不拦截，留给 shell', () => {
-    expect(isFindChord(chord({ shiftKey: false }))).toBe(false);
-  });
-
-  it('带 Alt 的不算', () => {
-    expect(isFindChord(chord({ altKey: true }))).toBe(false);
-  });
-
-  it('缺少 Ctrl 与 Cmd 的不算', () => {
-    expect(isFindChord(chord({ ctrlKey: false }))).toBe(false);
-  });
-
-  it('非 F 键不算', () => {
-    expect(isFindChord(chord({ code: 'KeyV', key: 'v' }))).toBe(false);
-  });
-
-  it('keyup 不算', () => {
-    expect(isFindChord(chord({ type: 'keyup' }))).toBe(false);
-  });
-});
 
 describe('readFindColors', () => {
   it('按四个令牌逐项取值', () => {

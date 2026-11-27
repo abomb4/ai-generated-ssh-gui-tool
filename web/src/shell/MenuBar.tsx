@@ -8,6 +8,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { JSX } from 'react';
 
 import { invokeAction } from '../actions/invoke';
+import { currentPlatform } from '../actions/key';
 import { buildMenuModel, formatCombo } from '../actions/menu';
 import type { MenuActionModel, MenuModel } from '../actions/menu';
 import type { MenuId, SubmenuId } from '../actions/registry';
@@ -103,8 +104,10 @@ export function MenuBar(): JSX.Element {
   const [activeSubmenu, setActiveSubmenu] = useState<SubmenuId | null>(null);
   const barRef = useRef<HTMLElement | null>(null);
 
-  // 每次打开都重建模型：勾选态与启用条件在打开时读一次，避免常驻订阅
-  const models = useMemo(() => buildMenuModel(), [openMenu]);
+  // 每次打开都重建模型：勾选态与启用条件在打开时读一次，避免常驻订阅；
+  // 平台值来自 `app_info`，到达后重新计算，快捷键提示随之本地化
+  const platform = currentPlatform();
+  const models = useMemo(() => buildMenuModel(platform), [openMenu, platform]);
 
   useEffect(() => {
     if (openMenu === null) {

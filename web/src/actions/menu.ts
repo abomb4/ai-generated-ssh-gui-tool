@@ -5,6 +5,7 @@
 // 直接条目排在二级子菜单之前，子菜单按在注册表中首次出现的顺序排列。
 
 import { isActionWired } from './invoke';
+import { currentPlatform } from './key';
 import { ACTION_DESCRIPTORS, MENU_ORDER, defaultCombosFor } from './registry';
 import type { ActionDescriptor, MenuId, PlatformId, SubmenuId } from './registry';
 
@@ -43,24 +44,7 @@ export interface MenuModel {
   readonly submenus: readonly MenuSubmenuModel[];
 }
 
-/** 浏览器 UA 中标识 macOS 与 Linux 的片段。 */
-const MAC_UA_TOKEN = 'Mac';
-const LINUX_UA_TOKEN = 'Linux';
-
-/** 推断当前平台；宿主在 S9 前不注入平台信息。 */
-export function currentPlatform(): PlatformId {
-  if (typeof navigator === 'undefined') {
-    return 'windows';
-  }
-  const userAgent = navigator.userAgent;
-  if (userAgent.includes(MAC_UA_TOKEN)) {
-    return 'macos';
-  }
-  if (userAgent.includes(LINUX_UA_TOKEN)) {
-    return 'linux';
-  }
-  return 'windows';
-}
+export { currentPlatform };
 
 /** 子菜单标题文案键。 */
 export function submenuTitleKey(submenu: SubmenuId): string {

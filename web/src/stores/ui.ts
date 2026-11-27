@@ -1,8 +1,10 @@
-// 交互切片：编辑器与对话框的打开目标、标签重命名态。
+// 交互切片：编辑器与对话框的打开目标、标签重命名态、查找条状态。
 // Ref: TASK-0018 / FR-034、FR-038、DD-0001 4.3.1「状态切片」
+// Ref: TASK-0020 / FR-043、API-113（查找条归 `ui` 切片）
 //
-// 动作分发（菜单栏、右键菜单、后续命令面板与快捷键）不能直接碰组件的局部状态，
+// 动作分发（菜单栏、右键菜单、快捷键与后续命令面板）不能直接碰组件的局部状态，
 // 因此把这些「要打开什么」的意图放在本切片，由对应组件订阅后渲染。
+// 查找条按标签键各存一份：多标签同时开查找互不影响，只按运行期记忆、不落盘。
 
 import { create } from 'zustand';
 
@@ -18,6 +20,34 @@ export type GroupDialogState =
   | { readonly mode: 'create'; readonly parentId: string | null }
   | { readonly mode: 'rename'; readonly group: Group };
 
+/** 单个标签的查找条状态。 */
+export interface FindBarState {
+  /** 是否展开 */
+  readonly open: boolean;
+  /** 查询串；关闭时清空 */
+  readonly query: string;
+  /** 是否区分大小写 */
+  readonly caseSensitive: boolean;
+}
+
+/** 未打开过查找条的标签使用的空状态；引用稳定，避免选择器每次返回新对象。 */
+export const EMPTY_FIND_BAR: FindBarState = Object.freeze({
+  open: false,
+  query: '',
+  caseSensitive: false,
+});
+
+/** 按标签键求下一份查找条状态。 */
+function withFindBar(
+  bars: Readonly<Record<string, FindBarState>>,
+  tabKey: string,
+  patch: Partial<FindBarState>,
+): Readonly<Record<string, FindBarState>> {
+  const current = bars[tabKey] ?? EMPTY_FIND_BAR;
+  const next: FindBarState = { ...current, ...patch };
+  return { ...bars, [tabKey]: next };
+}
+
 interface UiState {
   /** 连接编辑器目标；`null` 表示未打开 */
   readonly connectionEditor: ConnectionEditorTarget | null;
@@ -25,6 +55,8 @@ interface UiState {
   readonly groupDialog: GroupDialogState | null;
   /** 正在就地重命名的标签键；`null` 表示没有 */
   readonly renamingTabKey: string | null;
+  /** 按标签键索引的查找条状态 */
+  readonly findBars: Readonly<Record<string, FindBarState>>;
   /** 打开连接编辑器 */
   readonly openConnectionEditor: (target: ConnectionEditorTarget) => void;
   /** 关闭连接编辑器 */
@@ -37,12 +69,23 @@ interface UiState {
   readonly beginRenameTab: (tabKey: string) => void;
   /** 退出标签重命名态 */
   readonly endRenameTab: () => void;
+  /** 展开该标签的查找条 */
+  readonly openFind: (tabKey: string) => void;
+  /** 收起该标签的查找条并清空查询 */
+  readonly closeFind: (tabKey: string) => void;
+  /** 写入查询串 */
+  readonly setFindQuery: (tabKey: string, query: string) => void;
+  /** 切换区分大小写 */
+  readonly toggleFindCase: (tabKey: string) => void;
+  /** 丢弃该标签的查找条状态；标签关闭时调用 */
+  readonly forgetFind: (tabKey: string) => void;
 }
 
 export const useUiStore = create<UiState>()((set) => ({
   connectionEditor: null,
   groupDialog: null,
   renamingTabKey: null,
+  findBars: {},
   openConnectionEditor: (target) => {
     set({ connectionEditor: target });
   },
@@ -60,5 +103,29 @@ export const useUiStore = create<UiState>()((set) => ({
   },
   endRenameTab: () => {
     set({ renamingTabKey: null });
+  },
+  openFind: (tabKey) => {
+    set((state) => ({ findBars: withFindBar(state.findBars, tabKey, { open: true }) }));
+  },
+  closeFind: (tabKey) => {
+    set((state) => ({ findBars: withFindBar(state.findBars, tabKey, { open: false, query: '' }) }));
+  },
+  setFindQuery: (tabKey, query) => {
+    set((state) => ({ findBars: withFindBar(state.findBars, tabKey, { query }) }));
+  },
+  toggleFindCase: (tabKey) => {
+    set((state) => {
+      const current = state.findBars[tabKey] ?? EMPTY_FIND_BAR;
+      return {
+        findBars: withFindBar(state.findBars, tabKey, { caseSensitive: !current.caseSensitive }),
+      };
+    });
+  },
+  forgetFind: (tabKey) => {
+    set((state) => {
+      const next = { ...state.findBars };
+      delete next[tabKey];
+      return { findBars: next };
+    });
   },
 }));

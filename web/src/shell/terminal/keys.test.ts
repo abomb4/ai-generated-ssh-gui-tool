@@ -1,7 +1,7 @@
-// Ref: TASK-0006 / DD-0001 4.3.3「输入」
+// Ref: TASK-0006 / DD-0001 4.3.3「输入」；TASK-0020 / FR-033
 import { describe, expect, it } from 'vitest';
 
-import { isCopyChord, isMiddleClick, shouldCopySelection } from './keys';
+import { isBareCtrlChord, isCopyChord, isMiddleClick, shouldCopySelection } from './keys';
 
 function chord(overrides: Partial<Parameters<typeof isCopyChord>[0]> = {}) {
   return {
@@ -10,6 +10,7 @@ function chord(overrides: Partial<Parameters<typeof isCopyChord>[0]> = {}) {
     ctrlKey: false,
     metaKey: false,
     altKey: false,
+    shiftKey: false,
     ...overrides,
   };
 }
@@ -35,6 +36,11 @@ describe('isCopyChord', () => {
   it('keyup 不算', () => {
     expect(isCopyChord(chord({ type: 'keyup', ctrlKey: true }))).toBe(false);
   });
+
+  it('shouldUsePhysicalKeyCodeOnNonLatinLayout', () => {
+    expect(isCopyChord(chord({ ctrlKey: true, key: 'с', code: 'KeyC' }))).toBe(true);
+    expect(isCopyChord(chord({ ctrlKey: true, key: 'c', code: 'KeyV' }))).toBe(false);
+  });
 });
 
 describe('shouldCopySelection', () => {
@@ -48,6 +54,23 @@ describe('shouldCopySelection', () => {
 
   it('没有组合键时不复制', () => {
     expect(shouldCopySelection(chord(), 'hello')).toBe(false);
+  });
+});
+
+describe('isBareCtrlChord', () => {
+  it('shouldTreatCtrlOnlyAsBareWhenNoOtherModifier', () => {
+    expect(isBareCtrlChord(chord({ key: 'w', ctrlKey: true }))).toBe(true);
+  });
+
+  it('shouldRejectWhenShiftAltOrMetaPresent', () => {
+    expect(isBareCtrlChord(chord({ key: 'w', ctrlKey: true, shiftKey: true }))).toBe(false);
+    expect(isBareCtrlChord(chord({ key: 'w', ctrlKey: true, altKey: true }))).toBe(false);
+    expect(isBareCtrlChord(chord({ key: 'w', ctrlKey: true, metaKey: true }))).toBe(false);
+  });
+
+  it('shouldRejectWhenCtrlAbsentOrKeyup', () => {
+    expect(isBareCtrlChord(chord({ key: 'w' }))).toBe(false);
+    expect(isBareCtrlChord(chord({ key: 'w', ctrlKey: true, type: 'keyup' }))).toBe(false);
   });
 });
 
