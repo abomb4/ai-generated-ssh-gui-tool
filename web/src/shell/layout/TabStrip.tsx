@@ -135,7 +135,6 @@ export function TabStrip({
       hasActiveTab: true,
       reconnectable: canReconnect(tab),
       otherTabs: tabs.length > 1,
-      canCloseGroup: canCloseGroup,
     });
     openMenu(event.clientX, event.clientY, contextMenuEntries(model), {
       tabKey: tab.key,

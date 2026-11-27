@@ -1,9 +1,12 @@
 // 右键菜单模型：按目标类型从动作注册表生成条目，不另写回调或条目表。
 // Ref: TASK-0018 / FR-034、FR-038、DD-0001 4.3.4
 //
-// 首版四类目标：标签、分屏、连接清单、终端；文件列表、面板页签与工具栏
-// 随 S7、S8 落地时在注册表的 `contexts` 上追加归属即可。
+// 成员只有一处定义：每条动作的 `contexts`。本文件只按目标类型过滤注册表，
+// 再用顺序数组决定显示次序——新增右键成员改注册表一处即可（RV-0005 R-001）。
 // 目标相关的可用性由调用方给出事实（facts），模型只负责折算，判定规则不散落到视图。
+//
+// 首版落地标签、分屏、连接行、分组行与终端五类目标；文件列表的 `file` 目标
+// 已由注册表声明，渲染随 S8 落地。
 
 import { t } from '../locales';
 import type { ActionMenuEntry } from '../shell/menu/menu';
@@ -42,8 +45,6 @@ export interface TabContextFacts {
   readonly reconnectable: boolean;
   /** 该分屏是否不止一个标签 */
   readonly otherTabs: boolean;
-  /** 窗口内是否不止一个分屏 */
-  readonly canCloseGroup: boolean;
 }
 
 /** 分屏右键所需的事实。 */
@@ -54,15 +55,22 @@ export interface SplitContextFacts {
   readonly canCloseGroup: boolean;
 }
 
-/** 连接清单右键的目标类型。 */
-export type ConnectionContextKind = 'connection' | 'group' | 'root';
+/** 分组右键所需的事实。 */
+export interface GroupContextFacts {
+  /** 被右键的是否为具体分组；连接树空白区为 `false` */
+  readonly hasGroup: boolean;
+}
 
 /** 构建选项；平台默认取当前界面平台。 */
 export interface ContextBuildOptions {
   readonly platform?: PlatformId;
 }
 
-/** 标签右键的固定顺序，见 `DD-0001` 4.3.2「标签右键菜单」。 */
+/**
+ * 标签右键的显示顺序，见 `DD-0001` 4.3.2「标签右键菜单」。
+ *
+ * 只决定次序，成员以注册表的 `contexts` 为准；成员缺项由 `context.test.ts` 守护。
+ */
 const TAB_ORDER: readonly string[] = [
   'session.reconnect',
   'win.move-tab-to-new-window',
@@ -75,7 +83,7 @@ const TAB_ORDER: readonly string[] = [
   'session.close-other-tabs',
 ];
 
-/** 分屏右键的固定顺序，见 `DD-0001` 4.3.4 动作表。 */
+/** 分屏右键的显示顺序，见 `DD-0001` 4.3.4 动作表。 */
 const SPLIT_ORDER: readonly string[] = [
   'split.left',
   'split.right',
@@ -84,10 +92,10 @@ const SPLIT_ORDER: readonly string[] = [
   'split.close',
 ];
 
-/** 终端右键的固定顺序，见 `DD-0001` 4.3.4 动作表。 */
+/** 终端右键的显示顺序，见 `DD-0001` 4.3.4 动作表。 */
 const TERMINAL_ORDER: readonly string[] = ['term.copy', 'term.paste', 'term.select-all'];
 
-/** 单条连接上的右键条目，见 `DD-0001` 4.3.4 动作表。 */
+/** 单条连接上的显示顺序，见 `DD-0001` 4.3.4 动作表。 */
 const CONNECTION_ORDER: readonly string[] = [
   'conn.edit',
   'conn.duplicate',
@@ -95,19 +103,8 @@ const CONNECTION_ORDER: readonly string[] = [
   'conn.move-to-group',
 ];
 
-/** 分组上的右键条目；根位置只保留新建分组。 */
+/** 分组上的显示顺序；连接树空白区只留新建分组，其余由事实置灰。 */
 const GROUP_ORDER: readonly string[] = ['conn.new-group', 'conn.rename-group', 'conn.delete-group'];
-
-/** 按标识索引的声明表；注册表只读，构建一次即可。 */
-const DESCRIPTORS_BY_ID: ReadonlyMap<string, ActionDescriptor> = new Map(
-  ACTION_DESCRIPTORS.map((descriptor) => [descriptor.id, descriptor]),
-);
-
-/** 取一条声明。 */
-function descriptorOf(actionId: string): ActionDescriptor | null {
-  const descriptor = DESCRIPTORS_BY_ID.get(actionId);
-  return descriptor ?? null;
-}
 
 /** 注册表给出的启用条件；没有条件视为可用。 */
 function baseEnabled(descriptor: ActionDescriptor): boolean {
@@ -125,26 +122,40 @@ function baseChecked(descriptor: ActionDescriptor): boolean | null {
   return descriptor.checkedWhen();
 }
 
-/** 按给定顺序生成条目；缺失的标识跳过，不抛异常。 */
+/** 成员在显示顺序中的位次；不在顺序表内的排到最后。 */
+function rankIn(order: readonly string[], actionId: string): number {
+  const index = order.indexOf(actionId);
+  if (index < 0) {
+    return order.length;
+  }
+  return index;
+}
+
+/** 按目标取成员并按顺序表排序；顺序表缺项时保留注册表声明次序。 */
+function membersOf(target: ContextTarget, order: readonly string[]): readonly ActionDescriptor[] {
+  const members = ACTION_DESCRIPTORS.filter((descriptor) => descriptor.contexts.includes(target));
+  const ordered = [...members];
+  ordered.sort((left, right) => rankIn(order, left.id) - rankIn(order, right.id));
+  return ordered;
+}
+
+/** 生成条目：成员来自注册表，可用性由启用条件与调用方事实折算。 */
 function buildItems(
+  target: ContextTarget,
   order: readonly string[],
   overrides: Readonly<Record<string, boolean>>,
   platform: PlatformId,
 ): readonly ContextActionModel[] {
   const items: ContextActionModel[] = [];
-  for (const actionId of order) {
-    const descriptor = descriptorOf(actionId);
-    if (descriptor === null) {
-      continue;
-    }
-    const override = overrides[actionId];
+  for (const descriptor of membersOf(target, order)) {
+    const override = overrides[descriptor.id];
     const enabled = override === undefined ? baseEnabled(descriptor) : override;
     items.push({
-      actionId,
+      actionId: descriptor.id,
       titleKey: descriptor.titleKey,
       combos: defaultCombosFor(descriptor, platform),
       enabled,
-      available: enabled && isActionWired(actionId),
+      available: enabled && isActionWired(descriptor.id),
       checked: baseChecked(descriptor),
     });
   }
@@ -167,15 +178,14 @@ export function buildTabContextModel(
     'session.reconnect': facts.reconnectable,
     'win.move-tab-to-new-window': facts.hasActiveTab,
     'session.rename-tab': facts.hasActiveTab,
+    'session.close-tab': facts.hasActiveTab,
+    'session.close-other-tabs': facts.otherTabs,
     'split.left': facts.hasActiveTab,
     'split.right': facts.hasActiveTab,
     'split.up': facts.hasActiveTab,
     'split.down': facts.hasActiveTab,
-    'session.close-tab': facts.hasActiveTab,
-    'session.close-other-tabs': facts.otherTabs,
-    'split.close': facts.canCloseGroup,
   };
-  return { target: 'tab', items: buildItems(TAB_ORDER, overrides, platform) };
+  return { target: 'tab', items: buildItems('tab', TAB_ORDER, overrides, platform) };
 }
 
 /**
@@ -197,28 +207,39 @@ export function buildSplitContextModel(
     'split.down': facts.hasActiveTab,
     'split.close': facts.canCloseGroup,
   };
-  return { target: 'split', items: buildItems(SPLIT_ORDER, overrides, platform) };
+  return { target: 'split', items: buildItems('split', SPLIT_ORDER, overrides, platform) };
 }
 
 /**
- * 生成连接清单右键菜单。
+ * 生成连接行右键菜单。
  *
- * @param kind 被右键的目标类型
  * @param options 构建选项
- * @returns 连接清单右键菜单模型
+ * @returns 连接行右键菜单模型
  */
 export function buildConnectionContextModel(
-  kind: ConnectionContextKind,
   options: ContextBuildOptions = {},
 ): ContextMenuModel {
   const platform = options.platform ?? currentPlatform();
-  let order = GROUP_ORDER;
-  if (kind === 'connection') {
-    order = CONNECTION_ORDER;
-  } else if (kind === 'root') {
-    order = [GROUP_ORDER[0] ?? 'conn.new-group'];
-  }
-  return { target: 'connection', items: buildItems(order, {}, platform) };
+  return { target: 'connection', items: buildItems('connection', CONNECTION_ORDER, {}, platform) };
+}
+
+/**
+ * 生成分组右键菜单；连接树空白区用 `hasGroup` 为假，重命名与删除置灰。
+ *
+ * @param facts 目标是否为具体分组
+ * @param options 构建选项
+ * @returns 分组右键菜单模型
+ */
+export function buildGroupContextModel(
+  facts: GroupContextFacts,
+  options: ContextBuildOptions = {},
+): ContextMenuModel {
+  const platform = options.platform ?? currentPlatform();
+  const overrides: Record<string, boolean> = {
+    'conn.rename-group': facts.hasGroup,
+    'conn.delete-group': facts.hasGroup,
+  };
+  return { target: 'group', items: buildItems('group', GROUP_ORDER, overrides, platform) };
 }
 
 /**
@@ -231,7 +252,7 @@ export function buildTerminalContextModel(
   options: ContextBuildOptions = {},
 ): ContextMenuModel {
   const platform = options.platform ?? currentPlatform();
-  return { target: 'terminal', items: buildItems(TERMINAL_ORDER, {}, platform) };
+  return { target: 'terminal', items: buildItems('terminal', TERMINAL_ORDER, {}, platform) };
 }
 
 /**

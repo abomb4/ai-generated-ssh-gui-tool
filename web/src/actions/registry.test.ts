@@ -91,6 +91,22 @@ describe('validateRegistry', () => {
     expect(problems.some((problem) => problem.includes('缺少文案键'))).toBe(true);
   });
 
+  it('shouldReportActionWithoutAnyEntry', () => {
+    const descriptor = makeDescriptor({ id: 'sftp.rename', domain: 'sftp', scope: 'panel' });
+    const problems = validateRegistry(withAllMenus([descriptor]), hasMessage);
+    expect(problems.some((problem) => problem.includes('动作没有任何入口'))).toBe(true);
+  });
+
+  it('shouldReportDuplicateContextWhenDeclaredTwice', () => {
+    const descriptor = makeDescriptor({
+      id: 'conn.edit',
+      domain: 'conn',
+      contexts: ['connection', 'connection'],
+    });
+    const problems = validateRegistry(withAllMenus([descriptor]), hasMessage);
+    expect(problems.some((problem) => problem.includes('右键归属重复'))).toBe(true);
+  });
+
   it('shouldReportConflictWhenSameComboInSameScope', () => {
     const first = makeDescriptor({
       id: 'conn.new',

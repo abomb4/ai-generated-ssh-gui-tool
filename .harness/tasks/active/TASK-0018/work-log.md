@@ -14,6 +14,8 @@ created: 2026-11-26
 
 ## 2 日志
 
+- [2026-11-27 09:20] [S3] [code-generator-js-ts] 动作：按 `RV-0005` 整改并重跑门禁；结果：R-001 收敛为注册表 `contexts` 唯一成员来源（`context.ts` 只排序），新增五类目标集合相等断言；R-002 删死配置与重复字面量，R-003 补 `file` 归属与「至少一个入口」校验，R-004 根层右键收进树容器，R-005 补分发表用例，R-006 台账改 44 条并点名承接，R-007/R-008 补标注与注释；tsc/eslint 0 error、232 条用例全绿、首屏 102.3KB gzip；下一步：复评
+- [2026-11-26 20:55] [S4] [code-reviewer] 动作：新会话按 `code-reviewer` 评审 TASK-0018（未读本日志），实测 `tsc` / `eslint` / 215 条用例 / 首屏 102.3KB 全绿；结果：产出 `review.md`（RV-0005），blocking 1 条（R-001 右键成员另存于 `context.ts` 且与注册表 `contexts` 矛盾）、minor 7 条，结论退回 S3；下一步：编码角色按 R-001 至 R-008 整改后新会话复评
 - [2026-11-26 20:35] [S3] [code-generator-js-ts] 动作：OWNER 试用反馈「文件 → 退出」点击无反应；结果：定位为 `crates/app/capabilities/default.json` 缺 `core:window:allow-close`，`getCurrentWindow().close()` 被 ACL 拒绝且 Promise 被静默丢弃；修复为补该权限、失败转提示，并补「CLI 不可用时不抛异常」用例；重跑 tsc、eslint、215 条用例全绿；下一步：重启桌面端复验，进入 S4 评审
 - [2026-11-26 20:20] [S3] [task-coordinator] 动作：向 OWNER 说明快捷键与置灰项的交付范围；结果：OWNER 确认分屏、复制粘贴可用，仅「退出」异常，其余置灰属预期；下一步：按缺陷修「退出」
 - [2026-11-26 19:50] [S3] [code-generator-js-ts] 动作：跑 `tsc --noEmit`、`eslint .`、`vitest run` 与 `vite build` + `check-size`；结果：0 error，19 个测试文件 213 条用例全绿，首屏 102.3KB gzip（预算 500KB）；下一步：新会话做 S4 评审

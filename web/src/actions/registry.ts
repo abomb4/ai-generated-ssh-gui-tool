@@ -1,8 +1,10 @@
 // 动作注册表：72 条动作的声明、动作域到菜单的映射与声明级校验。
 // Ref: TASK-0017 / FR-034、FR-038、DD-0001 4.3.4
+// Ref: TASK-0018 / FR-038（`contexts` 右键归属、`term.copy` 启用条件、退出顺序）
 //
 // 这里是动作清单的唯一来源：菜单、右键菜单、命令面板与快捷键都从本文件取数据，
 // 不各自维护条目。动作标识发布后只增不改；标题键统一为 `action.<动作 ID>`。
+// 某动作出现在哪些右键菜单里也只在本文件声明——`contexts` 是成员，菜单模型只负责排序。
 //
 // 启用条件只实现当前状态切片能判定的部分：焦点、选区、面板与工具栏状态
 // 分别在 PU-016 与 S7 落地后接入。
@@ -41,8 +43,13 @@ export type MenuId = 'file' | 'edit' | 'view' | 'session' | 'window' | 'help';
 /** 二级子菜单标识。 */
 export type SubmenuId = 'tabs' | 'panels' | 'toolbar' | 'theme' | 'zoom' | 'split' | 'encoding' | 'transfer';
 
-/** 右键菜单的目标类型；首版只有这四类，面板页签与工具栏随后续切片加入。 */
-export type ContextTarget = 'tab' | 'split' | 'connection' | 'terminal';
+/**
+ * 右键菜单的目标类型。
+ *
+ * 标签、分屏、终端、连接行与分组行已落地；`file` 为 S8 的文件列表预置，
+ * 面板页签、工具栏与会话节点随后续切片加入。
+ */
+export type ContextTarget = 'tab' | 'split' | 'terminal' | 'connection' | 'group' | 'file';
 
 /** 组合键按平台注入时使用的平台分组。 */
 export type PlatformId = 'windows' | 'macos' | 'linux';
@@ -472,7 +479,7 @@ export const ACTION_DESCRIPTORS: readonly ActionDescriptor[] = Object.freeze([
     domain: 'split',
     scope: 'window',
     menu: inMenu('view', 'split'),
-    contexts: ['split'],
+    contexts: ['tab', 'split'],
     enabledWhen: hasActiveTab,
   }),
   action({
@@ -480,7 +487,7 @@ export const ACTION_DESCRIPTORS: readonly ActionDescriptor[] = Object.freeze([
     domain: 'split',
     scope: 'window',
     menu: inMenu('view', 'split'),
-    contexts: ['split'],
+    contexts: ['tab', 'split'],
     defaultCombos: ['Ctrl+Shift+Backslash'],
     enabledWhen: hasActiveTab,
   }),
@@ -489,7 +496,7 @@ export const ACTION_DESCRIPTORS: readonly ActionDescriptor[] = Object.freeze([
     domain: 'split',
     scope: 'window',
     menu: inMenu('view', 'split'),
-    contexts: ['split'],
+    contexts: ['tab', 'split'],
     enabledWhen: hasActiveTab,
   }),
   action({
@@ -497,7 +504,7 @@ export const ACTION_DESCRIPTORS: readonly ActionDescriptor[] = Object.freeze([
     domain: 'split',
     scope: 'window',
     menu: inMenu('view', 'split'),
-    contexts: ['split'],
+    contexts: ['tab', 'split'],
     defaultCombos: ['Ctrl+Shift+Minus'],
     enabledWhen: hasActiveTab,
   }),
@@ -553,16 +560,34 @@ export const ACTION_DESCRIPTORS: readonly ActionDescriptor[] = Object.freeze([
   action({ id: 'conn.duplicate', domain: 'conn', scope: 'global', menu: null, contexts: ['connection'] }),
   action({ id: 'conn.delete', domain: 'conn', scope: 'global', menu: null, contexts: ['connection'] }),
   action({ id: 'conn.move-to-group', domain: 'conn', scope: 'global', menu: null, contexts: ['connection'] }),
-  action({ id: 'conn.new-group', domain: 'conn', scope: 'global', menu: null, contexts: ['connection'] }),
-  action({ id: 'conn.rename-group', domain: 'conn', scope: 'global', menu: null, contexts: ['connection'] }),
-  action({ id: 'conn.delete-group', domain: 'conn', scope: 'global', menu: null, contexts: ['connection'] }),
+  action({ id: 'conn.new-group', domain: 'conn', scope: 'global', menu: null, contexts: ['group'] }),
+  action({ id: 'conn.rename-group', domain: 'conn', scope: 'global', menu: null, contexts: ['group'] }),
+  action({ id: 'conn.delete-group', domain: 'conn', scope: 'global', menu: null, contexts: ['group'] }),
 
-  // 文件传输
-  action({ id: 'sftp.upload', domain: 'sftp', scope: 'panel', menu: inMenu('file', 'transfer') }),
-  action({ id: 'sftp.download', domain: 'sftp', scope: 'panel', menu: inMenu('file', 'transfer') }),
-  action({ id: 'sftp.new-folder', domain: 'sftp', scope: 'panel', menu: inMenu('file', 'transfer') }),
-  action({ id: 'sftp.rename', domain: 'sftp', scope: 'panel', menu: null }),
-  action({ id: 'sftp.delete', domain: 'sftp', scope: 'panel', menu: null }),
+  // 文件传输；文件右键归属随 S8 的文件列表渲染落地，先按 4.3.4 声明
+  action({
+    id: 'sftp.upload',
+    domain: 'sftp',
+    scope: 'panel',
+    menu: inMenu('file', 'transfer'),
+    contexts: ['file'],
+  }),
+  action({
+    id: 'sftp.download',
+    domain: 'sftp',
+    scope: 'panel',
+    menu: inMenu('file', 'transfer'),
+    contexts: ['file'],
+  }),
+  action({
+    id: 'sftp.new-folder',
+    domain: 'sftp',
+    scope: 'panel',
+    menu: inMenu('file', 'transfer'),
+    contexts: ['file'],
+  }),
+  action({ id: 'sftp.rename', domain: 'sftp', scope: 'panel', menu: null, contexts: ['file'] }),
+  action({ id: 'sftp.delete', domain: 'sftp', scope: 'panel', menu: null, contexts: ['file'] }),
   action({
     id: 'sftp.refresh',
     domain: 'sftp',
@@ -571,8 +596,8 @@ export const ACTION_DESCRIPTORS: readonly ActionDescriptor[] = Object.freeze([
     defaultCombos: ['F5'],
   }),
   action({ id: 'sftp.toggle-hidden', domain: 'sftp', scope: 'panel', menu: inMenu('file', 'transfer') }),
-  action({ id: 'sftp.chmod', domain: 'sftp', scope: 'panel', menu: null }),
-  action({ id: 'sftp.chown', domain: 'sftp', scope: 'panel', menu: null }),
+  action({ id: 'sftp.chmod', domain: 'sftp', scope: 'panel', menu: null, contexts: ['file'] }),
+  action({ id: 'sftp.chown', domain: 'sftp', scope: 'panel', menu: null, contexts: ['file'] }),
   action({ id: 'sftp.follow-focus', domain: 'sftp', scope: 'panel', menu: inMenu('file', 'transfer') }),
 
   // 偏好与配置
@@ -674,6 +699,10 @@ export function validateRegistry(
         problems.add(`右键归属重复：${descriptor.id} ${target}`);
       }
       seenContexts.add(target);
+    }
+
+    if (descriptor.menu === null && descriptor.contexts.length === 0) {
+      problems.add(`动作没有任何入口：${descriptor.id}`);
     }
 
     if (descriptor.menu !== null) {

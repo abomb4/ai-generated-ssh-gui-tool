@@ -191,7 +191,8 @@ export function TerminalView({
     };
 
     bundle.terminal.attachCustomKeyEventHandler((event) => {
-      // 动作注册表在 S6 落地，这里先直接识别查找组合；会话未就绪时不拦截
+      // 组合键解析器尚未落地（PU-014），查找与复制在这里临时直判；
+      // 解析器落地后应迁到注册表的默认键位，本处只保留 xterm 需要的拦截语义。
       if (readyRef.current && isFindChord(event)) {
         setFindOpen(true);
         setFindFocusTick((tick) => tick + 1);

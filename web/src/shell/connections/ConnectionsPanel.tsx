@@ -7,7 +7,11 @@ import { useEffect, useMemo, useState } from 'react';
 import type { JSX, MouseEvent } from 'react';
 import { listen } from '@tauri-apps/api/event';
 
-import { buildConnectionContextModel, contextMenuEntries } from '../../actions/context';
+import {
+  buildConnectionContextModel,
+  buildGroupContextModel,
+  contextMenuEntries,
+} from '../../actions/context';
 import { groupCreate, groupRename } from '../../ipc/gateway';
 import { t } from '../../locales';
 import { useConnectionsStore } from '../../stores/connections';
@@ -98,14 +102,13 @@ export function ConnectionsPanel(): JSX.Element {
     event.preventDefault();
     event.stopPropagation();
     if (target.kind === 'conn') {
-      const model = buildConnectionContextModel('connection');
+      const model = buildConnectionContextModel();
       openContextMenu(event.clientX, event.clientY, contextMenuEntries(model), {
         connectionId: target.row.id,
       });
       return;
     }
-    const kind = target.kind === 'group' ? 'group' : 'root';
-    const model = buildConnectionContextModel(kind);
+    const model = buildGroupContextModel({ hasGroup: target.kind === 'group' });
     const context = target.kind === 'group' ? { groupId: target.groupId } : {};
     openContextMenu(event.clientX, event.clientY, contextMenuEntries(model), context);
   };
@@ -170,12 +173,7 @@ export function ConnectionsPanel(): JSX.Element {
   const isEmpty = !loading && groups.length === 0 && all.length === 0;
 
   return (
-    <section
-      className="side-panel"
-      onContextMenu={(event) => {
-        showMenu(event, { kind: 'root' });
-      }}
-    >
+    <section className="side-panel">
       <header className="panel-head">
         <span className="panel-title">{t('connections.title')}</span>
         <span className="panel-count">{all.length}</span>
@@ -204,7 +202,12 @@ export function ConnectionsPanel(): JSX.Element {
         />
       </div>
 
-      <div className="tree">
+      <div
+        className="tree"
+        onContextMenu={(event) => {
+          showMenu(event, { kind: 'root' });
+        }}
+      >
         {loading && all.length === 0 ? (
           <p className="empty-hint">{t('connections.loading')}</p>
         ) : null}

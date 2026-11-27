@@ -1,12 +1,37 @@
 // Ref: TASK-0018 / FR-034、FR-038「四类入口同源，点选按动作标识分发」
 import { beforeEach, describe, expect, it } from 'vitest';
 
+import { collectGroups, findGroup } from '../shell/layout/tree';
+import { registerTerminalController } from '../shell/terminal/controllers';
+import { createDefaultLayout, useLayoutStore } from '../stores/layout';
+import { useSessionsStore } from '../stores/sessions';
 import { useUiStore } from '../stores/ui';
 import { isActionWired, invokeAction } from './invoke';
 
-beforeEach(() => {
+function reset(): void {
   useUiStore.setState({ connectionEditor: null, groupDialog: null, renamingTabKey: null });
-});
+  useSessionsStore.setState({ tabs: [], activeKey: null, pending: new Map() });
+  useLayoutStore.setState(createDefaultLayout());
+}
+
+function root() {
+  return useLayoutStore.getState().root;
+}
+
+function groupCount(): number {
+  return collectGroups(root()).length;
+}
+
+function focusedGroupId(): string {
+  return useLayoutStore.getState().focusGroupId;
+}
+
+function activeTab(): string | null {
+  const group = findGroup(root(), focusedGroupId());
+  return group === null ? null : group.activeTab;
+}
+
+beforeEach(reset);
 
 describe('isActionWired', () => {
   it('shouldReportWiredAction', () => {
@@ -18,21 +43,9 @@ describe('isActionWired', () => {
   });
 });
 
-describe('invokeAction', () => {
+describe('invokeAction：目标缺失', () => {
   it('shouldReturnFalseWhenActionHasNoHandler', () => {
     expect(invokeAction('help.about')).toBe(false);
-  });
-
-  it('shouldStartTabRenameWithTargetTab', () => {
-    const executed = invokeAction('session.rename-tab', { tabKey: 'tab-3' });
-    expect(executed).toBe(true);
-    expect(useUiStore.getState().renamingTabKey).toBe('tab-3');
-  });
-
-  it('shouldOpenConnectionEditorAtGroupWhenCreatingConnection', () => {
-    const executed = invokeAction('conn.new', { groupId: 'grp-9' });
-    expect(executed).toBe(true);
-    expect(useUiStore.getState().connectionEditor).toEqual({ kind: 'new', groupId: 'grp-9' });
   });
 
   it('shouldRejectConnectionEditWithoutTarget', () => {
@@ -47,6 +60,139 @@ describe('invokeAction', () => {
 
   it('shouldRejectTerminalActionWhenNoTerminalIsMounted', () => {
     expect(invokeAction('term.copy', { tabKey: 'missing' })).toBe(false);
+  });
+});
+
+describe('invokeAction：标签', () => {
+  it('shouldStartTabRenameWithTargetTab', () => {
+    const executed = invokeAction('session.rename-tab', { tabKey: 'tab-3' });
+    expect(executed).toBe(true);
+    expect(useUiStore.getState().renamingTabKey).toBe('tab-3');
+  });
+
+  it('shouldCycleTabsInBothDirections', () => {
+    const first = useLayoutStore.getState().openTab('c1', 'a');
+    const second = useLayoutStore.getState().openTab('c1', 'b');
+    expect(invokeAction('session.next-tab')).toBe(true);
+    expect(activeTab()).toBe(first);
+    expect(invokeAction('session.prev-tab')).toBe(true);
+    expect(activeTab()).toBe(second);
+  });
+
+  it('shouldDoNothingWhenGroupHasNoTab', () => {
+    expect(invokeAction('session.next-tab')).toBe(false);
+  });
+
+  it('shouldKeepOnlyTargetTabWhenClosingOthers', () => {
+    const groupId = focusedGroupId();
+    const keep = useLayoutStore.getState().openTab('c1', 'a');
+    useLayoutStore.getState().openTab('c1', 'b');
+    useLayoutStore.getState().openTab('c1', 'c');
+    expect(invokeAction('session.close-other-tabs', { tabKey: keep, groupId })).toBe(true);
+    const group = findGroup(root(), groupId);
+    expect(group?.tabs).toEqual([keep]);
+    expect(useSessionsStore.getState().tabs).toHaveLength(1);
+  });
+
+  it('shouldRaiseReconnectTickWhenReconnecting', () => {
+    const key = useLayoutStore.getState().openTab('c1', 'a');
+    expect(invokeAction('session.reconnect', { tabKey: key })).toBe(true);
+    const tab = useSessionsStore.getState().tabs.find((item) => item.key === key);
+    expect(tab?.reconnectTick).toBe(1);
+  });
+});
+
+describe('invokeAction：分屏', () => {
+  it('shouldCreateAndCloseSplitAroundCopiedSession', () => {
+    useLayoutStore.getState().openTab('c1', 'a');
+    expect(invokeAction('split.right')).toBe(true);
+    expect(groupCount()).toBe(2);
+    const created = focusedGroupId();
+    expect(invokeAction('split.close', { groupId: created })).toBe(true);
+    expect(groupCount()).toBe(1);
+  });
+
+  it('shouldRefuseSplitWhenGroupIsEmpty', () => {
+    const before = groupCount();
+    expect(invokeAction('split.left')).toBe(true);
+    expect(groupCount()).toBe(before);
+  });
+
+  it('shouldStepFocusForwardAndBackward', () => {
+    useLayoutStore.getState().openTab('c1', 'a');
+    const firstGroup = focusedGroupId();
+    useLayoutStore.getState().splitWithCopy('right');
+    const secondGroup = focusedGroupId();
+    expect(secondGroup).not.toBe(firstGroup);
+    expect(invokeAction('split.prev-focus')).toBe(true);
+    expect(focusedGroupId()).toBe(firstGroup);
+    expect(invokeAction('split.next-focus')).toBe(true);
+    expect(focusedGroupId()).toBe(secondGroup);
+  });
+
+  it('shouldEqualizeParentRatios', () => {
+    useLayoutStore.getState().openTab('c1', 'a');
+    useLayoutStore.getState().splitWithCopy('right');
+    const tree = root();
+    expect(tree.kind).toBe('split');
+    if (tree.kind !== 'split') {
+      return;
+    }
+    useLayoutStore.getState().setRatios(tree.id, [0.8, 0.2]);
+    expect(invokeAction('split.equalize', { groupId: focusedGroupId() })).toBe(true);
+    const next = root();
+    expect(next.kind).toBe('split');
+    if (next.kind !== 'split') {
+      return;
+    }
+    expect(next.ratios).toEqual([0.5, 0.5]);
+  });
+});
+
+describe('invokeAction：终端', () => {
+  it('shouldForwardEachTerminalActionToRegisteredController', () => {
+    const calls: string[] = [];
+    const dispose = registerTerminalController('solo', {
+      copySelection: () => {
+        calls.push('copy');
+      },
+      paste: () => {
+        calls.push('paste');
+      },
+      selectAll: () => {
+        calls.push('selectAll');
+      },
+      clear: () => {
+        calls.push('clear');
+      },
+      openFind: () => {
+        calls.push('find');
+      },
+      hasSelection: () => true,
+    });
+    try {
+      expect(invokeAction('term.copy', { tabKey: 'solo' })).toBe(true);
+      expect(invokeAction('term.paste', { tabKey: 'solo' })).toBe(true);
+      expect(invokeAction('term.select-all', { tabKey: 'solo' })).toBe(true);
+      expect(invokeAction('term.clear', { tabKey: 'solo' })).toBe(true);
+      expect(invokeAction('term.find', { tabKey: 'solo' })).toBe(true);
+    } finally {
+      dispose();
+    }
+    expect(calls).toEqual(['copy', 'paste', 'selectAll', 'clear', 'find']);
+  });
+});
+
+describe('invokeAction：连接与窗口', () => {
+  it('shouldOpenConnectionEditorAtGroupWhenCreatingConnection', () => {
+    const executed = invokeAction('conn.new', { groupId: 'grp-9' });
+    expect(executed).toBe(true);
+    expect(useUiStore.getState().connectionEditor).toEqual({ kind: 'new', groupId: 'grp-9' });
+  });
+
+  it('shouldOpenGroupDialogWhenCreatingGroup', () => {
+    expect(invokeAction('conn.new-group', { groupId: 'grp-1' })).toBe(true);
+    expect(useUiStore.getState().groupDialog).toEqual({ mode: 'create', parentId: 'grp-1' });
   });
 
   it('shouldNotThrowWhenWindowApiIsUnavailable', () => {
