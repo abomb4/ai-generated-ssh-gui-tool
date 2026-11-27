@@ -24,21 +24,22 @@ related_tasks: ["TASK-0017", "TASK-0018", "TASK-0020"]
 
 ## 2 目标与验收标准
 
-- 目标：交付命令面板浮层，动作与连接两类条目同源可检索、可键盘操作，`F1` / `Ctrl+Shift+A` 唤起。
+- 目标：交付命令面板浮层，动作与连接两类条目同源可检索、可键盘操作，`F1` / `Ctrl+Shift+A` 唤起；同时修掉「点击终端内容不切换焦点分屏」的缺陷。
 - 验收标准：
   - 给定面板已打开并输入「分屏」，应列出分屏类动作并在回车后执行该动作且关闭面板。
   - 给定已保存连接 `web-01`，在面板输入 `web` 并回车，应直接为该连接开标签。
   - 给定四组输入分别命中前缀、词边界、子序列与空输入，结果顺序应依次下降；空输入按最近使用倒序。
   - 给定一条不可用动作（未接线或启用条件为假），该项置灰且上下键不停留。
   - 每项右侧显示该动作的首个快捷键；无键位的动作不显示占位。
+  - 给定两个分屏，点击非焦点分屏的终端内容，应把该分屏与其激活标签设为焦点，后续快捷键作用于该会话。
 
 ## 3 范围边界
 
 | 范围内 | 范围外 |
 | --- | --- |
 | `web/src/shell/palette/**` 的模型、模糊排序、浮层渲染与按键 | 快捷命令数据源与发送（`FR-030` 依赖 S7 的 `snippet_*` 命令与快捷命令管理，由 PU-019 承接，见遗留台账） |
-| `app.command-palette` 动作接线与 `ui` 切片的打开态、最近使用记忆 | 设置项数据源跳转（`FR-031`，由 PU-025 承接） |
-| 命令面板样式与文案键 | 菜单栏、右键菜单与快捷键路由的改造 |
+| `app.command-palette` 动作接线、`ui` 切片打开态与最近使用记忆 | 设置项数据源跳转（`FR-031`，由 PU-025 承接） |
+| 终端内点击即聚焦本分屏（`SlotView` 原生监听，修 portal 事件不冒泡问题） | 菜单栏、右键菜单与快捷键路由的改造；分屏拖拽语义 |
 
 ## 4 已知约束
 
@@ -46,6 +47,7 @@ related_tasks: ["TASK-0017", "TASK-0018", "TASK-0020"]
 - 连接条目命中后等价单击连接清单：`useLayoutStore.openTab`，落在当前窗口焦点分屏。
 - 最近使用只记动作与连接两类，运行期记忆、不落盘（`DD-0001` 4.3.4）。
 - 连接库按 1000 条压测，面板单次最多渲染 50 条，超出部分靠继续输入收窄。
+- 终端经 portal 渲染，React 合成事件不经过 `SlotView`，聚焦只能靠原生监听补。
 
 ## 5 关联产物
 
@@ -55,6 +57,7 @@ related_tasks: ["TASK-0017", "TASK-0018", "TASK-0020"]
 | S3 | `web/src/shell/palette/model.ts` | done |
 | S3 | `web/src/shell/palette/Palette.tsx` | done |
 | S3 | `web/src/stores/ui.ts`（面板打开态与最近使用） | done |
+| S3 | `web/src/shell/layout/SlotView.tsx`（终端点击聚焦） | done |
 
 ## 6 阶段状态
 
@@ -72,7 +75,8 @@ related_tasks: ["TASK-0017", "TASK-0018", "TASK-0020"]
 | TASK-0021/S3-02 | S3 | 条目模型：动作与连接两类数据源、置灰原因、快捷键提示 | S3-01 | done | `palette/model.ts`、`palette/model.test.ts` | 2026-11-27 6 条用例 |
 | TASK-0021/S3-03 | S3 | 浮层渲染、键鼠交互与 `ui` 切片打开态 | S3-02 | done | `palette/Palette.tsx`、`stores/ui.ts`、`shell.css`、`zh-CN.json` | 2026-11-27 新增 9 条文案键与 3 个令牌 |
 | TASK-0021/S3-04 | S3 | 动作接线与外壳挂载，前端全绿 | S3-03 | done | `actions/invoke.ts`、`shell/Shell.tsx` | 2026-11-27 tsc/eslint 0 error、277 条用例、首屏 99.75KB gzip |
-| TASK-0021/S4-01 | S4 | 提交 G4 评审 | S3-04 | todo | `review.md` |  |
+| TASK-0021/S3-05 | S3 | 修终端点击不聚焦：`slot-body` 原生捕获监听，按需 `activateTab` | S3-04 | done | `shell/layout/SlotView.tsx` | 2026-11-27 重新全绿，首屏 99.86KB gzip |
+| TASK-0021/S4-01 | S4 | 提交 G4 评审 | S3-05 | todo | `review.md` |  |
 
 ## 8 阻塞项
 
@@ -85,6 +89,7 @@ related_tasks: ["TASK-0017", "TASK-0018", "TASK-0020"]
 | 2026-11-27 | 初始建任务（基于模板 1.1） | task-coordinator |
 | 2026-11-27 | 收窄范围：`FR-030` 快捷命令源依赖 PU-019 的数据层，`FR-031` 设置项由 PU-025 承接 | task-coordinator |
 | 2026-11-27 | S3 编码完成，登记两项遗留（`FR-030` 数据源、单次渲染上限），转入 S4 | code-generator-js-ts |
+| 2026-11-27 | OWNER 反馈点击终端不切换焦点，纳入本任务修复：`SlotView` 改用原生捕获监听 | code-generator-js-ts |
 
 ## 10 模板变更记录
 

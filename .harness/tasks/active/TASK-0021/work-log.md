@@ -14,6 +14,7 @@ created: 2026-11-27
 
 ## 2 日志
 
+- [2026-11-27 16:05] [S3] [code-generator-js-ts] 动作：按 OWNER 反馈修「点击终端不切换焦点」，`SlotView` 在 `slot-body` 装原生捕获 mousedown，按需 `activateTab`；结果：tsc/eslint 0 error、277 条用例全绿、首屏 99.86KB gzip；下一步：重新提交评审
 - [2026-11-27 15:40] [S3] [code-generator-js-ts] 动作：编码命令面板（排序、模型、浮层、接线）并统一复跑验证；结果：tsc/eslint 0 error、277 条用例全绿、首屏 99.75KB gzip；下一步：新会话执行 G4 评审
 - [2026-11-27 15:38] [S3] [code-generator-js-ts] 动作：登记两项遗留（`FR-030` 快捷命令数据源承接 PU-019/PU-020；单次渲染 50 条待 OWNER 判定）；结果：`plan-edit.py` 台账与变更记录已同步；下一步：收尾交接
 - [2026-11-27 15:31] [S0] [task-coordinator] 动作：登记 PU-017 开工并建立任务文件；结果：TASK-0021 目录与三份基础文件就绪，实现计划进入「进行中」；下一步：实现命令面板排序纯函数

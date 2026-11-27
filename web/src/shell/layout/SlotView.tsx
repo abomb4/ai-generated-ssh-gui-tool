@@ -4,7 +4,7 @@
 // 终端视图由 `TerminalLayer` 通过 portal 渲染进宿主容器，本组件只负责把宿主
 // 挂到当前分屏的 DOM 上；拖拽期间只画预览，不改布局树。
 
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { CSSProperties, DragEvent, JSX } from 'react';
 
 import { t } from '../../locales';
@@ -13,7 +13,7 @@ import { useLayoutStore } from '../../stores/layout';
 import { useSessionsStore } from '../../stores/sessions';
 import type { SessionTab } from '../../stores/sessions';
 import { EDGE_RATIO, hitSide, TAB_DRAG_TYPE } from './drop';
-import { countGroups } from './tree';
+import { countGroups, findGroup } from './tree';
 import type { DropSide, GroupNode } from './tree';
 import { TabStrip } from './TabStrip';
 import type { TerminalHosts } from './hosts';
@@ -59,6 +59,40 @@ export function SlotView({ group, focused, hosts }: SlotViewProps): JSX.Element 
   );
   const groupCount = useLayoutStore((state) => countGroups(state.root));
   const [preview, setPreview] = useState<DropSide | null>(null);
+  const bodyRef = useRef<HTMLDivElement | null>(null);
+
+  // 终端由 portal 渲染进宿主容器，React 合成事件沿 portal 的 React 父链冒泡，
+  // 不经过本组件，所以 section 上的 onMouseDown 收不到终端内的点击。
+  // 这里在容器上装原生捕获监听，任何鼠标键按下都先把本分屏与其激活标签设为焦点。
+  useEffect(() => {
+    const node = bodyRef.current;
+    if (node === null) {
+      return;
+    }
+    const handleMouseDown = (): void => {
+      const layout = useLayoutStore.getState();
+      const current = findGroup(layout.root, group.id);
+      if (current === null) {
+        return;
+      }
+      const activeTab = current.activeTab;
+      if (activeTab === null) {
+        layout.focus(group.id);
+        return;
+      }
+      const alreadyFocused = layout.focusGroupId === group.id;
+      const alreadyActive = useSessionsStore.getState().activeKey === activeTab;
+      const hasActivity = layout.activity.has(activeTab);
+      if (alreadyFocused && alreadyActive && !hasActivity) {
+        return;
+      }
+      layout.activateTab(group.id, activeTab);
+    };
+    node.addEventListener('mousedown', handleMouseDown, true);
+    return () => {
+      node.removeEventListener('mousedown', handleMouseDown, true);
+    };
+  }, [group.id]);
 
   const tabs = useMemo(() => {
     const byKey = new Map(sessions.map((tab) => [tab.key, tab]));
@@ -138,6 +172,7 @@ export function SlotView({ group, focused, hosts }: SlotViewProps): JSX.Element 
       />
       <div
         className="slot-body"
+        ref={bodyRef}
         onDragOver={handleDragOver}
         onDragLeave={handleDragLeave}
         onDrop={handleDrop}
