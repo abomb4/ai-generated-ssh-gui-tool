@@ -70,7 +70,7 @@ related_tasks: ["TASK-0017", "TASK-0018", "TASK-0020"]
 | 阶段 | 状态 | 门禁 | 确认人 / 日期 |
 | --- | --- | --- | --- |
 | S3 实现 | done | — |  |
-| S4 评审 | in_progress | G4 待确认 |  |
+| S4 评审 | in_progress | G4 复评通过（blocking 0），待 OWNER 回执真机走查 |  |
 
 ## 7 任务分解
 
@@ -83,7 +83,7 @@ related_tasks: ["TASK-0017", "TASK-0018", "TASK-0020"]
 | TASK-0021/S3-04 | S3 | 动作接线与外壳挂载，前端全绿 | S3-03 | done | `actions/invoke.ts`、`shell/Shell.tsx` | 2026-11-27 tsc/eslint 0 error、277 条用例 |
 | TASK-0021/S3-05 | S3 | 修终端点击不聚焦：`slot-body` 原生捕获监听，按需 `activateTab` | S3-04 | done | `shell/layout/SlotView.tsx` | 2026-11-27 首屏 99.86KB gzip |
 | TASK-0021/S3-06 | S3 | 按 `RV-0008` 整改 R-001 至 R-010：IME 守卫、焦点回交、空态最近使用、层级互斥、追溯与台账 | S3-05 | done | `palette/keys.ts`、`Palette.tsx`、`invoke.ts`、`controllers.ts`、`TerminalView.tsx` | 2026-11-27 24 文件 285 条用例全绿 |
-| TASK-0021/S4-01 | S4 | 提交 G4 复评 | S3-06 | in_progress | `review.md`（复评追加） | 2026-11-27 等待新会话复评 |
+| TASK-0021/S4-01 | S4 | G4 评审与复评；R-011 至 R-013 转 S7 同批 | S3-06 | in_progress | `review.md`（v0.2） | 2026-11-27 复评通过 blocking 0；待 OWNER 回执 TP-058 四项走查 |
 
 ## 8 阻塞项
 
@@ -98,6 +98,7 @@ related_tasks: ["TASK-0017", "TASK-0018", "TASK-0020"]
 | 2026-11-27 | S3 编码完成，登记两项遗留（`FR-030` 数据源、单次渲染上限），转入 S4 | code-generator-js-ts |
 | 2026-11-27 | OWNER 反馈点击终端不切换焦点，纳入本任务修复：`SlotView` 改用原生捕获监听 | code-generator-js-ts |
 | 2026-11-27 | `RV-0008` 退回 S3：R-001 至 R-010 全部整改，台账同步为 43 条未接线并新增三项遗留 | code-generator-js-ts |
+| 2026-11-27 | `RV-0008` v0.2 复评通过（blocking 0）；新增 R-011 至 R-013 转 S7 同批；待 OWNER 回执走查后确认 G4，回执前不关单归档 | code-reviewer |
 
 ## 10 模板变更记录
 

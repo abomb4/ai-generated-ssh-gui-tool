@@ -3,7 +3,7 @@ template_version: 1.0
 doc_id: RV-0008
 doc_type: review
 stage: S4
-status: draft
+status: review
 stakeholder: OWNER
 related_tasks: ["TASK-0021"]
 reviewed_scope:
@@ -23,7 +23,7 @@ reviewed_scope:
   - web/src/locales/zh-CN.json
 based_on: ["REQ-0001", "DD-0001"]
 reviewer: code-reviewer
-version: 0.1
+version: 0.2
 updated: 2026-11-27
 ---
 
@@ -113,13 +113,60 @@ updated: 2026-11-27
 - 遗留项处理：R-001 必须在复评前关闭并补回归用例；R-002、R-003、R-005、R-008 建议同轮整改（都在本次改动文件内、成本低）；R-004 由脚本更新台账；R-006 与 R-007 可随复评一并判定；R-009、R-010 可同轮或登记到下一次触及 `Palette` / `SlotView` 的单元。复评同样需新开会话，并在本文件追加复核记录。
 - 请 `OWNER` 确认的一句话：命令面板与“点击终端即聚焦”的整体行为符合 `FR-028` / `FR-029` 与 4.3.4、4.3.5，但中文输入法组合期间回车与上下键会被面板当作执行与选择（R-001），因此本轮不作 G4 通过，退回 S3 修掉该项并补回归用例后再评审。
 
-## 7 变更记录
+## 7 复核记录（v0.2）
+
+### 7.1 复核输入与验证
+
+- 复核范围：`palette/keys.ts`、`palette/keys.test.ts`、`palette/Palette.tsx`、`shell/terminal/controllers.ts`、`shell/terminal/TerminalView.tsx`（仅 `focusInput`）、`actions/invoke.ts`（仅 `app.command-palette` 分支与 `hasOpenDialog`）、`actions/invoke.test.ts`、`styles/shell.css`（命令面板段）、`locales/zh-CN.json`（`palette.recent`）、`shell/layout/SlotView.tsx`（`Ref` 与注释）、`docs/04-implementation-plan.md`（遗留台账与变更记录）。
+- 未复核：`search.ts`、`model.ts`、`stores/ui.ts`、`Shell.tsx`、`tokens.css` 本轮无改动，沿用 v0.1 结论。
+- 依据文档：`REQ-0001` v1.11（`FR-028` ~ `FR-030`、`SC-005`）、`DD-0001` v1.5（4.3.4「命令面板」与「按键解析顺序」、4.3.5「焦点归属」、`TP-035`、`TP-058`）、`_common.md`、`js-ts.md`；未读实现过程日志。
+- 验证：`tsc --noEmit` 0 error；`eslint src` 0 error；`vitest run` 24 个文件 285 条用例通过；`invoke.ts` 内动作 ID 去重计数 29 条，与台账「29 已接线 / 43 未接线」一致；`plan-edit.py check` 与 `harness-check.py` 均通过；提交 `46f0d36` 的文件清单只含本轮整改与台账，无范围外改动。
+
+### 7.2 v0.1 问题逐条判定
+
+| ID | 判定 | 依据与残留 |
+| --- | --- | --- |
+| R-001 | 关闭 | `palette/keys.ts` 把按键折成意图：`isComposing === true` 或 `keyCode === 229` 一律返回 `ignore`，`Palette.handleKeyDown` 首行调用且 `ignore` 时不 `preventDefault`，组合中的回车与上下键交回输入法；`keys.test.ts` 8 条用例覆盖组合期回车、上下键、`Esc`、229 与四种普通按键。设计依据 4.3.4「按键解析顺序」第 1 条已落实。残留：真实按键路径仍无组件用例，转入台账「命令面板交互用例缺失」，由 `TP-058` 真机走查兜底（见下节） |
+| R-002 | 关闭（附新问题 R-011） | `TerminalController` 增 `focusInput`（`TerminalView` 用 `terminal.focus()` 实现，`invoke.test.ts` 桩同步补齐），`Palette.choose` 在 `closePalette()` 与 `runItem()` 之后调 `restoreTerminalFocus()`，并先排除「面板又被打开」与「已有对话框」两种情况，`DD-0001` 4.3.5 的 `pane` 焦点可恢复。残留：仅 `choose` 路径回交，见 R-011 |
+| R-003 | 关闭 | `invoke.ts` 头部新增 `Ref: TASK-0021 / FR-028、FR-029`，`SlotView.tsx` 头部新增 `Ref: TASK-0021 / FR-013、DD-0001 4.3.5「焦点归属」`，两个文件的追溯齐备 |
+| R-004 | 关闭 | 台账原「44 条」行标为已关闭并注明实测 43，新增「43 条」行且明细去掉「命令面板 1」；`plan-edit.py check` 通过，文档变更记录有对应行 |
+| R-005 | 关闭 | `invoke.test.ts` 的 `reset()` 补 `paletteOpen: false`、`paletteRecent: []`；控制器桩补 `focusInput`，用例之间不再共享面板状态 |
+| R-006 | 关闭 | `noMatch`（非空查询且无命中）时列表改列最近使用前 5 条（`RECENT_FALLBACK_ROWS`），并渲染 `.palette-section`「最近使用」标题，空态文案与最近使用项同时呈现，满足 `SC-005`；最近使用条目不占 `MAX_VISIBLE_ROWS` |
+| R-007 | 关闭 | 未改 `DD-0001`，改为在台账登记「`DD-0001` 4.3.4 命令面板分组表述矛盾」承接 `PU-030`，与 v0.1 建议一致，实现继续取扁平排序（`TP-035` 口径） |
+| R-008 | 关闭 | `item.hint === '' ? null : <span className="palette-hint">` 与 `detail`、`reason` 写法一致，无键位动作不再渲染空节点 |
+| R-009 | 关闭（附新问题 R-013） | `.palette-mask` 层级降到 890 并注释理由（低于对话框 900 与右键菜单 950）；`invoke.ts` 增 `hasOpenDialog()`，对话框打开时不打开面板，`DD-0001` 4.3.5「对话框期间焦点恒为 `dialog`」不再被面板破坏。残留：互斥分支无自动化用例（node 测试环境无 `document`），且判定包含面板自身，见 R-013 与走查建议 |
+| R-010 | 关闭 | 注释改为「合成事件按 portal 的 fiber 归属派发」并补「原生捕获保证聚焦先于终端自身的 `mousedown` 处理」与「副作用只有设全局激活标签、清未读」两点；机制表述收敛，且在两种派发路径下实现都幂等，不再有误导风险 |
+
+### 7.3 本轮新增问题
+
+| ID | 级别 | 位置（文件:行） | 问题 | 依据（规范 / 设计） | 修复建议 |
+| --- | --- | --- | --- | --- | --- |
+| R-011 | minor | `web/src/shell/palette/Palette.tsx:187` ~ `:190`、`:206` ~ `:210` | 焦点回交只挂在 `choose` 路径：`Esc` 关闭与点击遮罩关闭仍只调 `closePalette()`，焦点留在 `body`，`focusAreaOf` 回落 `panel`，`term.*` 与键入要再点一次终端 | `DD-0001` 4.3.5「焦点归属」；与本文件 R-002 的修法不一致 | 抽一个 `closeAndRestore()`，`choose`、`intent === 'close'`、遮罩 `onMouseDown` 三条关闭路径统一走它 |
+| R-012 | minor | `web/src/shell/palette/Palette.tsx:60` ~ `:73` | `restoreTerminalFocus` 用 `setTimeout(0)` 无条件回交，可能抢走同一轮刚取得焦点的控件：典型是从面板执行 `term.find`，查找条输入框在 effect 中聚焦，晚于该定时器则被拉回终端，输入落到 shell | `_common.md` 显式优于隐式（副作用范围可控）；`DD-0001` 4.3.5 | 回交前加守卫，例如仅在 `document.activeElement === document.body` 时回交；或把回交时机改到 `requestAnimationFrame` 并同样判 `activeElement` |
+| R-013 | minor | `web/src/actions/invoke.ts:67` ~ `:80`、`:202` ~ `:211` | `hasOpenDialog()` 的选择器包含面板自身（面板也带 `role="dialog"`）：面板打开时按 `F1` 会静默返回 `false`（可接受），但面板内选中「命令面板」条目时，`closePalette()` 后同步判定，结果取决于 React 是否已提交卸载，表现为「关而不重开」或「关而复开」两种不稳定语义 | `_common.md` 显式优于隐式 | 让选择器排除面板（如 `[role="dialog"]:not(.palette)`）或在 `runItem` 前显式跳过 `app.command-palette`，把「面板内选中自身」的语义一次定死并留一行注释 |
+
+### 7.4 偏离判定第 4 条的条件核对
+
+- 现状：`task.md`、`handoff-context.md`、`docs/04-implementation-plan.md` 的 `PU-017` 行都只写「待 `OWNER` 补 `TP-058` 真机走查」，任务目录内没有走查回执；三项（中文输入法检索并回车、置灰项不可停留、连接名回车开标签）均未留痕。
+- 是否阻断 G4：不构成新的代码 blocking——本轮已把 IME 守卫抽成纯函数并补 8 条用例，R-001 的回归面已覆盖。但它是 v0.1 偏离第 4 条「有条件接受」的条件一，条件未满足即不能算验收完成，因此本轮结论只能到「代码侧通过、验收待回执」：`OWNER` 回执三项后本文件升 1.0，才可确认 G4；回执前不得 `plan-edit.py finish` 或归档。
+- 走查建议补第 4 项：对话框打开时按 `F1` 不出现面板——`R-009` 的互斥分支在 node 测试环境下无 `document`，没有自动化用例。
+
+### 7.5 复核结论
+
+- 结论：通过（blocking 0）。
+- blocking 问题数：0（v0.1 的 R-001 已关闭）。
+- minor 问题数：3（新增 R-011 ~ R-013）；v0.1 的 R-002 ~ R-010 九条全部关闭。
+- 遗留项处理：R-011、R-012 建议在 `S7` 面板与工具栏单元触碰焦点/浮层时一并修（同属「关闭浮层后焦点归属」一条线），R-013 可与其同批；三条均不影响 `FR-028` / `FR-029` 的验收路径，不阻断 G4。`TP-058` 走查回执前不得关单归档。
+- 请 `OWNER` 确认的一句话：`RV-0008` 的 blocking 与十条 minor 已全部关闭，命令面板与「点击终端即聚焦」实现符合 `FR-028` / `FR-029` 与 4.3.4、4.3.5，本轮 G4 判为通过，剩余 3 条 minor 转 `S7` 同批处理，请 `OWNER` 回执 `TP-058` 三项真机走查后确认 G4。
+
+## 8 变更记录
 
 | 版本 | 日期 | 变更内容 | 作者 |
 | --- | --- | --- | --- |
 | 0.1 | 2026-11-27 | 初稿（基于模板 v1.0）：blocking 1、minor 10，结论退回 S3 | code-reviewer |
+| 0.2 | 2026-11-27 | 复核（新会话）：R-001 ~ R-010 全部关闭，新增 minor 3（R-011 ~ R-013），结论改为通过、blocking 0；`TP-058` 真机走查未留痕，作为 G4 确认前置 | code-reviewer |
 
-## 8 模板变更记录
+## 9 模板变更记录
 
 | 模板版本 | 日期 | 变更内容 |
 | --- | --- | --- |
