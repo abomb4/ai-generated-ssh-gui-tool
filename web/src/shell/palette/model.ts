@@ -4,7 +4,7 @@
 // 动作条目一律来自动作注册表；连接条目由连接库切片按数据生成。条目 ID 的
 // `action:` / `conn:` 前缀与设计一致，后续接入快捷命令与设置项时按同一规则扩展。
 
-import { defaultCombosFor } from '../../actions/registry';
+import { currentUserBindings, effectiveCombosOf } from '../../actions/bindings';
 import type { ActionDescriptor, PlatformId } from '../../actions/registry';
 import type { ConnectionView } from '../../types/generated/ConnectionView';
 import type { PaletteSearchItem } from './search';
@@ -78,7 +78,7 @@ export function paletteActions(
     return {
       id: descriptor.id,
       titleKey: descriptor.titleKey,
-      combos: defaultCombosFor(descriptor, platform),
+      combos: effectiveCombosOf(descriptor, platform, currentUserBindings()),
       enabled,
     };
   });

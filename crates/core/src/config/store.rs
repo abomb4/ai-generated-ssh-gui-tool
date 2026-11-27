@@ -100,7 +100,7 @@ impl ConfigStore {
         let value: Value = match serde_json::from_slice(&raw) {
             Ok(value) => value,
             Err(error) => {
-                let backup = backup(&path);
+                let backup = backup_file(&path, BACKUP_NAME);
                 problems.push(ConfigProblem {
                     code: ErrorCode::CfgFileCorrupted,
                     message: format!("解析 {} 失败：{error}；已备份并回退默认值", path.display()),
@@ -131,10 +131,10 @@ impl ConfigStore {
         }
 
         let value = if version < CURRENT_SCHEMA_VERSION {
-            let backup = backup(&path);
+            let backup = backup_file(&path, BACKUP_NAME);
             match migrate::migrate(value, version) {
                 Ok(migrated) => {
-                    if let Err(error) = write_atomic(&path, &migrated) {
+                    if let Err(error) = write_json_atomic(&path, &migrated) {
                         problems.push(ConfigProblem {
                             code: ErrorCode::CfgMigrationFailed,
                             message: format!("迁移后写回失败：{}", error.message),
@@ -171,7 +171,7 @@ impl ConfigStore {
                 problems,
             }),
             Err(error) => {
-                let backup = backup(&path);
+                let backup = backup_file(&path, BACKUP_NAME);
                 problems.push(ConfigProblem {
                     code: ErrorCode::CfgFileCorrupted,
                     message: format!("结构不符合当前模型：{error}；已备份并回退默认值"),
@@ -552,7 +552,7 @@ impl ConfigStore {
             AppError::new(ErrorCode::CfgWriteFailed)
                 .with_detail(format!("序列化连接库失败：{error}"))
         })?;
-        write_atomic(&self.path, &value).map_err(|error| {
+        write_json_atomic(&self.path, &value).map_err(|error| {
             AppError::new(ErrorCode::CfgWriteFailed).with_detail(format!(
                 "写入 {} 失败：{}",
                 self.path.display(),
@@ -564,7 +564,10 @@ impl ConfigStore {
     }
 }
 
-fn write_atomic(path: &Path, value: &Value) -> Result<(), AppError> {
+/// 原子写 JSON：临时文件 → fsync → 改名替换；失败时清理临时文件。
+///
+/// 连接库与快捷键库共用这一实现，保证两个数据文件的落盘语义一致。
+pub(crate) fn write_json_atomic(path: &Path, value: &Value) -> Result<(), AppError> {
     let bytes = serde_json::to_vec_pretty(value).map_err(|error| {
         AppError::new(ErrorCode::CfgWriteFailed).with_detail(format!("序列化失败：{error}"))
     })?;
@@ -591,8 +594,11 @@ fn write_atomic(path: &Path, value: &Value) -> Result<(), AppError> {
     Ok(())
 }
 
-fn backup(path: &Path) -> Option<PathBuf> {
-    let backup = path.with_file_name(BACKUP_NAME);
+/// 把损坏或待迁移的文件复制一份备份，返回备份路径。
+///
+/// 备份名由调用方给出：连接库与快捷键库各有自己的 `.bak` 文件名。
+pub(crate) fn backup_file(path: &Path, backup_name: &str) -> Option<PathBuf> {
+    let backup = path.with_file_name(backup_name);
     fs::copy(path, &backup).ok().map(|_| backup)
 }
 

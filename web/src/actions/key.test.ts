@@ -177,6 +177,15 @@ describe('resolveKey', () => {
     });
   });
 
+  it('shouldSuppressFactoryBindingWhenActionHasUserEntry', () => {
+    const overridden = new Set(['session.close-tab']);
+    const resolution = resolveKey(
+      keyEvent({ ctrlKey: true, shiftKey: true }),
+      context({ overridden }),
+    );
+    expect(resolution).toEqual({ kind: 'default' });
+  });
+
   it('shouldHitFactoryBindingWhenTerminalFocused', () => {
     const resolution = resolveKey(keyEvent({ ctrlKey: true, shiftKey: true }), context());
     expect(resolution).toEqual({
@@ -305,8 +314,9 @@ describe('currentPlatform', () => {
   });
 
   it('shouldIgnoreUnknownHostValue', () => {
+    const fallback = currentPlatform();
     setHostPlatform('solaris');
-    expect(currentPlatform()).toBe('windows');
+    expect(currentPlatform()).toBe(fallback);
     setHostPlatform(null);
   });
 });

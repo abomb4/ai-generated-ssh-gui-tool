@@ -10,9 +10,10 @@
 
 import { t } from '../locales';
 import type { ActionMenuEntry } from '../shell/menu/menu';
+import { currentUserBindings, effectiveCombosOf } from './bindings';
 import { isActionWired } from './invoke';
 import { currentPlatform, formatCombo } from './menu';
-import { ACTION_DESCRIPTORS, defaultCombosFor } from './registry';
+import { ACTION_DESCRIPTORS } from './registry';
 import type { ActionDescriptor, ContextTarget, PlatformId } from './registry';
 
 /** 菜单里的一条右键动作。 */
@@ -153,7 +154,7 @@ function buildItems(
     items.push({
       actionId: descriptor.id,
       titleKey: descriptor.titleKey,
-      combos: defaultCombosFor(descriptor, platform),
+      combos: effectiveCombosOf(descriptor, platform, currentUserBindings()),
       enabled,
       available: enabled && isActionWired(descriptor.id),
       checked: baseChecked(descriptor),

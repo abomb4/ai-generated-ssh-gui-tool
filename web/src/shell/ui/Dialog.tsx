@@ -10,9 +10,12 @@ interface DialogProps {
   readonly children: ReactNode;
   readonly footer: ReactNode;
   readonly onClose: () => void;
+  /** 尺寸：`sm` 为窄对话框（默认），`md` 为固定外框的编辑类对话框 */
+  readonly size?: 'sm' | 'md';
 }
 
-export function Dialog({ title, children, footer, onClose }: DialogProps): JSX.Element {
+export function Dialog({ title, children, footer, onClose, size = 'sm' }: DialogProps): JSX.Element {
+  const className = size === 'md' ? 'modal' : 'modal modal-sm';
   return (
     <div
       className="modal-mask"
@@ -22,7 +25,7 @@ export function Dialog({ title, children, footer, onClose }: DialogProps): JSX.E
         }
       }}
     >
-      <div className="modal modal-sm" role="dialog" aria-modal="true">
+      <div className={className} role="dialog" aria-modal="true">
         <div className="modal-head">
           <span className="modal-title">{title}</span>
           <button

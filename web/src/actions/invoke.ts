@@ -210,6 +210,16 @@ const HANDLERS: ReadonlyMap<string, ActionHandler> = new Map<string, ActionHandl
     },
   ],
   ['win.close-window', () => closeWindow()],
+  [
+    'help.keys',
+    () => {
+      if (hasOpenDialog()) {
+        return false;
+      }
+      useUiStore.getState().openKeysDialog();
+      return true;
+    },
+  ],
 
   [
     'session.close-tab',

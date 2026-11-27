@@ -14,7 +14,9 @@ use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use lithterm_core::{AppError, ConfigStore, CredentialService, ErrorCode, PrefsSnapshot};
+use lithterm_core::{
+    AppError, ConfigStore, CredentialService, ErrorCode, KeymapStore, PrefsSnapshot,
+};
 use serde::Serialize;
 use tauri::{Listener, Manager};
 use ts_rs::TS;
@@ -48,6 +50,7 @@ pub struct HostState {
     info: ipc::AppInfo,
     prefs: PrefsSnapshot,
     config: Arc<ConfigStore>,
+    keymap: Arc<KeymapStore>,
     credentials: Arc<CredentialService>,
     sessions: Arc<ipc::session::SessionManager>,
 }
@@ -58,12 +61,14 @@ impl HostState {
         info: ipc::AppInfo,
         prefs: PrefsSnapshot,
         config: Arc<ConfigStore>,
+        keymap: Arc<KeymapStore>,
         credentials: Arc<CredentialService>,
     ) -> Self {
         Self {
             info,
             prefs,
             config,
+            keymap,
             credentials,
             sessions: Arc::new(ipc::session::SessionManager::new()),
         }
@@ -82,6 +87,11 @@ impl HostState {
     /// 连接库仓储
     pub fn config(&self) -> &ConfigStore {
         &self.config
+    }
+
+    /// 快捷键绑定仓储
+    pub fn keymap(&self) -> &KeymapStore {
+        &self.keymap
     }
 
     /// 凭据服务
@@ -161,6 +171,24 @@ pub fn run(args: Vec<OsString>) -> Result<(), AppError> {
     let config = config.store;
     startup::mark("config_loaded");
 
+    // 4.7 加载快捷键绑定：与连接库一样，问题只记日志，不阻断启动
+    let keymap = KeymapStore::load(&paths.config_dir).inspect_err(|error| {
+        tracing::error!(
+            detail = error.detail.as_deref().unwrap_or_default(),
+            "快捷键配置加载失败"
+        );
+    })?;
+    for problem in &keymap.problems {
+        tracing::warn!(
+            code = %problem.code,
+            message = problem.message,
+            backup = problem.backup.as_ref().map(|path| path.display().to_string()),
+            "快捷键配置启动检查"
+        );
+    }
+    let keymap = keymap.store;
+    startup::mark("keymap_loaded");
+
     // 4.6 凭据服务：本轮走内存降级（DD 4.1.6 第 4 条）
     let credentials = CredentialService::degraded();
     let retried = credentials.flush_pending();
@@ -212,6 +240,7 @@ pub fn run(args: Vec<OsString>) -> Result<(), AppError> {
                 info,
                 prefs,
                 Arc::new(config),
+                Arc::new(keymap),
                 Arc::new(credentials),
             ));
             app.manage(instance);
@@ -235,6 +264,9 @@ pub fn run(args: Vec<OsString>) -> Result<(), AppError> {
             ipc::conn::group_rename,
             ipc::conn::group_delete,
             ipc::conn::group_move,
+            ipc::key::key_list,
+            ipc::key::key_save,
+            ipc::key::key_reset,
             ipc::cred::cred_store,
             ipc::cred::cred_delete,
             ipc::cred::cred_exists,

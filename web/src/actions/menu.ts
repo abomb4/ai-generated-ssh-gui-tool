@@ -1,12 +1,15 @@
 // 菜单模型：由动作注册表生成六个一级菜单、直接条目与二级子菜单。
 // Ref: TASK-0017 / FR-034、FR-038、DD-0001 4.3.4
+// Ref: TASK-0020 / FR-033（按键归属与平台值来源）
+// Ref: TASK-0022 / FR-032（快捷键提示读生效表）
 //
 // 模型只描述结构与状态，不渲染、不执行动作；菜单栏与右键菜单在 PU-016 消费它。
 // 直接条目排在二级子菜单之前，子菜单按在注册表中首次出现的顺序排列。
 
+import { currentUserBindings, effectiveCombosOf } from './bindings';
 import { isActionWired } from './invoke';
 import { currentPlatform } from './key';
-import { ACTION_DESCRIPTORS, MENU_ORDER, defaultCombosFor } from './registry';
+import { ACTION_DESCRIPTORS, MENU_ORDER } from './registry';
 import type { ActionDescriptor, MenuId, PlatformId, SubmenuId } from './registry';
 
 /** 菜单中的一条动作。 */
@@ -57,7 +60,7 @@ function toMenuItem(descriptor: ActionDescriptor, platform: PlatformId): MenuAct
   return {
     actionId: descriptor.id,
     titleKey: descriptor.titleKey,
-    combos: defaultCombosFor(descriptor, platform),
+    combos: effectiveCombosOf(descriptor, platform, currentUserBindings()),
     enabled,
     available: enabled && isActionWired(descriptor.id),
     checked: descriptor.checkedWhen === null ? null : descriptor.checkedWhen(),

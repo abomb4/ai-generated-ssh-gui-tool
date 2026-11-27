@@ -65,6 +65,10 @@ interface UiState {
   readonly paletteOpen: boolean;
   /** 命令面板最近使用的条目 ID，越靠前越新 */
   readonly paletteRecent: readonly string[];
+  /** 快捷键一览是否打开 */
+  readonly keysDialogOpen: boolean;
+  /** 是否正在录制组合键；录制期间全局按键路由暂停 */
+  readonly keysRecording: boolean;
   /** 打开连接编辑器 */
   readonly openConnectionEditor: (target: ConnectionEditorTarget) => void;
   /** 关闭连接编辑器 */
@@ -93,6 +97,12 @@ interface UiState {
   readonly closePalette: () => void;
   /** 记录一次命令面板条目使用；重复使用提到最前 */
   readonly notePaletteUse: (id: string) => void;
+  /** 打开快捷键一览 */
+  readonly openKeysDialog: () => void;
+  /** 关闭快捷键一览 */
+  readonly closeKeysDialog: () => void;
+  /** 进入或退出组合键录制态 */
+  readonly setKeysRecording: (recording: boolean) => void;
 }
 
 export const useUiStore = create<UiState>()((set) => ({
@@ -102,6 +112,8 @@ export const useUiStore = create<UiState>()((set) => ({
   findBars: {},
   paletteOpen: false,
   paletteRecent: [],
+  keysDialogOpen: false,
+  keysRecording: false,
   openConnectionEditor: (target) => {
     set({ connectionEditor: target });
   },
@@ -155,5 +167,14 @@ export const useUiStore = create<UiState>()((set) => ({
       const rest = state.paletteRecent.filter((entry) => entry !== id);
       return { paletteRecent: [id, ...rest].slice(0, PALETTE_RECENT_LIMIT) };
     });
+  },
+  openKeysDialog: () => {
+    set({ keysDialogOpen: true });
+  },
+  closeKeysDialog: () => {
+    set({ keysDialogOpen: false, keysRecording: false });
+  },
+  setKeysRecording: (recording) => {
+    set({ keysRecording: recording });
   },
 }));

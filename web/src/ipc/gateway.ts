@@ -20,6 +20,7 @@ import type { ConfigSnapshot } from '../types/generated/ConfigSnapshot';
 import type { Connection } from '../types/generated/Connection';
 import type { ConnectionView } from '../types/generated/ConnectionView';
 import type { CredentialKind } from '../types/generated/CredentialKind';
+import type { Keybinding } from '../types/generated/Keybinding';
 import type { PrefsSnapshot } from '../types/generated/PrefsSnapshot';
 import {
   parseAppInfo,
@@ -27,6 +28,7 @@ import {
   parseConfigSnapshot,
   parseConnection,
   parseConnectionViews,
+  parseKeybindings,
   parsePrefsSnapshot,
 } from './parse';
 
@@ -92,6 +94,21 @@ export async function connDuplicate(id: string): Promise<string> {
 /** API-013：最近使用的连接。 */
 export async function connRecent(limit: number): Promise<ConnectionView[]> {
   return parseConnectionViews(await invoke<unknown>('conn_recent', { limit }));
+}
+
+/** API-061：用户快捷键绑定；出厂绑定由前端按注册表合并。 */
+export async function keyList(): Promise<Keybinding[]> {
+  return parseKeybindings(await invoke<unknown>('key_list'));
+}
+
+/** API-062：保存一个动作的绑定；组合键为空表示显式不绑定。 */
+export async function keySave(binding: Keybinding): Promise<void> {
+  await invoke('key_save', { binding });
+}
+
+/** API-063：删除指定动作的绑定；传空数组表示全部重置。 */
+export async function keyReset(actionIds: readonly string[]): Promise<void> {
+  await invoke('key_reset', { actionIds });
 }
 
 /** API-050：新建分组，返回分组标识。 */

@@ -52,10 +52,12 @@ export interface KeyContext {
   readonly hasSelection: boolean;
   readonly platform: PlatformId;
   readonly userBindings: ReadonlyMap<string, readonly string[]>;
+  /** 已有用户条目的动作；出厂绑定对这些动作不再生效，显式解绑也不回落 */
+  readonly overridden?: ReadonlySet<string>;
   readonly deps: KeyBindingDeps;
 }
 
-/** 尚未接入用户绑定时使用的空表；PU-015 接入后替换。 */
+/** 空用户绑定表：单元用例与「尚未加载」时的兜底，外壳实际读 `useKeymapStore`。 */
 export const EMPTY_USER_BINDINGS: ReadonlyMap<string, readonly string[]> = new Map();
 
 /** 运行期默认依赖：注册表全量声明与「是否已接线」。 */
@@ -429,6 +431,9 @@ function findAction(
       if (descriptor.scope !== scope) {
         continue;
       }
+      if (source === 'factory' && context.overridden?.has(descriptor.id) === true) {
+        continue;
+      }
       const combos = combosOf(descriptor, source, context);
       if (!combos.includes(combo)) {
         continue;
@@ -507,6 +512,10 @@ export interface KeyRouterOptions {
   readonly doc: Document;
   readonly deps: KeyBindingDeps;
   readonly userBindings: ReadonlyMap<string, readonly string[]>;
+  /** 已有用户条目的动作；出厂绑定对这些动作不再生效 */
+  readonly overridden?: ReadonlySet<string>;
+  /** 返回真时整条路由暂停，用于快捷键录制等场景 */
+  readonly isSuspended?: () => boolean;
 }
 
 /**
@@ -527,8 +536,12 @@ export function installKeyBindings(options: KeyRouterOptions): () => void {
   const handleCompositionEnd = (): void => {
     composing = false;
   };
+  // 窗口失焦时输入法可能不再补发 compositionend，必须清掉组合态，否则快捷键永久失效
+  const handleBlur = (): void => {
+    composing = false;
+  };
   const handleKeyDown = (event: KeyboardEvent): void => {
-    if (composing) {
+    if (composing || options.isSuspended?.() === true) {
       return;
     }
     // 只有复制组合才需要读选区：普通键入不碰终端选区，避免每键一次遍历
@@ -540,6 +553,7 @@ export function installKeyBindings(options: KeyRouterOptions): () => void {
       platform: currentPlatform(),
       userBindings: options.userBindings,
       deps: options.deps,
+      ...(options.overridden === undefined ? {} : { overridden: options.overridden }),
     };
     const resolution = resolveKey(event, context);
     if (!isHandled(resolution)) {
@@ -559,10 +573,12 @@ export function installKeyBindings(options: KeyRouterOptions): () => void {
   options.win.addEventListener('keydown', handleKeyDown, true);
   options.win.addEventListener('compositionstart', handleCompositionStart, true);
   options.win.addEventListener('compositionend', handleCompositionEnd, true);
+  options.win.addEventListener('blur', handleBlur, true);
 
   return () => {
     options.win.removeEventListener('keydown', handleKeyDown, true);
     options.win.removeEventListener('compositionstart', handleCompositionStart, true);
     options.win.removeEventListener('compositionend', handleCompositionEnd, true);
+    options.win.removeEventListener('blur', handleBlur, true);
   };
 }

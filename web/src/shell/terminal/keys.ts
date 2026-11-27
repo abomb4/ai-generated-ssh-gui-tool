@@ -53,19 +53,6 @@ export function isCopyChord(event: KeyChord): boolean {
 }
 
 /**
- * 该组合应按「复制」处理还是交回终端。
- *
- * 有选区才复制；没有选区时交回终端，由它把 `0x03` 发给远端。
- *
- * @param event 按键事件
- * @param selection 终端当前选区
- * @returns 应复制时为 `true`
- */
-export function shouldCopySelection(event: KeyChord, selection: string): boolean {
-  return isCopyChord(event) && selection !== '';
-}
-
-/**
  * 是否为不含 Shift、Alt、Meta 的裸 `Ctrl` 组合。
  *
  * 这类组合在终端聚焦且未命中用户绑定时原样下发远端（`Ctrl+W` 删词等）。

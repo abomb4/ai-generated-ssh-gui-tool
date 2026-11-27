@@ -6,6 +6,7 @@
 
 pub mod effective;
 pub mod group;
+pub mod keymap;
 pub mod migrate;
 pub mod model;
 pub mod store;
@@ -31,9 +32,10 @@ pub const SCROLLBACK_MIN_LINES: u32 = 1_000;
 pub const SCROLLBACK_MAX_LINES: u32 = 1_000_000;
 
 pub use effective::{resolve_connection, EffectiveConnection, GlobalSessionDefaults};
+pub use keymap::{KeymapLoadOutcome, KeymapStore, MAX_COMBOS_PER_ACTION};
 pub use model::{
-    AuthConfig, AuthKind, ConfigSnapshot, ConnChangeKind, ConnChanged, Connection,
+    AuthConfig, AuthKind, BindingScope, ConfigSnapshot, ConnChangeKind, ConnChanged, Connection,
     ConnectionOverrides, ConnectionView, ConnectionsFile, CredentialKind, HostKeyPolicy,
-    TunnelKind, TunnelRule, CURRENT_SCHEMA_VERSION,
+    Keybinding, KeybindingsFile, TunnelKind, TunnelRule, CURRENT_SCHEMA_VERSION,
 };
 pub use store::{ConfigProblem, ConfigStore, LoadOutcome, BACKUP_NAME, FILE_NAME};

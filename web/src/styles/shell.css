@@ -1340,4 +1340,119 @@
   font-size: var(--fs-xs);
 }
 
+/* ==========================================================================
+ * 快捷键一览
+ * ========================================================================== */
+
+.keys-hint {
+  margin: 0 0 var(--sp-3);
+  color: var(--fg-3);
+  font-size: var(--fs-sm);
+}
+
+.keys-message {
+  margin-bottom: var(--sp-3);
+  padding: var(--sp-2) var(--sp-3);
+  border: var(--bd-w) solid var(--err);
+  border-radius: var(--r);
+  color: var(--err);
+  font-size: var(--fs-sm);
+}
+
+.keys-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+}
+
+.keys-row {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  padding: var(--sp-2);
+  border-bottom: var(--bd-w) solid var(--bd);
+}
+
+.keys-row-stale {
+  opacity: 0.75;
+}
+
+.keys-name {
+  display: flex;
+  align-items: baseline;
+  gap: var(--sp-2);
+  flex: 1;
+  min-width: 0;
+}
+
+.keys-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.keys-scope {
+  flex: none;
+  color: var(--fg-3);
+  font-size: var(--fs-xs);
+}
+
+.keys-stale {
+  flex: none;
+  color: var(--err);
+  font-size: var(--fs-xs);
+}
+
+.keys-combos {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--sp-1);
+  flex: none;
+  max-width: 55%;
+}
+
+.keys-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+  padding: 0 var(--sp-1) 0 var(--sp-2);
+  border: var(--bd-w) solid var(--bd-2);
+  border-radius: var(--r);
+  background: var(--bg-2);
+  font-size: var(--fs-xs);
+  font-family: var(--mono);
+}
+
+.keys-chip-remove {
+  padding: 0 var(--sp-1);
+  color: var(--fg-3);
+}
+
+.keys-chip-remove:hover {
+  color: var(--err);
+}
+
+.keys-add,
+.keys-stale-delete {
+  padding: 0 var(--sp-2);
+  color: var(--fg-3);
+  border: var(--bd-w) dashed var(--bd-2);
+  border-radius: var(--r);
+}
+
+.keys-add:hover {
+  color: var(--fg);
+}
+
+.keys-recording {
+  color: var(--ac);
+  font-size: var(--fs-xs);
+}
+
+.keys-reset {
+  margin-right: auto;
+}
+
 

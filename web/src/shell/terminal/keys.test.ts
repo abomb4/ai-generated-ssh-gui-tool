@@ -1,7 +1,7 @@
 // Ref: TASK-0006 / DD-0001 4.3.3「输入」；TASK-0020 / FR-033
 import { describe, expect, it } from 'vitest';
 
-import { isBareCtrlChord, isCopyChord, isMiddleClick, shouldCopySelection } from './keys';
+import { isBareCtrlChord, isCopyChord, isMiddleClick } from './keys';
 
 function chord(overrides: Partial<Parameters<typeof isCopyChord>[0]> = {}) {
   return {
@@ -40,20 +40,6 @@ describe('isCopyChord', () => {
   it('shouldUsePhysicalKeyCodeOnNonLatinLayout', () => {
     expect(isCopyChord(chord({ ctrlKey: true, key: 'с', code: 'KeyC' }))).toBe(true);
     expect(isCopyChord(chord({ ctrlKey: true, key: 'c', code: 'KeyV' }))).toBe(false);
-  });
-});
-
-describe('shouldCopySelection', () => {
-  it('有选区时复制并阻止下发', () => {
-    expect(shouldCopySelection(chord({ ctrlKey: true }), 'hello')).toBe(true);
-  });
-
-  it('无选区时交回终端下发中断', () => {
-    expect(shouldCopySelection(chord({ ctrlKey: true }), '')).toBe(false);
-  });
-
-  it('没有组合键时不复制', () => {
-    expect(shouldCopySelection(chord(), 'hello')).toBe(false);
   });
 });
 

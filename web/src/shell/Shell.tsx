@@ -1,17 +1,25 @@
 // 应用外壳：菜单栏、左侧面板与窗格区、状态栏；全局按键路由在此安装。
 // Ref: TASK-0004 / DD-0001 4.3.1「应用外壳与状态切片」、TASK-0005 连接清单、TASK-0006 会话窗格
 // Ref: TASK-0020 / FR-033、DD-0001 4.3.4「按键解析顺序」
+// Ref: TASK-0022 / FR-032、DD-0001 4.1.5「默认绑定合并」
 
-import { useEffect, useLayoutEffect } from 'react';
+import { useEffect, useLayoutEffect, useMemo } from 'react';
 import type { JSX } from 'react';
 
-import { APP_KEY_DEPS, EMPTY_USER_BINDINGS, installKeyBindings, setHostPlatform } from '../actions/key';
+import { overriddenActionIds } from '../actions/bindings';
+import { APP_KEY_DEPS, installKeyBindings, setHostPlatform } from '../actions/key';
+import { describeError } from '../ipc/errors';
+import { t } from '../locales';
 import { markShellReady } from '../startup';
+import { useKeymapStore } from '../stores/keymap';
 import { initMemEvents } from '../stores/mem';
 import { usePrefsStore } from '../stores/prefs';
 import { initSessionEvents } from '../stores/sessions';
+import { useToastStore } from '../stores/toasts';
+import { useUiStore } from '../stores/ui';
 import type { AppInfo } from '../types/generated/AppInfo';
 import { ConnectionsPanel } from './connections/ConnectionsPanel';
+import { KeysDialog } from './keys/KeysDialog';
 import { LayoutView } from './layout/LayoutView';
 import { ContextMenu } from './menu/ContextMenu';
 import { MenuBar } from './MenuBar';
@@ -30,6 +38,8 @@ const FALLBACK_DARK = true;
 
 export function Shell({ info }: ShellProps): JSX.Element {
   const dark = usePrefsStore((state) => state.snapshot?.effective.dark ?? FALLBACK_DARK);
+  const userBindings = useKeymapStore((state) => state.userBindings);
+  const overridden = useMemo(() => overriddenActionIds(userBindings), [userBindings]);
 
   // 布局副作用在 DOM 提交后同步执行，隐藏窗口里也不依赖 rAF 或定时器；
   // 宿主收到 shell_ready 后再显示窗口，窗口出现时外壳已经挂载完成。
@@ -42,15 +52,28 @@ export function Shell({ info }: ShellProps): JSX.Element {
     setHostPlatform(info?.platform ?? null);
   }, [info]);
 
-  // 全局按键路由：捕获阶段解析组合键，命中动作时先于 xterm 与浏览器执行
+  // 用户绑定：首次加载一次；失败只提示，出厂绑定仍可用
+  useEffect(() => {
+    void useKeymapStore
+      .getState()
+      .load()
+      .catch((cause: unknown) => {
+        useToastStore.getState().push(describeError(cause, t));
+      });
+  }, []);
+
+  // 全局按键路由：捕获阶段解析组合键，命中动作时先于 xterm 与浏览器执行；
+  // 录制组合键期间整条路由暂停
   useEffect(() => {
     return installKeyBindings({
       win: window,
       doc: document,
       deps: APP_KEY_DEPS,
-      userBindings: EMPTY_USER_BINDINGS,
+      userBindings,
+      overridden,
+      isSuspended: () => useUiStore.getState().keysRecording,
     });
-  }, []);
+  }, [userBindings, overridden]);
 
   useEffect(() => {
     let disposeEvents: (() => void) | null = null;
@@ -91,6 +114,7 @@ export function Shell({ info }: ShellProps): JSX.Element {
       <StatusBar info={info} />
       <ContextMenu />
       <Palette />
+      <KeysDialog />
       <WindowCloseGuard />
       <Toasts />
     </div>

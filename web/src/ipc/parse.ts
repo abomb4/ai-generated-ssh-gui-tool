@@ -11,6 +11,7 @@ import type { ConnectionOverrides } from '../types/generated/ConnectionOverrides
 import type { ConnectionView } from '../types/generated/ConnectionView';
 import type { Group } from '../types/generated/Group';
 import type { HostKeyPolicy } from '../types/generated/HostKeyPolicy';
+import type { Keybinding } from '../types/generated/Keybinding';
 import type { MemorySnapshot } from '../types/generated/MemorySnapshot';
 import type { TunnelRule } from '../types/generated/TunnelRule';
 import type { EffectivePrefs } from '../types/generated/EffectivePrefs';
@@ -313,5 +314,31 @@ export function parseConnectionView(value: unknown, where = 'connection_view'): 
 export function parseConnectionViews(value: unknown): ConnectionView[] {
   return asArray(value, 'conn_list').map((item, index) =>
     parseConnectionView(item, `conn_list[${index}]`),
+  );
+}
+
+// ---------------------------------------------------------------------------
+// 快捷键（CMP-011）：key_list 的边界校验
+// ---------------------------------------------------------------------------
+
+const BINDING_SCOPES: readonly string[] = ['global', 'window', 'terminal', 'panel'];
+
+/** 校验并收窄一条用户快捷键绑定。 */
+export function parseKeybinding(value: unknown, where = 'keybinding'): Keybinding {
+  const record = asRecord(value, where);
+  const combos = asArray(record.combos, `${where}.combos`).map((combo, index) =>
+    asString(combo, `${where}.combos[${index}]`),
+  );
+  return {
+    action_id: asString(record.action_id, `${where}.action_id`),
+    combos,
+    scope: asEnum<Keybinding['scope']>(record.scope, BINDING_SCOPES, `${where}.scope`),
+  };
+}
+
+/** 校验并收窄 `key_list` 的返回值。 */
+export function parseKeybindings(value: unknown): Keybinding[] {
+  return asArray(value, 'key_list').map((item, index) =>
+    parseKeybinding(item, `key_list[${index}]`),
   );
 }

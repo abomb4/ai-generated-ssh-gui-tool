@@ -36,6 +36,14 @@ describe('useUiStore 查找条', () => {
     expect(findBarOf('tab-b').caseSensitive).toBe(false);
   });
 
+  it('shouldKeepCaseFlagWhenFindBarClosed', () => {
+    const store = useUiStore.getState();
+    store.openFind('tab-a');
+    store.toggleFindCase('tab-a');
+    store.closeFind('tab-a');
+    expect(findBarOf('tab-a')).toEqual({ open: false, query: '', caseSensitive: true });
+  });
+
   it('shouldDropStateWhenTabForgotten', () => {
     const store = useUiStore.getState();
     store.openFind('tab-a');
