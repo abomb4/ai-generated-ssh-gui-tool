@@ -32,14 +32,16 @@ related_tasks: ["TASK-0017", "TASK-0018", "TASK-0020"]
   - 给定一条不可用动作（未接线或启用条件为假），该项置灰且上下键不停留。
   - 每项右侧显示该动作的首个快捷键；无键位的动作不显示占位。
   - 给定两个分屏，点击非焦点分屏的终端内容，应把该分屏与其激活标签设为焦点，后续快捷键作用于该会话。
+  - 给定中文输入法组合中按 `Enter` 或上下键，面板不执行、不移动选中；组合结束后回车才执行。
 
 ## 3 范围边界
 
 | 范围内 | 范围外 |
 | --- | --- |
-| `web/src/shell/palette/**` 的模型、模糊排序、浮层渲染与按键 | 快捷命令数据源与发送（`FR-030` 依赖 S7 的 `snippet_*` 命令与快捷命令管理，由 PU-019 承接，见遗留台账） |
+| `web/src/shell/palette/**` 的模型、模糊排序、按键意图、浮层渲染 | 快捷命令数据源与发送（`FR-030` 依赖 S7 的 `snippet_*` 命令与快捷命令管理，由 PU-019 承接，见遗留台账） |
 | `app.command-palette` 动作接线、`ui` 切片打开态与最近使用记忆 | 设置项数据源跳转（`FR-031`，由 PU-025 承接） |
-| 终端内点击即聚焦本分屏（`SlotView` 原生监听，修 portal 事件不冒泡问题） | 菜单栏、右键菜单与快捷键路由的改造；分屏拖拽语义 |
+| 终端内点击即聚焦本分屏（`SlotView` 原生捕获监听）与面板关闭后的焦点回交 | 菜单栏、右键菜单与快捷键路由的改造；分屏拖拽语义 |
+| 命令面板与对话框互斥、空态最近使用项 | 设置界面、工具栏与面板容器 |
 
 ## 4 已知约束
 
@@ -47,7 +49,8 @@ related_tasks: ["TASK-0017", "TASK-0018", "TASK-0020"]
 - 连接条目命中后等价单击连接清单：`useLayoutStore.openTab`，落在当前窗口焦点分屏。
 - 最近使用只记动作与连接两类，运行期记忆、不落盘（`DD-0001` 4.3.4）。
 - 连接库按 1000 条压测，面板单次最多渲染 50 条，超出部分靠继续输入收窄。
-- 终端经 portal 渲染，React 合成事件不经过 `SlotView`，聚焦只能靠原生监听补。
+- 终端经 portal 渲染，合成事件不经过 `SlotView`，聚焦只能靠原生捕获监听补。
+- 输入法组合期间不处理按键（`DD-0001` 4.3.4「按键解析顺序」第 1 条）。
 
 ## 5 关联产物
 
@@ -55,16 +58,19 @@ related_tasks: ["TASK-0017", "TASK-0018", "TASK-0020"]
 | --- | --- | --- |
 | S3 | `web/src/shell/palette/search.ts` | done |
 | S3 | `web/src/shell/palette/model.ts` | done |
+| S3 | `web/src/shell/palette/keys.ts` | done |
 | S3 | `web/src/shell/palette/Palette.tsx` | done |
 | S3 | `web/src/stores/ui.ts`（面板打开态与最近使用） | done |
 | S3 | `web/src/shell/layout/SlotView.tsx`（终端点击聚焦） | done |
+| S3 | `web/src/shell/terminal/controllers.ts`（`focusInput`） | done |
+| S4 | `.harness/tasks/active/TASK-0021/review.md`（RV-0008 v0.1） | review |
 
 ## 6 阶段状态
 
 | 阶段 | 状态 | 门禁 | 确认人 / 日期 |
 | --- | --- | --- | --- |
 | S3 实现 | done | — |  |
-| S4 评审 | todo | G4 待确认 |  |
+| S4 评审 | in_progress | G4 待确认 |  |
 
 ## 7 任务分解
 
@@ -74,9 +80,10 @@ related_tasks: ["TASK-0017", "TASK-0018", "TASK-0020"]
 | TASK-0021/S3-01 | S3 | 模糊匹配与四级排序纯函数 | S0 | done | `palette/search.ts`、`palette/search.test.ts` | 2026-11-27 11 条用例 |
 | TASK-0021/S3-02 | S3 | 条目模型：动作与连接两类数据源、置灰原因、快捷键提示 | S3-01 | done | `palette/model.ts`、`palette/model.test.ts` | 2026-11-27 6 条用例 |
 | TASK-0021/S3-03 | S3 | 浮层渲染、键鼠交互与 `ui` 切片打开态 | S3-02 | done | `palette/Palette.tsx`、`stores/ui.ts`、`shell.css`、`zh-CN.json` | 2026-11-27 新增 9 条文案键与 3 个令牌 |
-| TASK-0021/S3-04 | S3 | 动作接线与外壳挂载，前端全绿 | S3-03 | done | `actions/invoke.ts`、`shell/Shell.tsx` | 2026-11-27 tsc/eslint 0 error、277 条用例、首屏 99.75KB gzip |
-| TASK-0021/S3-05 | S3 | 修终端点击不聚焦：`slot-body` 原生捕获监听，按需 `activateTab` | S3-04 | done | `shell/layout/SlotView.tsx` | 2026-11-27 重新全绿，首屏 99.86KB gzip |
-| TASK-0021/S4-01 | S4 | 提交 G4 评审 | S3-05 | todo | `review.md` |  |
+| TASK-0021/S3-04 | S3 | 动作接线与外壳挂载，前端全绿 | S3-03 | done | `actions/invoke.ts`、`shell/Shell.tsx` | 2026-11-27 tsc/eslint 0 error、277 条用例 |
+| TASK-0021/S3-05 | S3 | 修终端点击不聚焦：`slot-body` 原生捕获监听，按需 `activateTab` | S3-04 | done | `shell/layout/SlotView.tsx` | 2026-11-27 首屏 99.86KB gzip |
+| TASK-0021/S3-06 | S3 | 按 `RV-0008` 整改 R-001 至 R-010：IME 守卫、焦点回交、空态最近使用、层级互斥、追溯与台账 | S3-05 | done | `palette/keys.ts`、`Palette.tsx`、`invoke.ts`、`controllers.ts`、`TerminalView.tsx` | 2026-11-27 24 文件 285 条用例全绿 |
+| TASK-0021/S4-01 | S4 | 提交 G4 复评 | S3-06 | in_progress | `review.md`（复评追加） | 2026-11-27 等待新会话复评 |
 
 ## 8 阻塞项
 
@@ -90,6 +97,7 @@ related_tasks: ["TASK-0017", "TASK-0018", "TASK-0020"]
 | 2026-11-27 | 收窄范围：`FR-030` 快捷命令源依赖 PU-019 的数据层，`FR-031` 设置项由 PU-025 承接 | task-coordinator |
 | 2026-11-27 | S3 编码完成，登记两项遗留（`FR-030` 数据源、单次渲染上限），转入 S4 | code-generator-js-ts |
 | 2026-11-27 | OWNER 反馈点击终端不切换焦点，纳入本任务修复：`SlotView` 改用原生捕获监听 | code-generator-js-ts |
+| 2026-11-27 | `RV-0008` 退回 S3：R-001 至 R-010 全部整改，台账同步为 43 条未接线并新增三项遗留 | code-generator-js-ts |
 
 ## 10 模板变更记录
 

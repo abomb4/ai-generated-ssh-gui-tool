@@ -1,6 +1,7 @@
 // 终端视图：通道消费、输入、尺寸、查找与断线提示。
 // Ref: TASK-0006 / FR-014、FR-015、FR-018、FR-033、FR-046、DD-0001 4.3.3
 // Ref: TASK-0016 / FR-043；TASK-0018 / FR-034、FR-038；TASK-0020 / FR-033、API-113
+// Ref: TASK-0021 / FR-028（命令面板关闭后回交终端焦点）
 //
 // 一个标签只创建一次 xterm；重连在同一个实例上换会话，历史输出因此保留（FR-015）。
 // 对外的动作入口登记到 `controllers.ts`，菜单栏与右键菜单据此执行终端类动作。
@@ -367,6 +368,9 @@ export function TerminalView({
       openFind: () => {
         openFindInTab(tabKey);
         setFindFocusTick((tick) => tick + 1);
+      },
+      focusInput: () => {
+        bundleRef.current?.terminal.focus();
       },
       hasSelection: () => {
         const terminal = bundleRef.current?.terminal;

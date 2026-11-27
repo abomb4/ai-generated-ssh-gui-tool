@@ -1,8 +1,8 @@
 // 命令面板浮层：动作与连接两类条目同源检索，键盘直达。
 // Ref: TASK-0021 / FR-028、FR-029、DD-0001 4.3.4「命令面板」、TP-035、TP-058
 //
-// 条目构建与排序在 `model.ts` / `search.ts`，本文件只负责呈现与键鼠交互；
-// 执行统一走动作分发或连接清单的 `openTab`，不另写业务分支。
+// 条目构建与排序在 `model.ts` / `search.ts`，按键意图在 `keys.ts`，本文件只负责
+// 呈现与键鼠交互；执行统一走动作分发或连接清单的 `openTab`，不另写业务分支。
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { JSX, KeyboardEvent as ReactKeyboardEvent } from 'react';
@@ -15,6 +15,8 @@ import { t } from '../../locales';
 import { useConnectionsStore } from '../../stores/connections';
 import { useLayoutStore } from '../../stores/layout';
 import { useUiStore } from '../../stores/ui';
+import { focusedController } from '../terminal/controllers';
+import { paletteKeyIntent } from './keys';
 import { paletteActions, buildPaletteItems } from './model';
 import type { PaletteItem } from './model';
 import { findEnabledIndex, rankItems } from './search';
@@ -22,8 +24,17 @@ import { findEnabledIndex, rankItems } from './search';
 /** 单次最多渲染的条目数；连接库按 1000 条压测，超出的部分靠继续输入收窄。 */
 const MAX_VISIBLE_ROWS = 50;
 
+/** 无命中时最多展示的最近使用条数。 */
+const RECENT_FALLBACK_ROWS = 5;
+
 /** 列表项 DOM 标识前缀。 */
 const OPTION_ID_PREFIX = 'palette-option-';
+
+/** 对话框标记；面板关闭后若有对话框打开，不把焦点抢回终端。 */
+const DIALOG_SELECTOR = '[role="dialog"]';
+
+/** 焦点回交的延时；等本轮状态提交完再判断是否还需要回交。 */
+const FOCUS_RESTORE_DELAY_MS = 0;
 
 /** 执行一条条目：动作走分发，连接在当前焦点分屏开标签。 */
 function runItem(item: PaletteItem): void {
@@ -38,6 +49,27 @@ function runItem(item: PaletteItem): void {
     return;
   }
   useLayoutStore.getState().openTab(item.connectionId, item.label);
+}
+
+/**
+ * 面板关闭后把焦点交回焦点分屏的终端。
+ *
+ * 输入框随面板卸载后焦点落到 `body`，`term.*` 与键入都要再点一次终端才生效；
+ * 面板内的 `app.command-palette` 会把面板重新打开，此时不回交。
+ */
+function restoreTerminalFocus(): void {
+  window.setTimeout(() => {
+    if (useUiStore.getState().paletteOpen) {
+      return;
+    }
+    if (document.querySelector(DIALOG_SELECTOR) !== null) {
+      return;
+    }
+    const focused = focusedController();
+    if (focused !== null) {
+      focused.controller.focusInput();
+    }
+  }, FOCUS_RESTORE_DELAY_MS);
 }
 
 export function Palette(): JSX.Element | null {
@@ -65,10 +97,30 @@ export function Palette(): JSX.Element | null {
     });
   }, [connections, platform, open]);
 
-  const visible = useMemo(
-    () => rankItems(allItems, query, recent).slice(0, MAX_VISIBLE_ROWS),
-    [allItems, query, recent],
-  );
+  const matched = useMemo(() => rankItems(allItems, query, recent), [allItems, query, recent]);
+  const noMatch = query.trim() !== '' && matched.length === 0;
+
+  const recentItems = useMemo(() => {
+    const byId = new Map(allItems.map((item) => [item.id, item]));
+    const picked: PaletteItem[] = [];
+    for (const id of recent) {
+      const item = byId.get(id);
+      if (item !== undefined) {
+        picked.push(item);
+      }
+      if (picked.length >= RECENT_FALLBACK_ROWS) {
+        break;
+      }
+    }
+    return picked;
+  }, [allItems, recent]);
+
+  const visible = useMemo(() => {
+    if (noMatch) {
+      return recentItems;
+    }
+    return matched.slice(0, MAX_VISIBLE_ROWS);
+  }, [noMatch, recentItems, matched]);
 
   const activeIndex = useMemo(() => {
     const found = visible.findIndex((entry) => entry.id === activeId);
@@ -119,28 +171,32 @@ export function Palette(): JSX.Element | null {
     notePaletteUse(item.id);
     closePalette();
     runItem(item);
+    restoreTerminalFocus();
   };
 
   const handleKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>): void => {
-    if (event.key === 'Escape') {
-      event.preventDefault();
+    const intent = paletteKeyIntent({
+      key: event.key,
+      isComposing: event.nativeEvent.isComposing,
+      keyCode: event.nativeEvent.keyCode,
+    });
+    if (intent === 'ignore') {
+      return;
+    }
+    event.preventDefault();
+    if (intent === 'close') {
       closePalette();
       return;
     }
-    if (event.key === 'ArrowDown') {
-      event.preventDefault();
-      move(1);
-      return;
-    }
-    if (event.key === 'ArrowUp') {
-      event.preventDefault();
+    if (intent === 'prev') {
       move(-1);
       return;
     }
-    if (event.key === 'Enter') {
-      event.preventDefault();
-      choose(activeEntry);
+    if (intent === 'next') {
+      move(1);
+      return;
     }
+    choose(activeEntry);
   };
 
   return (
@@ -178,7 +234,10 @@ export function Palette(): JSX.Element | null {
           }}
         />
         <div className="palette-list" id="palette-list" role="listbox" aria-label={t('palette.list')}>
-          {visible.length === 0 ? <div className="palette-empty">{t('palette.empty')}</div> : null}
+          {noMatch ? <div className="palette-empty">{t('palette.empty')}</div> : null}
+          {noMatch && recentItems.length > 0 ? (
+            <div className="palette-section">{t('palette.recent')}</div>
+          ) : null}
           {visible.map((item, index) => {
             const classNames = ['palette-row'];
             if (index === activeIndex) {
@@ -207,7 +266,7 @@ export function Palette(): JSX.Element | null {
                 <span className="palette-label">{item.label}</span>
                 {item.detail === '' ? null : <span className="palette-detail">{item.detail}</span>}
                 {item.reason === '' ? null : <span className="palette-reason">{item.reason}</span>}
-                <span className="palette-hint">{item.hint}</span>
+                {item.hint === '' ? null : <span className="palette-hint">{item.hint}</span>}
               </div>
             );
           })}

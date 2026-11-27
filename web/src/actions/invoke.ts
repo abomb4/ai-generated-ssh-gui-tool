@@ -1,5 +1,6 @@
 // 动作执行分发：菜单栏与右键菜单点选后，按动作标识执行。
 // Ref: TASK-0018 / FR-034、FR-038、DD-0001 4.3.4
+// Ref: TASK-0021 / FR-028、FR-029（命令面板打开；对话框打开期间不抢占焦点）
 //
 // 一个动作只有一处实现；入口（菜单、右键、后续的命令面板与快捷键）只给动作标识。
 // 目前落地的能力限于标签、分屏、终端与连接库的既有命令，其余动作在渲染层置灰，
@@ -61,6 +62,21 @@ function resolveController(context: ActionInvocationContext): TerminalController
   }
   const focused = focusedController();
   return focused === null ? null : focused.controller;
+}
+
+/** 对话框标记；面板、编辑器与设置都带这个角色。 */
+const DIALOG_SELECTOR = '[role="dialog"]';
+
+/**
+ * 是否已有对话框打开。
+ *
+ * @returns 有对话框为 `true`；无 DOM 环境（单测）视为没有
+ */
+function hasOpenDialog(): boolean {
+  if (typeof document === 'undefined') {
+    return false;
+  }
+  return document.querySelector(DIALOG_SELECTOR) !== null;
 }
 
 /** 关闭当前窗口；关闭确认由窗口关闭守卫统一处理，失败时提示而不是静默。 */
@@ -186,6 +202,9 @@ const HANDLERS: ReadonlyMap<string, ActionHandler> = new Map<string, ActionHandl
   [
     'app.command-palette',
     () => {
+      if (hasOpenDialog()) {
+        return false;
+      }
       useUiStore.getState().openPalette();
       return true;
     },

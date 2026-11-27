@@ -20,6 +20,8 @@ export interface TerminalController {
   readonly clear: () => void;
   /** 打开查找条并聚焦输入框 */
   readonly openFind: () => void;
+  /** 聚焦终端输入区；查找条或命令面板关闭后回交焦点 */
+  readonly focusInput: () => void;
   /** 当前是否存在选区 */
   readonly hasSelection: () => boolean;
 }

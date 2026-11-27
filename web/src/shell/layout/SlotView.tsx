@@ -1,5 +1,6 @@
 // 分屏：一条标签条 + 终端区，内缘 22% 为切分区。
 // Ref: TASK-0007 / FR-013、DD-0001 4.3.1「组件树」、4.3.2「拖拽落点」
+// Ref: TASK-0021 / FR-013、DD-0001 4.3.5「焦点归属」（点击终端即聚焦本分屏）
 //
 // 终端视图由 `TerminalLayer` 通过 portal 渲染进宿主容器，本组件只负责把宿主
 // 挂到当前分屏的 DOM 上；拖拽期间只画预览，不改布局树。
@@ -61,9 +62,10 @@ export function SlotView({ group, focused, hosts }: SlotViewProps): JSX.Element 
   const [preview, setPreview] = useState<DropSide | null>(null);
   const bodyRef = useRef<HTMLDivElement | null>(null);
 
-  // 终端由 portal 渲染进宿主容器，React 合成事件沿 portal 的 React 父链冒泡，
-  // 不经过本组件，所以 section 上的 onMouseDown 收不到终端内的点击。
-  // 这里在容器上装原生捕获监听，任何鼠标键按下都先把本分屏与其激活标签设为焦点。
+  // 终端由 portal 挂进宿主容器：DOM 上虽在 slot-body 内，但合成事件的派发按
+  // portal 的 fiber 归属走，section 上的合成 onMouseDown 收不到终端内的点击。
+  // 因此改用原生捕获监听，既不依赖合成事件路径，也保证聚焦先于终端自身的
+  // mousedown 处理；副作用只有把激活标签设为全局激活并清除其未读标记。
   useEffect(() => {
     const node = bodyRef.current;
     if (node === null) {

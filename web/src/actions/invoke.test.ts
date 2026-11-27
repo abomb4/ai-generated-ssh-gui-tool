@@ -9,7 +9,13 @@ import { useUiStore } from '../stores/ui';
 import { isActionWired, invokeAction } from './invoke';
 
 function reset(): void {
-  useUiStore.setState({ connectionEditor: null, groupDialog: null, renamingTabKey: null });
+  useUiStore.setState({
+    connectionEditor: null,
+    groupDialog: null,
+    renamingTabKey: null,
+    paletteOpen: false,
+    paletteRecent: [],
+  });
   useSessionsStore.setState({ tabs: [], activeKey: null, pending: new Map() });
   useLayoutStore.setState(createDefaultLayout());
 }
@@ -174,6 +180,9 @@ describe('invokeAction：终端', () => {
       },
       openFind: () => {
         calls.push('find');
+      },
+      focusInput: () => {
+        // 聚焦入口由命令面板在关闭后直接调用，不经动作分发，这里只满足控制器契约
       },
       hasSelection: () => true,
     });
