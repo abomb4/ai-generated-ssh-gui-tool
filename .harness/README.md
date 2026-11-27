@@ -22,7 +22,7 @@
 | `knowledge/` | 项目意图、术语、决策摘要、经验 | 知识管理员 | 所有 AI（按需检索） |
 | `tasks/active/` | 在办任务的卡、分解、交接摘要、日志 | 协调员与各角色 | 所有 AI（接手必读） |
 | `tasks/archive/` | 已完成任务 | 协调员 | 仅在明确追溯时读取 |
-| `scripts/` | 技能链接、Markdown 编号、资产校验、正式文档合规校验 | 维护者 | 开发者 / 所有写文档的 AI |
+| `scripts/` | 技能链接、Markdown 编号、资产校验、正式文档合规校验、实现计划结构化编辑 | 维护者 | 开发者 / 所有写文档的 AI |
 | `tmp/` | AI 临时文件，按会话分子目录；内容不入库，只保留 `.gitkeep` | 所有 AI | 清理脚本 |
 
 > 需求、架构、实现设计等**项目级正式文档不在本目录**，统一放仓库根的 `docs/`，命名与编号规则见 `docs/README.md`。本目录只放 AI 工作资产与任务留痕。
@@ -143,4 +143,5 @@ python .harness/scripts/tests/doc_lint_selftest.py
 - Shell 脚本默认只打印 `--help`，只有显式指令才执行；help 末尾附常用用法。
 - **临时文件**：一律写入 `.harness/tmp/<会话ID>/`，用完执行 `clear-ai-tmp.*` 清理；规范见 `workflow/ai-temp-files.md`。
 - **任务归档**：关单后执行 `python .harness/scripts/archive-task.py <TASK-ID>`，禁止直接 `Move-Item` / `mv`。
+- **实现计划**：`docs/04-implementation-plan.md` 只能经 `plan-edit.py` 编辑（`show` / `start` / `progress` / `finish` / `add-unit` / `leftover-add` / `leftover-close` / `sync` / `check`）；脚本负责同步进度总览、空态说明、完成度自检、`updated` 与变更记录，禁止逐段 `replace_in_file`。
 - 知识条目不超过一屏，且必须带来源与日期。

@@ -299,6 +299,14 @@
       "purpose": "以模板为 schema 校验正式文档：章节与顺序、表格列、ID 格式/唯一/连号、引用落地、跨文档追溯覆盖、占位符与模糊表述、门禁状态",
       "when": "写完全部需求或设计文档后；G1 / G2 前必须带 --gate 且 0 error；harness-check.py 自动调用",
       "policy": "草稿只拦结构性错误，--gate 全部按 error；status=confirmed 的文档自动按门禁标准检查"
+    },
+    "plan_edit": {
+      "path": ".harness/scripts/plan-edit.py",
+      "usage": "python .harness/scripts/plan-edit.py <show|check|sync|start|progress|finish|add-unit|leftover-add|leftover-close|next-id> [--plan <路径>] [--date YYYY-MM-DD] [--by <角色>] [--dry-run]",
+      "purpose": "实现计划文档的结构化编辑：状态迁移、新增单元与遗留台账，并同步进度总览计数、进行中空态说明、完成度自检、updated 与变更记录",
+      "when": "任务开工、进度更新、关单、计划调整时；接手看进度用 show，一致性自检用 check",
+      "policy": "04 文档只能经本脚本编辑，禁止逐段 replace_in_file；写操作先校验后原子写入，校验失败不写文件；缺操作时先扩脚本与自测",
+      "selftest": ".harness/scripts/tests/plan_edit_selftest.py"
     }
   },
   "work_log_order": "newest_first",

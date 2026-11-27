@@ -59,6 +59,10 @@
 python .harness/scripts/markdown-number-fix.py docs/01-requirements.md   # 标题编号
 python .harness/scripts/doc-lint.py --gate                                # 结构、ID、追溯、表述
 python .harness/scripts/harness-check.py                                  # 资产与文档整体自检
+python .harness/scripts/plan-edit.py show                                 # 计划进度（接手时替代读全文）
+python .harness/scripts/plan-edit.py check                                # 计划三态、计数、台账与自检
 ```
 
 `doc-lint.py` 默认扫描本目录下所有带编号前缀的 Markdown，因此文档必须放在这里才能被门禁校验。
+
+`04-implementation-plan.md` 的结构化变更（开工、进度、关单、新增单元、遗留台账）必须用 `plan-edit.py` 的子命令，脚本会自动同步进度总览、进行中空态说明、完成度自检与变更记录；手工只允许改说明性文字，缺操作时先扩脚本。

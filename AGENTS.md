@@ -19,15 +19,16 @@ AI 在本仓库工作的**唯一入口**。规范优先于习惯；与用户当�
 5. **知识短小**：可复用经验写入 `.harness/knowledge/`，每条控制在一屏内并标注来源任务与日期；过程流水账留在工作日志，不进知识库。
 6. **代码有法**：S3 按 `.harness/workflow/coding.md` 执行。规范分两层——`standards/_common.md` 是语言无关的通用要求，`standards/<语言>.md` 只做落地与特化，**语言规范不得放宽通用条款**；不符合规范视为未完成。
 7. **编号交给脚本**：标题**禁止手写编号**，也禁止手改已生成的编号。写完一律运行 `python .harness/scripts/markdown-number-fix.py <文件>`。同理，引用章节用标题名或 ID，**禁止「第 N 节」**这类硬引用。
-8. **改完自检**：改动 `.harness` 任何资产后运行 `python .harness/scripts/harness-check.py`，有 error 先修资产再继续。
-9. **文档合规**：需求 / 设计 / 实现计划文档放在 `docs/`，文件名带两位数字前缀（`01-requirements.md`），编号只表示软件工程阶段顺序，规则见 `docs/README.md`。写完必须运行 `python .harness/scripts/doc-lint.py <文档...>`；请求 G1 / G2 前用 `--gate`，**0 error 才能请用户确认**。它按模板校验章节、表格列、ID 体系、追溯链与模糊表述——模板即 schema，不需要另维护规则清单。
-10. **拷问需求**：需求分析必须追问到无歧义（每条关键需求至少 3 轮），不接受模糊答复，不自行假设。
-11. **最小范围**：不擅自扩大改动；不确定就记入「待确认问题」并询问用户，不自行假设。
-12. **换行交给 git，不要手工处理**：文本一律 **LF**，只有 Windows 专用脚本（`.ps1` / `.bat` / `.cmd`）用 CRLF，由 `.gitattributes` 在 add / checkout 时强制。**不必检查、也不必转换工作区换行**——即使某个脚本把文件写成了 CRLF，提交进仓库的仍是 LF，检出时自动还原。新增扩展名时在 `.gitattributes` 补一行即可。
-13. **提交有规**：OWNER 已授权 AI 直接做**本地提交**；`push` / `tag` / `rebase` / `amend` / `reset` / 改 `git config` 仍需单独授权。提交前跑对应门禁、只暂存本轮文件、不提交构建产物；提交信息按 `.harness/skills/git-commit/SKILL.md` 的 type / scope / 正文格式写，提交后贴 `git log --oneline -1` 与 `git status --short` 作回执。该技能不在当前工具的技能列表里时，直接读该文件照做。
-14. **临时文件归拢**：开工前读 `.harness/workflow/ai-temp-files.md`；会话 ID 只允许小写字母、数字与连字符（`task-0016-review` 合法，`TASK-0016-review` 非法）。用完**只能**用脚本清理：PowerShell 执行 `.harness/scripts/clear-ai-tmp.ps1 <会话ID>`，其它平台执行 `bash .harness/scripts/clear-ai-tmp.sh <会话ID>`；**禁止** `Remove-Item`、`rm`、`del` 或资源管理器手工删除 `.harness/tmp/**`。清理命令**单独执行**，不与 `harness-check`、`git status` 等拼成一条命令——批量命令被拒绝时会连带丢掉无关检查的结果。
-15. **归档有脚本**：任务关单用 `python .harness/scripts/archive-task.py <TASK-ID>`，禁止直接 `Move-Item` / `mv`。
-16. **省 token 不降质**：开工前读 `.harness/workflow/token-efficiency.md`。核心是文档一次成型、验证命令合并、调研先定位后读取、思考档位按阶段选。禁止以省 token 为由跳过门禁、实质编码或测试；缓存命中率已足够高，优化对象是轮次数与每轮新增 token。
+8. **计划用脚本改**：`docs/04-implementation-plan.md` 只能经 `python .harness/scripts/plan-edit.py` 编辑，**禁止**逐段 `replace_in_file`。接手先 `show`，开工 `start`，改进度 `progress`，关单 `finish`，新增单元 `add-unit`（新切片必须给 `--scope`），台账 `leftover-add` / `leftover-close`，派生计数 `sync`，自检 `check`；每次写操作自动维护进度总览、空态说明、完成度自检（只勾模板条目）、`updated` 与变更记录。脚本缺操作时先扩脚本与自测，再改文档。
+9. **改完自检**：改动 `.harness` 任何资产后运行 `python .harness/scripts/harness-check.py`，有 error 先修资产再继续。
+10. **文档合规**：需求 / 设计 / 实现计划文档放在 `docs/`，文件名带两位数字前缀（`01-requirements.md`），编号只表示软件工程阶段顺序，规则见 `docs/README.md`。写完必须运行 `python .harness/scripts/doc-lint.py <文档...>`；请求 G1 / G2 前用 `--gate`，**0 error 才能请用户确认**。它按模板校验章节、表格列、ID 体系、追溯链与模糊表述——模板即 schema，不需要另维护规则清单。
+11. **拷问需求**：需求分析必须追问到无歧义（每条关键需求至少 3 轮），不接受模糊答复，不自行假设。
+12. **最小范围**：不擅自扩大改动；不确定就记入「待确认问题」并询问用户，不自行假设。
+13. **换行交给 git，不要手工处理**：文本一律 **LF**，只有 Windows 专用脚本（`.ps1` / `.bat` / `.cmd`）用 CRLF，由 `.gitattributes` 在 add / checkout 时强制。**不必检查、也不必转换工作区换行**——即使某个脚本把文件写成了 CRLF，提交进仓库的仍是 LF，检出时自动还原。新增扩展名时在 `.gitattributes` 补一行即可。
+14. **提交有规**：OWNER 已授权 AI 直接做**本地提交**；`push` / `tag` / `rebase` / `amend` / `reset` / 改 `git config` 仍需单独授权。提交前跑对应门禁、只暂存本轮文件、不提交构建产物；提交信息按 `.harness/skills/git-commit/SKILL.md` 的 type / scope / 正文格式写，提交后贴 `git log --oneline -1` 与 `git status --short` 作回执。该技能不在当前工具的技能列表里时，直接读该文件照做。
+15. **临时文件归拢**：开工前读 `.harness/workflow/ai-temp-files.md`；会话 ID 只允许小写字母、数字与连字符（`task-0016-review` 合法，`TASK-0016-review` 非法）。用完**只能**用脚本清理：PowerShell 执行 `.harness/scripts/clear-ai-tmp.ps1 <会话ID>`，其它平台执行 `bash .harness/scripts/clear-ai-tmp.sh <会话ID>`；**禁止** `Remove-Item`、`rm`、`del` 或资源管理器手工删除 `.harness/tmp/**`。清理命令**单独执行**，不与 `harness-check`、`git status` 等拼成一条命令——批量命令被拒绝时会连带丢掉无关检查的结果。
+16. **归档有脚本**：任务关单用 `python .harness/scripts/archive-task.py <TASK-ID>`，禁止直接 `Move-Item` / `mv`。
+17. **省 token 不降质**：开工前读 `.harness/workflow/token-efficiency.md`。核心是文档一次成型、验证命令合并、调研先定位后读取、思考档位按阶段选。禁止以省 token 为由跳过门禁、实质编码或测试；缓存命中率已足够高，优化对象是轮次数与每轮新增 token。
 
 ## 4 目录速查
 
@@ -43,6 +44,6 @@ AI 在本仓库工作的**唯一入口**。规范优先于习惯；与用户当�
 | `.harness/tasks/active/` | 在办任务，默认只检索这里 |
 | `.harness/tasks/archive/` | 已完成任务，默认不检索 |
 | `.harness/tmp/` | AI 临时文件，按会话归拢；内容不入 git |
-| `.harness/scripts/` | 编号脚本、资产自检、文档合规校验、技能链接脚本、临时文件清理脚本 |
+| `.harness/scripts/` | 编号脚本、计划编辑脚本（`plan-edit.py`）、资产自检、文档合规校验、技能链接脚本、临时文件清理脚本 |
 
 详细用法见 `.harness/README.md`。
