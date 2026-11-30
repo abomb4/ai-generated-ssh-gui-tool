@@ -3,7 +3,7 @@ template_version: 1.0
 doc_id: RV-0009
 doc_type: review
 stage: S4
-status: draft
+status: confirmed
 stakeholder: OWNER
 related_tasks: ["TASK-0022"]
 reviewed_scope:
@@ -19,6 +19,10 @@ reviewed_scope:
   - web/src/shell/keys/KeysDialog.tsx
   - web/src/stores/keymap.ts
   - web/src/stores/ui.ts
+  - web/src/actions/key.test.ts
+  - web/src/actions/invoke.test.ts
+  - web/src/types/generated/Keybinding.ts
+  - web/src/types/generated/KeybindingsFile.ts
   - web/src/actions/bindings.ts
   - web/src/actions/key.ts
   - web/src/actions/menu.ts
@@ -32,7 +36,7 @@ reviewed_scope:
   - web/src/styles/shell.css
 based_on: ["REQ-0001", "DD-0001"]
 reviewer: code-reviewer
-version: 0.1
+version: 1.0
 updated: 2026-11-30
 ---
 
@@ -126,14 +130,77 @@ updated: 2026-11-30
 - minor 问题数：8（R-003 ~ R-010）。
 - 遗留项处理：R-001、R-002 必须在复评前关闭并各补一条用例（满 4 个的上限提示；缺 `schema_version` / `scope` 时绑定不丢）。R-003、R-005、R-006 在本次改动文件内、成本低，建议同轮整改；R-004、R-007、R-008 属提示与提交语义，可与 R-001 一并处理；R-009 建议随设计回写批次落共享键位清单，R-010 与连接库的启动通知合并处理。复评同样需新开会话，并在本文件追加「复核记录」。
 - 请 `OWNER` 确认的一句话：快捷键自定义的数据模型、三条命令、生效表合并与解析顺序都符合 `FR-032` / `FR-033` 与 4.1.5、4.3.4、4.3.6 的口径，但达到 4 个组合后界面既不给上限提示、也看不到「最多 4 个」，且手工写入的 `keybindings.json` 缺 `schema_version` 或 `scope` 会让全部自定义绑定整份回退，因此本轮不作 G4 通过，退回 S3 修掉这两项并补对应用例后再评审。
+- 结论更新（v0.2 复核）：通过（blocking 0）。`R-001`、`R-002` 已关闭，`R-003` ~ `R-009` 整改成立（`R-009` 附跨端别名残留），`R-010` 未关闭但已登记承接；真机走查与设计回写两项待办不构成 blocking，条件见「复核记录」节。
 
-## 7 变更记录
+## 7 复核记录（v0.2）
+
+### 7.1 复核输入与验证
+
+- 复核方式：新会话（未读 `work-log.md`），对比基线 `3ce17b2`（0.1 评审时的提交）与整改提交 `071ab97`。
+- 复核范围（本轮改动）：`crates/core/src/config/keymap.rs`、`crates/core/src/config/model.rs`、`web/src/shell/keys/model.ts`、`model.test.ts`、`KeysDialog.tsx`、`web/src/stores/keymap.ts`、`web/src/actions/key.ts`、`key.test.ts`、`invoke.ts`、`invoke.test.ts`、`web/src/locales/zh-CN.json`、`web/src/styles/shell.css`、`web/src/types/generated/Keybinding.ts`、`KeybindingsFile.ts`、`docs/04-implementation-plan.md`（遗留台账与变更记录）。
+- 未复核：0.1 范围中的其余文件本轮无改动，沿用 0.1 结论；真机走查仍未做。
+- 依据文档：`REQ-0001` v1.11（`FR-032`、`FR-033`、`SC-005`）、`DD-0001` v1.5（3.1、4.1.5、4.3.4、4.3.6、5.1、`TP-053`）、`_common.md`、`rust.md`、`js-ts.md`。
+- 验证结果：`cargo fmt --check` 0 差异；`cargo clippy --workspace --all-targets -- -D warnings` 0 告警；`cargo test --workspace` 核心 190 条、宿主 39 条全通过；`npx tsc --noEmit` 0 error；`npx eslint .` 0 error；`npx vitest run` 25 个文件 304 条通过；`plan-edit.py check` 与 `harness-check.py` 均 0 error。
+- 提交 `071ab97` 的文件清单与复评范围一致，只多出 `.harness/scripts/plan-edit.py` 与 `plan_edit_selftest.py`（新增 `leftover-remove` 子命令及自测，属台账维护工具，不影响运行时）。
+
+### 7.2 v0.1 问题逐条判定
+
+| ID | 判定 | 依据与残留 |
+| --- | --- | --- |
+| R-001 | 关闭 | `KeysDialog.tsx` 的 `＋`（`:303` ~ `:315`）只在 `busy` 时 `disabled`，满 4 个仍可点；`:283` ~ `:287` 行内常显 `combos.length/4`；点击后 `setRecording`，录制回调 `:96` ~ `:99` 调 `addCombo`，`model.ts:178` ~ `:180` 在 `current.length >= MAX_COMBOS_PER_ACTION` 时返回 `issue: 'limit'`，`describeComboIssue`（`:116` ~ `:118`）映射 `keys.issue.limit`，行内 `:319` ~ `:323` 以 `keys-row-issue` 渲染。用例：`model.test.ts` 的 `shouldExplainLimitWhenActionAlreadyHasFourCombos` 断言提示等于 `t('keys.issue.limit')` 且含 `4`。4.3.6「`＋` 追加至上限 4 个」与 `FR-032` 验收「拒绝并提示上限 4」均满足。残留：拒绝后仍停在录制态需 `Esc` 退出（见「复核观察」第 4 条），不影响提示可达 |
+| R-002 | 关闭 | `model.rs` 给 `schema_version`、`bindings`、`action_id`、`combos`、`scope` 全部加 `#[serde(default)]`，`BindingScope::Global` 标 `#[default]`；`sanitize` 末尾强制 `schema_version: SCHEMA_VERSION`，缺版本按 0 读入后归一为 1 并在下次写入落盘。用例 `should_keep_bindings_when_version_and_scope_missing` 断言缺版本与缺作用域时 2 条绑定全留、缺省作用域为 `Global`、无 `CfgFileCorrupted`、写回值 `schema_version` 为当前版本；缺 `action_id` 的条目仍由 `validate_binding` 逐条丢弃并记问题，不牵连整份。4.1.5 关键流程第 1 条「任一损坏只回退该文件」不再被单个缺字段触发，与 `model.rs` 注释口径一致。残留：缺 `combos` 无用例，语义为「显式不绑定」（见「复核观察」第 2 条） |
+| R-003 | 关闭 | 删除 `actions/key.ts` 的 `EMPTY_USER_BINDINGS`、`stores/keymap.ts` 的 `loaded` 与 `replace`；`BindingRow.overridden` 改为有消费方——`KeysDialog.tsx:258` ~ `:260` 用它在行内渲染 `keys.custom`「已自定义」（样式 `.keys-custom`）。全仓库检索三处旧标识 0 命中，`tsc` 0 error 佐证无悬挂引用 |
+| R-004 | 关闭 | `ComboOutcome` 失败分支带 `combo` 与 `ownerActionId`，对话框存为 `RowIssue{actionId, message}`；`:245` ~ `:251` 给该行加 `keys-row-error`（左侧红条 + 底色），`:319` ~ `:323` 在组合区下方就地渲染 `keys-row-issue`；顶部单行 `.keys-message` 与其样式一并删除，无死代码。满足 4.3.6「冲突就地标红并拒绝保存」 |
+| R-005 | 关闭（设计回写部分转待办） | `keymap.rs` 头部补 `Ref: TASK-0022 / FR-032、FR-033` 与 4.3.4；`stores/keymap.ts` 改引 5.1。剩余一项「5.4 前端存储表登记 `useKeymapStore`」属设计文档，已并入台账「DD-0001 回写清单（快捷键）」，代码侧无残留 |
+| R-006 | 关闭 | `sanitize` 在逐条校验通过后按 `action_id` 查重，命中则 `kept.remove(index)` 再 push，即后者覆盖前者，并记一条 `E-CFG-004`；用例 `should_keep_last_binding_when_action_repeats` 断言只剩 1 条、`combos` 为后一条 `Ctrl+Alt+T`、`problems` 含 `CfgEntryInvalid`。与 3.1「按动作各一条」一致。残留：去重后该动作在 `list()` 中移到末尾，列表顺序可能与文件顺序不同，不影响功能 |
+| R-007 | 关闭 | `handleSave` 改为累计 `saved`，失败即 `break` 并保留 `failure`；失败分支不 `closeDialog`，只推一条 `keys.savePartial`「已保存 {saved} 项，{failed} 项仍在草稿中，修正后可再次保存。」并附 `describeError`。草稿播种 effect 依赖只有 `[open, platform]`，`save` 内部 `reload()` 引起的 `bindings` / `rows` 变化不再重播草稿，未提交项因此保留。符合 `_common.md` 错误处理（不返回假成功、错误带上下文） |
+| R-008 | 关闭 | 目标行缺失或为 `stale` 时返回 `issue: 'unavailable'`（`model.ts:174` ~ `:176`），`describeComboIssue` 渲染 `keys.issue.unavailable`「该动作已不存在，请先删除这条绑定」；用例在失效目标上断言 `issue` 与文案。采用 0.1 建议的方案①，不再是 `conflict` + 空占用者 |
+| R-009 | 有条件关闭 | 两端各补一条全量用例：核心 `should_normalize_every_documented_primary_key` 遍历 15 个具名主键、11 个符号主键、11 个符号别名与 `F1` ~ `F24`；前端 `shouldAcceptEveryDocumentedPrimaryKey` 覆盖同一集合。满足 0.1「至少在两端各加一条……」的最低要求，共享清单登记为台账「组合键规范形式两端双实现」（PU-030）。残留见「复核观察」第 1 条：对拍只锁两端共有的子集 |
+| R-010 | 未关闭（整改不成立，承接成立） | `crates/app/src/lib.rs` 本轮未改，`KeymapLoadOutcome.problems` 仍只进日志，`E-CFG-001` / `E-CFG-002` 的界面通知缺失。已按 0.1 建议登记台账「启动期配置问题不进界面通知」，承接「启动通知批次（另开任务）」。因属 minor、已登记、有明确承接单元，且缺失不掩盖数据丢失（`E-CFG-002` 备份 `.bak` 且 `problems` 可诊断），不判 blocking；需 `OWNER` 在确认 G4 时一并接受该延后 |
+
+### 7.3 偏离与待确认项条件核对
+
+| 序 | 0.1 设置的条件 | 本轮核对 | 结论 |
+| --- | --- | --- | --- |
+| 1 | ① 先关 `R-002`；② 设计回写把 `API-062` 入参补作用域、`API-061` 出参补 `scope`、删 4.3.4 与 3.1 的矛盾表述 | ① `R-002` 已关闭，缺 `scope` 的条目按 `global` 补齐不再整份回退；② 六项回写已汇总成台账行「DD-0001 回写清单（快捷键）」（PU-030，未开始），未执行 | 条件①满足；条件②「已登记未执行」，维持「有条件接受」，不阻断 G4 |
+| 2 | 设计回写删 `API-061` 出参的「含 `stale` 标记」、改写 4.1.5 第 4 条 | 两项已列入同一台账行；代码侧 `key_list` 仍只返回用户绑定，`buildBindingRows` 按注册表合并并标 `stale`，`TP-053` 的三种情形有用例 | 已登记未执行，接受 |
+| 3 | `PU-025` 复用 `shell/keys/**` 与 `buildBindingRows` / `addCombo` / `changedBindings`，不得另写编辑器或第二套冲突判定 | 台账「快捷键编辑器入口与设置页归属」在册（PU-025，未开始）；三个纯函数仍是唯一判定入口，本轮未新增第二份逻辑 | 满足（前瞻条件，落地时校验） |
+| 4 | ① `R-001` 补满 4 个的可读提示用例；② 真机走查四项，并建议尽快为交互测试基建开单 | ① 已补且通过；② 台账「交互测试基建缺失」在册；真机走查仍无回执 | 条件①满足；条件②未满足 |
+| 5 | 四项真机走查（`F1`、裸 `Ctrl`、`Ctrl+Shift+W`、`Ctrl+Shift+F`）回执写入 `work-log.md` 后方可升 1.0；追加建议：对话框打开时按 `F1` 不出快捷键一览 | 四项仍无回执；追加建议已落地——`invoke.ts` 的 `help.keys` 处理器在 `keysDialogOpen` 或 `hasOpenDialog()` 时返回 `false`，并有 `shouldIgnoreWhenKeysDialogAlreadyOpen` 用例 | 未满足；属 G4 确认前置，不构成代码 blocking |
+
+### 7.4 复核观察
+
+1. 两端别名集合不等：前端 `KEY_ALIASES` 额外接受 `ESC` / `RETURN` / `DEL` / `INS` / `PGUP` / `PGDN` / `SPACEBAR` 与 `CONTROL` / `OPTION` / `CMD` / `WIN` / `SUPER`，宿主只接受 4 个修饰键、15 个具名主键、11 个符号主键与 11 个符号别名。故「任一端新增主键时用例先失败」只在共有子集成立。生产路径不受影响（录制经 `comboFromEvent` 只产出规范名），手写 `keybindings.json` 用 `Ctrl+Esc` 这类写法会被宿主按 `E-CFG-004` 丢弃并记问题，不静默；建议随共享清单落地时统一别名表。
+2. 缺 `combos` 的条目按空数组保留，语义是「显式不绑定」（4.1.5 关键流程第 4 条），但无对应用例；建议随下次触及 `keymap.rs` 的单元补一条。
+3. 生成类型 `Keybinding.ts` / `KeybindingsFile.ts` 仍把 `schema_version` / `combos` / `scope` 标为必填，与 `serde(default)` 不一致；前端只消费 `key_list` 出参（宿主总是全字段），不影响类型安全，注释已说明缺省规则，会误导的只是手写文件的读者。
+4. 上限被拒或冲突被拒后仍停在录制态（只置 `issue`，不清 `recording`），需按 `Esc` 退出；`keys.hint` 与录制提示都写了「`Esc` 取消」，提示可达性不受影响。
+5. `docs/04-implementation-plan.md` 变更记录同日有 12 条台账往返（登记、置为已关闭、重复登记、删除），终态正确：两条遗留在册且为「未开始」（`leftover-remove` 只删状态匹配的重复行，剩余行为重新登记的未开始行），可用调用序列解释；建议后续同类操作先 `check` 再写，避免审计轨迹歧义。
+
+### 7.5 复核结论
+
+- 结论：通过（blocking 0）。
+- blocking 问题数：0（v0.1 的 `R-001`、`R-002` 均已关闭）。
+- minor 问题数：1 条未关闭（`R-010`，已登记承接「启动通知批次」）；`R-003` ~ `R-008` 关闭，`R-009` 有条件关闭，其残留（跨端别名集合）与共享清单同在台账「组合键规范形式两端双实现」。
+- 仅剩两项待办，均不构成 blocking：
+  - 真机走查（`F1`、裸 `Ctrl`、`Ctrl+Shift+W`、`Ctrl+Shift+F`、录制/保存/重启保留与「对话框打开时按 `F1` 不开一览」）。不构成 blocking 的条件：① 代码侧五条解析顺序与互斥分支均已落地，并有纯函数与切片级用例（`key.test.ts`、`invoke.test.ts`）；② 走查只补运行期证据，不需改代码；③ 回执写入本任务日志后本文件方可升 1.0，回执前不得 `plan-edit.py finish` 或归档。
+  - 设计回写（台账「DD-0001 回写清单（快捷键）」列的六项）。不构成 blocking 的条件：① 只改 `DD-0001`，不改已验证的实现行为；② 该台账行在回写完成前不得关闭；③ 回写时不得为迁就旧文字反向修改代码（若确需改实现，按新任务重新过门禁）。
+- 请 `OWNER` 确认的一句话：`RV-0009` 的两条 blocking 已关闭（满 4 个仍可点「＋」并就地提示上限、行内常显 `n/4`；`keybindings.json` 缺 `schema_version` / `scope` / `combos` 时其余绑定保留并有加载用例），`R-003` ~ `R-009` 整改成立，`R-010` 与设计回写、真机走查已登记承接且不阻断，本轮 G4 判为通过；请确认后由 `task-coordinator` 带入真机走查回执并升 1.0。
+
+### 7.6 回执与升版
+
+- 2026-11-30 `OWNER` 手动验证快捷键触发与修改：「能用，正常结束任务」；回执写入 `work-log.md`。
+- 四项按键与重启保留未逐项复述，按 `OWNER` 原话记为一次整体确认，运行期证据以该回执为准。
+- 依 7.5 的升版条件，回执已入日志，本文件升 1.0；`R-010` 与设计回写仍按台账承接，不影响 G4。
+
+## 8 变更记录
 
 | 版本 | 日期 | 变更内容 | 作者 |
 | --- | --- | --- | --- |
 | 0.1 | 2026-11-30 | 初稿（基于模板 v1.0）：blocking 2、minor 8，结论退回 S3 | code-reviewer |
+| 0.2 | 2026-11-30 | 复核（新会话，基线 `3ce17b2` → `071ab97`）：`R-001`、`R-002` 关闭，`R-003` ~ `R-009` 整改成立（`R-009` 有条件），`R-010` 未关闭但已承接；偏离五项条件逐条核对，结论改为通过、blocking 0；真机走查与设计回写列为 G4 确认前置 | code-reviewer |
+| 1.0 | 2026-11-30 | `OWNER` 真机回执（快捷键触发与修改可用）已入日志，按 7.5 升版；`status: confirmed` | task-coordinator |
 
-## 8 模板变更记录
+## 9 模板变更记录
 
 | 模板版本 | 日期 | 变更内容 |
 | --- | --- | --- |

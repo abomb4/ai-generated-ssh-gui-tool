@@ -2,7 +2,7 @@
 template_version: 1.1
 doc_id: TASK-0022
 title: "S6 快捷键自定义：绑定仓储、冲突检测与快捷键一览"
-status: in_progress
+status: archived
 stage: S3
 owner: code-generator-js-ts
 stakeholder: OWNER
@@ -61,15 +61,15 @@ related_tasks: ["TASK-0001", "TASK-0020"]
 | S3 | `web/src/stores/keymap.ts`、`web/src/shell/keys/model.ts`、`KeysDialog.tsx` | done |
 | S3 | `web/src/actions/bindings.ts`、`key.ts`、`menu.ts`、`context.ts`、`invoke.ts` | done |
 | S3 | `web/src/ipc/gateway.ts`、`parse.ts`、`web/src/shell/Shell.tsx`、文案与样式 | done |
-| S4 | `review.md`（RV-0009） | done（0.1，退回 S3） |
+| S4 | `review.md`（RV-0009） | done（1.0，confirmed） |
 
 ## 6 阶段状态
 
 | 阶段 | 状态 | 门禁 | 确认人 / 日期 |
 | --- | --- | --- | --- |
-| S3 实现 | done | G4 待复评 |  |
-| S4 评审 | done（退回 S3） | G4 未通过 | 2026-11-30 / 0.1 |
-| S4 复评 | 待开始 | G4 待确认 |  |
+| S3 实现 | done | G4 已确认 | 2026-11-30 |
+| S4 评审 | done（0.1 退回 S3） | G4 未通过 | 2026-11-30 / 0.1 |
+| S4 复评 | done（0.2 通过，blocking 0；回执后升 1.0） | G4 已确认 | OWNER / 2026-11-30 |
 
 ## 7 任务分解
 
@@ -98,6 +98,7 @@ related_tasks: ["TASK-0001", "TASK-0020"]
 | 2026-11-27 | 初始建任务（基于模板 v1.1）：承接 PU-015 | task-coordinator |
 | 2026-11-27 | 编码与自查完成，提交 S4 评审；台账登记契约口径差异与编辑器归属两项 | code-generator-js-ts |
 | 2026-11-30 | S4 评审 `RV-0009` 退回（blocking 2）；按评审意见整改并提交复评 | code-generator-js-ts |
+| 2026-11-30 | 复评通过（blocking 0）；`OWNER` 真机回执可用，评审升 1.0，任务关单归档 | task-coordinator |
 
 ## 10 模板变更记录
 

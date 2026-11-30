@@ -15,6 +15,9 @@ created: 2026-11-27
 ## 2 日志
 
 - [2026-11-30 09:20] [S4] [code-reviewer] 动作：新会话评审 PU-015（只读需求、设计与代码，不读实现日志）；结果：`review.md`（RV-0009）blocking 2（R-001 满 4 个时上限提示不可达、R-002 `keybindings.json` 缺 `schema_version`/`scope` 整份回退）、minor 8，结论退回 S3；5 条已登记偏离判定为 1 有条件接受、2 接受、3 接受、4 有条件接受、5 有条件接受（真机回执前不得关单）；静态检查复核为 fmt/clippy 0 告警、tsc/eslint 0 error、核心 12 条与前端 40 条用例通过；下一步：S3 关闭 R-001、R-002 并各补一条用例后新会话复评
+- [2026-11-30 11:45] [S4] [task-coordinator] 动作：带入 OWNER 真机回执、评审升 1.0、关单归档；结果：`review.md` 置 confirmed / 1.0，`plan-edit.py finish` 与 `archive-task.py` 完成；下一步：无
+- [2026-11-30 11:30] [S4] [OWNER] 动作：手动验证快捷键触发与修改；结果：可用，「正常结束任务」；四项按键与重启保留未逐项复述，按原话记为一次整体确认；下一步：task-coordinator 关单归档
+- [2026-11-30 11:20] [S4] [code-reviewer] 动作：S4 复评（新会话，基线 `3ce17b2` → `071ab97`）；结果：通过、blocking 0；`R-001` ~ `R-008` 关闭，`R-009` 有条件关闭，`R-010` 未关闭但已承接；下一步：OWNER 真机回执后升 1.0
 - [2026-11-30 10:10] [S3] [code-generator-js-ts] 动作：按 RV-0009 整改并复跑门禁；结果：R-001 上限提示可达（＋始终可点、n/4 计数、行内标红，补 `describeComboIssue` 3 条用例）、R-002 缺 `schema_version`/`scope` 不再整份回退（serde 默认 + 2 条加载用例）、R-003/R-005/R-006/R-007/R-008 关闭，R-009 两端全量主键对拍用例，R-010 与共享清单登记台账；核心 keymap 15 条、前端 304 条、clippy/tsc/eslint 0 error、首屏 100.6KB gzip；下一步：新会话复评
 - [2026-11-30 09:20] [S4] [code-reviewer] 动作：S4 评审（新会话）；结果：`RV-0009` 0.1，blocking R-001（满 4 个无提示）、R-002（缺字段整份回退），minor 8 条，结论退回 S3；下一步：整改后复评，复核记录追加在原文
 - [2026-11-27 18:05] [S3] [code-generator-js-ts] 动作：全量自查与台账回写；结果：cargo fmt 已统一、clippy 0 warning、核心 187 条与宿主 39 条用例通过，tsc/eslint 0 error、前端 298 条用例通过、首屏 100.3KB gzip；台账收口 RV-0007 四条并登记 42 条未接线与两项新缺口；下一步：新会话做 S4 评审
