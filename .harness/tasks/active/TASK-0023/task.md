@@ -2,7 +2,7 @@
 template_version: 1.1
 doc_id: TASK-0023
 title: "S7 三面板与视图迁移（PU-018）"
-status: in_progress
+status: blocked
 stage: S3
 owner: code-generator-js-ts
 stakeholder: OWNER
@@ -61,12 +61,14 @@ related_tasks: ["TASK-0001", "TASK-0007", "TASK-0020"]
 | S3 | `web/src/shell/connections/ConnectionsPanel.tsx`、`ConnectionsDialogs.tsx`、`web/src/shell/Shell.tsx` | done |
 | S3 | `web/src/actions/invoke.ts`、`web/src/actions/registry.ts`、`web/src/actions/key.ts` | done |
 | S3 | `web/src/styles/shell.css`、`web/src/locales/zh-CN.json` | done |
+| S4 | `review.md`（`RV-0010` v0.1，通过、blocking 0、minor 13） | review |
 
 ## 6 阶段状态
 
 | 阶段 | 状态 | 门禁 | 确认人 / 日期 |
 | --- | --- | --- | --- |
-| S3 编码 | done | G4 待确认 |  |
+| S3 编码 | done | G4 已确认 | OWNER / 2026-11-30 |
+| S4 评审 | review | G4 已确认 | OWNER / 2026-11-30 |
 
 ## 7 任务分解
 
@@ -77,10 +79,14 @@ related_tasks: ["TASK-0001", "TASK-0007", "TASK-0020"]
 | TASK-0023/S3-03 | S3 | 九条视图动作接线与菜单勾选 | S3-02 | done | `actions/invoke.ts`、`actions/registry.ts` | 2026-11-30 完成，3 条用例 |
 | TASK-0023/S3-04 | S3 | 焦点归属收口（RV-0007 R-001）：`toolbar` 与 `none` 来源、窗口作用域口径 | S3-03 | done | `actions/key.ts`、`actions/key.test.ts` | 2026-11-30 完成，6 条用例 |
 | TASK-0023/S3-05 | S3 | 静态检查、全量用例、留痕与评审提示词 | S3-04 | done | 本文件、`work-log.md`、`handoff-context.md` | 2026-11-30 tsc/eslint 0 error，26 文件 328 条用例通过 |
+| TASK-0023/S4-01 | S4 | S4 评审：RV-0010 v0.1、13 条 minor 与六项偏离判定 | S3-05 | done | `review.md` | 2026-11-30 通过，blocking 0 |
+| TASK-0023/S4-02 | S4 | OWNER 真机走查回执与评审升 1.0，随后关单归档 | S4-01 | blocked | `work-log.md`、`review.md` | 2026-11-30 等待 OWNER 回执 |
 
 ## 8 阻塞项
 
-无。
+| ID | 原因 | 影响子任务 | 解除条件 | 状态 |
+| --- | --- | --- | --- | --- |
+| B-01 | `RV-0010` 第 4、5 条有条件接受：四项真机走查未回执；`FR-035` 的「持久化」措辞修订未获批准 | TASK-0023/S4-02 | OWNER 把四项结果与实际数值写入 `work-log.md`（左右停在 264 与 200/600、底部 120/600、重启回出厂），并批准 `FR-035` 改为「本次运行内记忆」 | open |
 
 ## 9 变更记录
 
@@ -89,6 +95,7 @@ related_tasks: ["TASK-0001", "TASK-0007", "TASK-0020"]
 | 2026-11-30 | 初始建任务（基于模板 v1.1），承接 PU-018 | task-coordinator |
 | 2026-11-30 | S3 完成：三面板切片与容器、九条视图动作接线、焦点归属收口；tsc/eslint 0 error，328 条用例通过，首屏 gzip 105.40KB | code-generator-js-ts |
 | 2026-11-30 | 连接库对话框上移到壳层 `ConnectionsDialogs`，避免切换页签或隐藏面板后对话框被埋在隐藏节点；复跑检查仍全绿 | code-generator-js-ts |
+| 2026-11-30 | S4 评审通过（`RV-0010` v0.1，blocking 0、minor 13），G4 由 OWNER 确认；四项偏离与 `FR-035` 措辞冲突待 OWNER 走查与需求修订回执 | task-coordinator |
 
 ## 10 模板变更记录
 
