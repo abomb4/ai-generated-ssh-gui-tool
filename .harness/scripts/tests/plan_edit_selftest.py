@@ -260,6 +260,16 @@ def main():
         leftover = [cells for cells in rows(text, '遗留与缺口台账') if cells[0] == '自测遗留']
         check(len(leftover) == 1 and leftover[0][4] == '已关闭', '遗留登记后可按名称收口')
 
+        run(plan, 'leftover-add', '--item', '自测遗留', '--source', '自测用例',
+            '--current', '重新登记', '--owner', new_unit)
+        run(plan, 'leftover-remove', '--item', '自测遗留', '--status', '已关闭')
+        text = plan.read_text(encoding='utf-8')
+        leftover = [cells for cells in rows(text, '遗留与缺口台账') if cells[0] == '自测遗留']
+        check(len(leftover) == 1 and leftover[0][4] != '已关闭', '同名多条时按状态删除指定的一条')
+        result = run(plan, 'leftover-remove', '--item', '不存在的遗留', '--status', '已关闭',
+                     expect=1)
+        check('找不到' in (result.stderr + result.stdout), '删除不存在的遗留明确报错')
+
         snapshot = plan.read_bytes()
         result = run(plan, 'start', '--unit', done[0], '--task', 'TASK-0098', expect=1)
         check('不在待开始表' in (result.stderr + result.stdout), '非法开工明确报错')

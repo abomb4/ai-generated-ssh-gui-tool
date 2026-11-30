@@ -1,6 +1,7 @@
 //! 快捷键绑定仓储（CMP-011）。
 //!
-//! Ref: DD-0001 4.1.5「配置仓储」、3.1「领域模型」、5.1 API-061 至 API-063、7.3 TP-053
+//! Ref: TASK-0022 / FR-032、FR-033
+//! Ref: DD-0001 4.1.5「配置仓储」、3.1「领域模型」、4.3.4「动作、按键与菜单」、5.1 API-061 至 API-063、7.3 TP-053
 //!
 //! `keybindings.json` 只存用户绑定；出厂绑定在前端注册表，运行期按动作标识合并。
 //! 落盘与连接库共用单写者队列与原子替换：写临时文件、fsync、改名替换。
@@ -76,6 +77,11 @@ const SYMBOL_ALIASES: [(&str, &str); 11] = [
     ("]", "BracketRight"),
     ("`", "Backquote"),
 ];
+
+/// `F1` 至 `F24` 的编号范围。
+const FUNCTION_KEY_RANGE: std::ops::RangeInclusive<u8> = 1..=24;
+/// 功能键编号最多两位数，`F100` 这类写法不合法。
+const FUNCTION_KEY_MAX_DIGITS: usize = 2;
 
 /// `load` 的结果：仓储句柄与启动期问题列表。
 pub struct KeymapLoadOutcome {
@@ -417,21 +423,33 @@ fn is_function_key(key: &str) -> bool {
     let Some(number) = key.strip_prefix('F') else {
         return false;
     };
-    if number.is_empty() || number.len() > 2 || number.starts_with('0') {
+    if number.is_empty() || number.len() > FUNCTION_KEY_MAX_DIGITS || number.starts_with('0') {
         return false;
     }
     let Ok(index) = number.parse::<u8>() else {
         return false;
     };
-    (1..=24).contains(&index)
+    FUNCTION_KEY_RANGE.contains(&index)
 }
 
 /// 加载时逐条归一：非法或与已保留条目冲突的绑定被丢弃并记问题。
+///
+/// 同一动作出现多条时后者覆盖前者（4.1.5 要求按动作各一条），覆盖本身记一条问题。
 fn sanitize(mut data: KeybindingsFile, problems: &mut Vec<ConfigProblem>) -> KeybindingsFile {
     let mut kept: Vec<Keybinding> = Vec::new();
     for binding in data.bindings.drain(..) {
         match validate_binding(&binding, &kept) {
-            Ok(binding) => kept.push(binding),
+            Ok(binding) => {
+                let action_id = binding.action_id.clone();
+                if let Some(index) = kept.iter().position(|item| item.action_id == action_id) {
+                    problems.push(problem(
+                        ErrorCode::CfgEntryInvalid,
+                        format!("动作 {action_id} 存在重复绑定，已保留后一条"),
+                    ));
+                    kept.remove(index);
+                }
+                kept.push(binding);
+            }
             Err(error) => problems.push(problem(
                 ErrorCode::CfgEntryInvalid,
                 format!("丢弃无效的快捷键绑定：{}", error.message),
@@ -697,6 +715,97 @@ mod tests {
             .expect_err("只读时拒绝写入");
         assert_eq!(error.code, "E-CFG-001");
         assert_eq!(fs::read(&path).expect("读"), bytes, "原文件不得改动");
+    }
+
+    #[test]
+    fn should_keep_bindings_when_version_and_scope_missing() {
+        let dir = tempfile::tempdir().expect("临时目录");
+        let path = dir.path().join(FILE_NAME);
+        let data = serde_json::json!({
+            "bindings": [
+                { "action_id": "session.new-tab", "combos": ["Ctrl+Shift+T"] },
+                { "action_id": "sftp.refresh", "combos": ["F5"], "scope": "panel" }
+            ]
+        });
+        fs::write(&path, serde_json::to_vec(&data).expect("序列化")).expect("写文件");
+
+        let outcome = KeymapStore::load(dir.path()).expect("加载");
+        let rows = outcome.store.list();
+        assert_eq!(rows.len(), 2, "缺版本与缺作用域不得让整份回退");
+        assert_eq!(rows[0].scope, BindingScope::Global, "缺省作用域按 global");
+        assert_eq!(rows[1].scope, BindingScope::Panel);
+        assert!(!outcome
+            .problems
+            .iter()
+            .any(|problem| problem.code == ErrorCode::CfgFileCorrupted));
+
+        outcome
+            .store
+            .save(binding("sftp.refresh", &["F6"], BindingScope::Panel))
+            .expect("归一后应可写回");
+        let value: Value =
+            serde_json::from_slice(&fs::read(&path).expect("读")).expect("合法 JSON");
+        assert_eq!(value["schema_version"], SCHEMA_VERSION, "写回时补齐版本");
+    }
+
+    #[test]
+    fn should_keep_last_binding_when_action_repeats() {
+        let dir = tempfile::tempdir().expect("临时目录");
+        let path = dir.path().join(FILE_NAME);
+        let data = serde_json::json!({
+            "schema_version": SCHEMA_VERSION,
+            "bindings": [
+                { "action_id": "session.new-tab", "combos": ["Ctrl+Shift+T"], "scope": "global" },
+                { "action_id": "session.new-tab", "combos": ["Ctrl+Alt+T"], "scope": "global" }
+            ]
+        });
+        fs::write(&path, serde_json::to_vec(&data).expect("序列化")).expect("写文件");
+
+        let outcome = KeymapStore::load(dir.path()).expect("加载");
+        let rows = outcome.store.list();
+        assert_eq!(rows.len(), 1, "同一动作只保留一条");
+        assert_eq!(rows[0].combos, vec!["Ctrl+Alt+T".to_owned()]);
+        assert!(outcome
+            .problems
+            .iter()
+            .any(|problem| problem.code == ErrorCode::CfgEntryInvalid));
+    }
+
+    #[test]
+    fn should_normalize_every_documented_primary_key() {
+        for name in NAMED_KEYS.iter() {
+            let input = format!("Ctrl+{name}");
+            assert_eq!(
+                normalize_combo(&input).as_deref(),
+                Some(input.as_str()),
+                "具名主键 {name}"
+            );
+        }
+        for name in SYMBOL_KEYS.iter() {
+            let input = format!("Ctrl+{name}");
+            assert_eq!(
+                normalize_combo(&input).as_deref(),
+                Some(input.as_str()),
+                "符号主键 {name}"
+            );
+        }
+        for (alias, canonical) in SYMBOL_ALIASES.iter() {
+            let input = format!("Ctrl+{alias}");
+            let expected = format!("Ctrl+{canonical}");
+            assert_eq!(
+                normalize_combo(&input).as_deref(),
+                Some(expected.as_str()),
+                "符号别名 {alias}"
+            );
+        }
+        for index in FUNCTION_KEY_RANGE {
+            let input = format!("F{index}");
+            assert_eq!(
+                normalize_combo(&input).as_deref(),
+                Some(input.as_str()),
+                "功能键 {input}"
+            );
+        }
     }
 
     #[test]

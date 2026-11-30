@@ -57,9 +57,6 @@ export interface KeyContext {
   readonly deps: KeyBindingDeps;
 }
 
-/** 空用户绑定表：单元用例与「尚未加载」时的兜底，外壳实际读 `useKeymapStore`。 */
-export const EMPTY_USER_BINDINGS: ReadonlyMap<string, readonly string[]> = new Map();
-
 /** 运行期默认依赖：注册表全量声明与「是否已接线」。 */
 export const APP_KEY_DEPS: KeyBindingDeps = Object.freeze({
   descriptors: ACTION_DESCRIPTORS,

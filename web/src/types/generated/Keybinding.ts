@@ -5,10 +5,12 @@ import type { BindingScope } from "./BindingScope";
  * 单个动作的用户快捷键绑定。
  *
  * `combos` 为空表示「显式不绑定」：运行期不再回落到出厂绑定。
+ * 手工编辑时 `action_id` 与 `scope` 可省：前者缺失的条目在加载时丢弃，
+ * 后者按 `global` 补齐，缺一个字段不再让整份文件失效。
  */
 export type Keybinding = { 
 /**
- * 动作标识，形如 `session.close-tab`
+ * 动作标识，形如 `session.close-tab`；缺失时该条在加载时被丢弃
  */
 action_id: string, 
 /**
@@ -16,6 +18,6 @@ action_id: string,
  */
 combos: Array<string>, 
 /**
- * 动作作用域，冲突检测按它分组
+ * 动作作用域，冲突检测按它分组；缺失按 `global` 处理
  */
 scope: BindingScope, };

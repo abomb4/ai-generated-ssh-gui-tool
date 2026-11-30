@@ -33,7 +33,7 @@ export type ComboOutcome =
   | { readonly ok: true; readonly combos: readonly string[] }
   | {
       readonly ok: false;
-      readonly issue: 'limit' | 'duplicate' | 'conflict';
+      readonly issue: 'limit' | 'duplicate' | 'conflict' | 'unavailable';
       readonly combo: string;
       readonly ownerActionId: string | null;
     };
@@ -82,6 +82,52 @@ export function buildBindingRows(
 }
 
 /**
+ * 一行的显示标题：注册表动作取文案键，失效项直接显示动作标识。
+ *
+ * @param row 一览行
+ * @param translate 文案函数
+ * @returns 可直接渲染的标题
+ */
+export function rowTitle(row: BindingRow, translate: (key: string) => string): string {
+  if (row.titleKey === null) {
+    return row.actionId;
+  }
+  return translate(row.titleKey);
+}
+
+/**
+ * 把增删失败的结果渲染成一句可读提示。
+ *
+ * 上限文案在满 4 个时必达：`＋` 始终可点，录制后由这里给出拒绝原因。
+ *
+ * @param outcome 增删结果
+ * @param rows 一览行，用于把占用者换成标题
+ * @param translate 文案函数
+ * @returns 失败原因；成功时为空串
+ */
+export function describeComboIssue(
+  outcome: ComboOutcome,
+  rows: readonly BindingRow[],
+  translate: (key: string) => string,
+): string {
+  if (outcome.ok) {
+    return '';
+  }
+  if (outcome.issue === 'limit') {
+    return translate('keys.issue.limit');
+  }
+  if (outcome.issue === 'unavailable') {
+    return translate('keys.issue.unavailable');
+  }
+  if (outcome.issue === 'duplicate') {
+    return `${outcome.combo} ${translate('keys.issue.duplicate')}`;
+  }
+  const owner = rows.find((row) => row.actionId === outcome.ownerActionId);
+  const ownerLabel = owner === undefined ? (outcome.ownerActionId ?? '') : rowTitle(owner, translate);
+  return `${outcome.combo} ${translate('keys.issue.conflict')} ${ownerLabel}`;
+}
+
+/**
  * 由一览行生成编辑草稿。
  *
  * @param rows 一览行
@@ -126,7 +172,7 @@ export function addCombo(
 ): ComboOutcome {
   const target = rows.find((row) => row.actionId === actionId);
   if (target === undefined || target.stale) {
-    return { ok: false, issue: 'conflict', combo, ownerActionId: null };
+    return { ok: false, issue: 'unavailable', combo, ownerActionId: actionId };
   }
   const current = combosInDraft(draft, target);
   if (current.length >= MAX_COMBOS_PER_ACTION) {

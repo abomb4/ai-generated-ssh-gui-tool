@@ -15,6 +15,8 @@ function reset(): void {
     renamingTabKey: null,
     paletteOpen: false,
     paletteRecent: [],
+    keysDialogOpen: false,
+    keysRecording: false,
   });
   useSessionsStore.setState({ tabs: [], activeKey: null, pending: new Map() });
   useLayoutStore.setState(createDefaultLayout());
@@ -53,6 +55,19 @@ describe('invokeAction：命令面板', () => {
   it('shouldOpenPaletteWhenActionInvoked', () => {
     expect(invokeAction('app.command-palette')).toBe(true);
     expect(useUiStore.getState().paletteOpen).toBe(true);
+  });
+});
+
+describe('invokeAction：快捷键一览', () => {
+  it('shouldOpenKeysDialogWhenInvoked', () => {
+    expect(invokeAction('help.keys')).toBe(true);
+    expect(useUiStore.getState().keysDialogOpen).toBe(true);
+  });
+
+  it('shouldIgnoreWhenKeysDialogAlreadyOpen', () => {
+    useUiStore.setState({ keysDialogOpen: true });
+    expect(invokeAction('help.keys')).toBe(false);
+    expect(useUiStore.getState().keysDialogOpen).toBe(true);
   });
 });
 

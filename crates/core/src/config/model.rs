@@ -366,11 +366,12 @@ pub enum CredentialKind {
 }
 
 /// 快捷键作用域；同一作用域内的组合键才互相冲突。
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "lowercase")]
 #[ts(export)]
 pub enum BindingScope {
     /// 全局
+    #[default]
     Global,
     /// 窗口
     Window,
@@ -383,23 +384,33 @@ pub enum BindingScope {
 /// 单个动作的用户快捷键绑定。
 ///
 /// `combos` 为空表示「显式不绑定」：运行期不再回落到出厂绑定。
+/// 手工编辑时 `action_id` 与 `scope` 可省：前者缺失的条目在加载时丢弃，
+/// 后者按 `global` 补齐，缺一个字段不再让整份文件失效。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[ts(export)]
 pub struct Keybinding {
-    /// 动作标识，形如 `session.close-tab`
+    /// 动作标识，形如 `session.close-tab`；缺失时该条在加载时被丢弃
+    #[serde(default)]
     pub action_id: String,
     /// 组合键的规范形式，最多 4 个
+    #[serde(default)]
     pub combos: Vec<String>,
-    /// 动作作用域，冲突检测按它分组
+    /// 动作作用域，冲突检测按它分组；缺失按 `global` 处理
+    #[serde(default)]
     pub scope: BindingScope,
 }
 
 /// `keybindings.json` 的文件载荷。
+///
+/// 手工编辑只写动作 ID 与组合键即可：缺 `schema_version` 按 0 处理，
+/// 加载后归一为当前版本，下次写入时落盘。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[ts(export)]
 pub struct KeybindingsFile {
     /// 结构版本；缺失按 0 处理
+    #[serde(default)]
     pub schema_version: u32,
     /// 用户绑定，按动作各一条
+    #[serde(default)]
     pub bindings: Vec<Keybinding>,
 }

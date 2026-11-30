@@ -1350,15 +1350,6 @@
   font-size: var(--fs-sm);
 }
 
-.keys-message {
-  margin-bottom: var(--sp-3);
-  padding: var(--sp-2) var(--sp-3);
-  border: var(--bd-w) solid var(--err);
-  border-radius: var(--r);
-  color: var(--err);
-  font-size: var(--fs-sm);
-}
-
 .keys-list {
   display: flex;
   flex-direction: column;
@@ -1367,14 +1358,30 @@
 
 .keys-row {
   display: flex;
-  align-items: center;
-  gap: var(--sp-3);
+  flex-direction: column;
   padding: var(--sp-2);
   border-bottom: var(--bd-w) solid var(--bd);
 }
 
+.keys-main {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+}
+
 .keys-row-stale {
   opacity: 0.75;
+}
+
+.keys-row-error {
+  background: var(--bg-2);
+  box-shadow: inset 2px 0 0 var(--err);
+}
+
+.keys-row-issue {
+  margin: var(--sp-1) 0 0;
+  color: var(--err);
+  font-size: var(--fs-xs);
 }
 
 .keys-name {
@@ -1400,6 +1407,21 @@
 .keys-stale {
   flex: none;
   color: var(--err);
+  font-size: var(--fs-xs);
+}
+
+.keys-custom {
+  flex: none;
+  padding: 0 var(--sp-1);
+  border-radius: var(--r);
+  background: var(--ac-soft);
+  color: var(--ac);
+  font-size: var(--fs-xs);
+}
+
+.keys-limit {
+  flex: none;
+  color: var(--fg-3);
   font-size: var(--fs-xs);
 }
 

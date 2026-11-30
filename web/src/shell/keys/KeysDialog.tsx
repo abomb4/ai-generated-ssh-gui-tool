@@ -3,6 +3,7 @@
 //
 // 行数据由注册表与用户绑定合并得到；编辑先落在本地草稿，保存时逐条走 `key_save`。
 // 录制期间全局按键路由暂停，否则按下的组合会先去执行动作而不是被记录。
+// 草稿只在打开时播种，保存失败后仍保留未提交项，避免已修好的改动被冲掉。
 
 import { useEffect, useMemo, useState } from 'react';
 import type { JSX } from 'react';
@@ -23,34 +24,22 @@ import {
   buildBindingRows,
   changedBindings,
   combosInDraft,
+  describeComboIssue,
   draftFromRows,
   removeCombo,
+  rowTitle,
 } from './model';
-import type { BindingRow, ComboOutcome, CombosDraft } from './model';
+import type { CombosDraft } from './model';
 
-/** 增删失败时给用户看的说明。 */
-function describeIssue(outcome: ComboOutcome, rows: readonly BindingRow[]): string {
-  if (outcome.ok) {
-    return '';
-  }
-  const combo = formatCombo(outcome.combo);
-  if (outcome.issue === 'limit') {
-    return t('keys.issue.limit');
-  }
-  if (outcome.issue === 'duplicate') {
-    return `${combo} ${t('keys.issue.duplicate')}`;
-  }
-  const owner = rows.find((row) => row.actionId === outcome.ownerActionId);
-  const ownerLabel = owner === undefined ? (outcome.ownerActionId ?? '') : t(owner.titleKey ?? owner.actionId);
-  return `${combo} ${t('keys.issue.conflict')} ${ownerLabel}`;
+/** 行内提示：哪一行、什么原因。 */
+interface RowIssue {
+  readonly actionId: string;
+  readonly message: string;
 }
 
-/** 一行动作的标题：注册表动作取文案键，失效项直接显示动作标识。 */
-function rowTitle(row: BindingRow): string {
-  if (row.titleKey === null) {
-    return row.actionId;
-  }
-  return t(row.titleKey);
+/** 把「已保存 / 未保存」计数填进文案模板。 */
+function withSaveCounts(template: string, saved: number, failed: number): string {
+  return template.replace('{saved}', String(saved)).replace('{failed}', String(failed));
 }
 
 export function KeysDialog(): JSX.Element | null {
@@ -69,16 +58,23 @@ export function KeysDialog(): JSX.Element | null {
   );
   const [draft, setDraft] = useState<CombosDraft>(() => new Map());
   const [recording, setRecording] = useState<string | null>(null);
-  const [message, setMessage] = useState('');
+  const [issue, setIssue] = useState<RowIssue | null>(null);
   const [busy, setBusy] = useState(false);
 
-  // 绑定从后端回来后重置草稿；编辑期间 `rows` 不变，不会冲掉未保存的改动
+  // 只在打开时播种草稿：保存失败重拉绑定不会冲掉未提交的改动
   useEffect(() => {
     if (!open) {
       return;
     }
-    setDraft(draftFromRows(rows));
-  }, [open, rows]);
+    const current = buildBindingRows(
+      ACTION_DESCRIPTORS,
+      platform,
+      useKeymapStore.getState().bindings,
+    );
+    setDraft(draftFromRows(current));
+    setRecording(null);
+    setIssue(null);
+  }, [open, platform]);
 
   // 录制态：捕获阶段吃掉按键，交给归一函数；Esc 取消，无法归一继续等待
   useEffect(() => {
@@ -99,13 +95,13 @@ export function KeysDialog(): JSX.Element | null {
       }
       const outcome = addCombo(rows, draft, recording, combo);
       if (!outcome.ok) {
-        setMessage(describeIssue(outcome, rows));
+        setIssue({ actionId: recording, message: describeComboIssue(outcome, rows, t) });
         return;
       }
       const next = new Map(draft);
       next.set(recording, outcome.combos);
       setDraft(next);
-      setMessage('');
+      setIssue(null);
       setRecording(null);
     };
     window.addEventListener('keydown', handleKeyDown, true);
@@ -120,6 +116,17 @@ export function KeysDialog(): JSX.Element | null {
   if (!open) {
     return null;
   }
+
+  /** 用后端最新绑定重建草稿；失效项删除后调用。 */
+  const reseedDraft = (): void => {
+    const current = buildBindingRows(
+      ACTION_DESCRIPTORS,
+      platform,
+      useKeymapStore.getState().bindings,
+    );
+    setDraft(draftFromRows(current));
+    setIssue(null);
+  };
 
   const handleSave = (): void => {
     if (changes.length === 0) {
@@ -141,17 +148,26 @@ export function KeysDialog(): JSX.Element | null {
         }
       }
       setBusy(true);
-      try {
-        for (const change of changes) {
+      let saved = 0;
+      let failure: unknown = null;
+      for (const change of changes) {
+        try {
           await save(change.action_id, change.combos, change.scope);
+          saved += 1;
+        } catch (cause: unknown) {
+          failure = cause;
+          break;
         }
+      }
+      setBusy(false);
+      if (failure === null) {
         pushToast(t('toast.saved'));
         closeDialog();
-      } catch (cause: unknown) {
-        pushToast(describeError(cause, t));
-      } finally {
-        setBusy(false);
+        return;
       }
+      const failed = changes.length - saved;
+      const partial = withSaveCounts(t('keys.savePartial'), saved, failed);
+      pushToast(`${partial} ${describeError(failure, t)}`);
     })();
   };
 
@@ -184,6 +200,7 @@ export function KeysDialog(): JSX.Element | null {
       setBusy(true);
       try {
         await reset([actionId]);
+        reseedDraft();
       } catch (cause: unknown) {
         pushToast(describeError(cause, t));
       } finally {
@@ -222,70 +239,88 @@ export function KeysDialog(): JSX.Element | null {
       }
     >
       <p className="keys-hint">{t('keys.hint')}</p>
-      {message === '' ? null : <div className="keys-message">{message}</div>}
       <div className="keys-list" role="list" aria-label={t('keys.list')}>
         {rows.map((row) => {
           const combos = combosInDraft(draft, row);
+          const rowClasses = ['keys-row'];
+          if (row.stale) {
+            rowClasses.push('keys-row-stale');
+          }
+          if (issue !== null && issue.actionId === row.actionId) {
+            rowClasses.push('keys-row-error');
+          }
           return (
-            <div
-              className={row.stale ? 'keys-row keys-row-stale' : 'keys-row'}
-              role="listitem"
-              key={row.actionId}
-            >
-              <div className="keys-name">
-                <span className="keys-title">{rowTitle(row)}</span>
-                <span className="keys-scope">{t(`keys.scope.${row.scope}`)}</span>
-                {row.stale ? <span className="keys-stale">{t('keys.stale')}</span> : null}
+            <div className={rowClasses.join(' ')} role="listitem" key={row.actionId}>
+              <div className="keys-main">
+                <div className="keys-name">
+                  <span className="keys-title">{rowTitle(row, t)}</span>
+                  <span className="keys-scope">{t(`keys.scope.${row.scope}`)}</span>
+                  {row.overridden && !row.stale ? (
+                    <span className="keys-custom">{t('keys.custom')}</span>
+                  ) : null}
+                  {row.stale ? <span className="keys-stale">{t('keys.stale')}</span> : null}
+                </div>
+                <div className="keys-combos">
+                  {combos.map((combo) => (
+                    <span className="keys-chip" key={combo}>
+                      {formatCombo(combo)}
+                      {row.stale ? null : (
+                        <button
+                          type="button"
+                          className="keys-chip-remove"
+                          aria-label={`${t('keys.remove')} ${formatCombo(combo)}`}
+                          disabled={busy}
+                          onClick={() => {
+                            setDraft(removeCombo(draft, row.actionId, combo));
+                            setIssue(null);
+                          }}
+                        >
+                          ×
+                        </button>
+                      )}
+                    </span>
+                  ))}
+                  {row.stale ? null : (
+                    <span className="keys-limit">
+                      {combos.length}/{MAX_COMBOS_PER_ACTION}
+                    </span>
+                  )}
+                  {recording === row.actionId ? (
+                    <span className="keys-recording">{t('keys.recording')}</span>
+                  ) : null}
+                  {row.stale ? (
+                    <button
+                      type="button"
+                      className="btn btn-ghost keys-stale-delete"
+                      disabled={busy}
+                      onClick={() => {
+                        handleDeleteStale(row.actionId);
+                      }}
+                    >
+                      {t('keys.staleDelete')}
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      className="keys-add"
+                      aria-label={t('keys.add')}
+                      title={t('keys.add')}
+                      disabled={busy}
+                      onClick={() => {
+                        setIssue(null);
+                        setRecording(row.actionId);
+                      }}
+                    >
+                      ＋
+                    </button>
+                  )}
+                </div>
               </div>
-              <div className="keys-combos">
-                {combos.map((combo) => (
-                  <span className="keys-chip" key={combo}>
-                    {formatCombo(combo)}
-                    {row.stale ? null : (
-                      <button
-                        type="button"
-                        className="keys-chip-remove"
-                        aria-label={`${t('keys.remove')} ${formatCombo(combo)}`}
-                        disabled={busy}
-                        onClick={() => {
-                          setDraft(removeCombo(draft, row.actionId, combo));
-                        }}
-                      >
-                        ×
-                      </button>
-                    )}
-                  </span>
-                ))}
-                {recording === row.actionId ? (
-                  <span className="keys-recording">{t('keys.recording')}</span>
-                ) : null}
-                {row.stale ? (
-                  <button
-                    type="button"
-                    className="btn btn-ghost keys-stale-delete"
-                    disabled={busy}
-                    onClick={() => {
-                      handleDeleteStale(row.actionId);
-                    }}
-                  >
-                    {t('keys.staleDelete')}
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    className="keys-add"
-                    aria-label={t('keys.add')}
-                    title={t('keys.add')}
-                    disabled={busy || combos.length >= MAX_COMBOS_PER_ACTION}
-                    onClick={() => {
-                      setMessage('');
-                      setRecording(row.actionId);
-                    }}
-                  >
-                    ＋
-                  </button>
-                )}
-              </div>
+              {issue !== null && issue.actionId === row.actionId ? (
+                <p className="keys-row-issue" role="alert">
+                  {issue.message}
+                </p>
+              ) : null}
             </div>
           );
         })}

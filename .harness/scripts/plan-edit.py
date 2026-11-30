@@ -26,6 +26,7 @@ Ref: TASK-0019（实现计划文档的结构化编辑脚本）
     python .harness/scripts/plan-edit.py leftover-add --item "..." --source "..." \
         --current "..." --owner "PU-014"
     python .harness/scripts/plan-edit.py leftover-close --item "..." --status 已关闭
+    python .harness/scripts/plan-edit.py leftover-remove --item "..." --status 已关闭
     python .harness/scripts/plan-edit.py next-id
 
 通用参数（写在子命令之后）：--plan <路径>、--date YYYY-MM-DD、--by <角色>、--dry-run。
@@ -879,6 +880,25 @@ def cmd_leftover_close(plan, args):
     plan.summary('leftover-close')
 
 
+def cmd_leftover_remove(plan, args):
+    item = require(args.item, 'item')
+    status = require(args.status, 'status')
+    table = plan.table(SECTION_LEFTOVER)
+    matches = [(index, cells) for index, cells in table.rows if cells and cells[0] == item]
+    if not matches:
+        raise PlanError(f'遗留台账找不到「{item}」')
+    selected = [(index, cells) for index, cells in matches if cells[4] == status]
+    if not selected:
+        states = '、'.join(cells[4] for _, cells in matches)
+        raise PlanError(f'「{item}」的状态为 {states}，与 {status} 不符')
+    if len(selected) > 1:
+        raise PlanError(f'「{item}」在 {status} 下有 {len(selected)} 条，无法判定删除哪一条')
+    plan.delete_row(selected[0][0])
+    plan.log(f'删除遗留「{item}」（{status}）')
+    plan.finish_write()
+    plan.summary('leftover-remove')
+
+
 def cmd_next_id(plan):
     print(f'{next_task_id()}\n{next_pu_id(plan)}')
 
@@ -941,6 +961,11 @@ def build_parser():
     leftover_close.add_argument('--status', required=True)
     leftover_close.add_argument('--current', default='')
 
+    leftover_remove = sub.add_parser('leftover-remove', parents=[common],
+                                     help='删除误登记的遗留（同名多条时用状态消歧）')
+    leftover_remove.add_argument('--item', required=True)
+    leftover_remove.add_argument('--status', required=True)
+
     return parser
 
 
@@ -970,6 +995,7 @@ def main(argv=None):
         'add-unit': lambda: cmd_add_unit(plan, args),
         'leftover-add': lambda: cmd_leftover_add(plan, args),
         'leftover-close': lambda: cmd_leftover_close(plan, args),
+        'leftover-remove': lambda: cmd_leftover_remove(plan, args),
     }
     try:
         return commands[args.command]() or 0

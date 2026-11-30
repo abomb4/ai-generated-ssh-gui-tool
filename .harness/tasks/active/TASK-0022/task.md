@@ -8,7 +8,7 @@ owner: code-generator-js-ts
 stakeholder: OWNER
 priority: P0
 created: 2026-11-27
-updated: 2026-11-27
+updated: 2026-11-30
 related_tasks: ["TASK-0001", "TASK-0020"]
 ---
 
@@ -61,13 +61,15 @@ related_tasks: ["TASK-0001", "TASK-0020"]
 | S3 | `web/src/stores/keymap.ts`、`web/src/shell/keys/model.ts`、`KeysDialog.tsx` | done |
 | S3 | `web/src/actions/bindings.ts`、`key.ts`、`menu.ts`、`context.ts`、`invoke.ts` | done |
 | S3 | `web/src/ipc/gateway.ts`、`parse.ts`、`web/src/shell/Shell.tsx`、文案与样式 | done |
-| S4 | `review.md`（RV-0009） | done |
+| S4 | `review.md`（RV-0009） | done（0.1，退回 S3） |
 
 ## 6 阶段状态
 
 | 阶段 | 状态 | 门禁 | 确认人 / 日期 |
 | --- | --- | --- | --- |
-| S3 实现 | done | G4 待确认 |  |
+| S3 实现 | done | G4 待复评 |  |
+| S4 评审 | done（退回 S3） | G4 未通过 | 2026-11-30 / 0.1 |
+| S4 复评 | 待开始 | G4 待确认 |  |
 
 ## 7 任务分解
 
@@ -79,6 +81,7 @@ related_tasks: ["TASK-0001", "TASK-0020"]
 | TASK-0022/S3-03 | S3 | 前端绑定切片、合并与冲突纯函数、路由覆盖规则、菜单提示与用例 | S3-02 | done | `web/src/stores/keymap.ts`、`web/src/shell/keys/model.ts`、`web/src/actions/**` | 2026-11-27 完成，14 条模型用例 |
 | TASK-0022/S3-04 | S3 | 快捷键一览对话框、`help.keys` 接线、文案与样式 | S3-03 | done | `web/src/shell/keys/KeysDialog.tsx`、`locales/zh-CN.json`、`styles/shell.css` | 2026-11-27 完成，help.keys 已接线（未接线降至 42 条） |
 | TASK-0022/S3-05 | S3 | 全量静态检查与用例、遗留台账回写、生成 S4 评审提示词 | S3-04 | done | 实现计划台账、`handoff-context.md` | 2026-11-27 完成，tsc/eslint/clippy 0 error，前端 298 条、宿主 39 条、核心 187 条用例通过 |
+| TASK-0022/S3-06 | S3 | 按 `RV-0009` 整改：上限提示可达、缺字段不整份回退，并处理 `R-003` ~ `R-009` | S3-05 | done | 同上源码与用例 | 2026-11-30 完成，核心 keymap 15 条、前端 304 条，核心全量 190 条 |
 
 ## 8 阻塞项
 
@@ -94,6 +97,7 @@ related_tasks: ["TASK-0001", "TASK-0020"]
 | --- | --- | --- |
 | 2026-11-27 | 初始建任务（基于模板 v1.1）：承接 PU-015 | task-coordinator |
 | 2026-11-27 | 编码与自查完成，提交 S4 评审；台账登记契约口径差异与编辑器归属两项 | code-generator-js-ts |
+| 2026-11-30 | S4 评审 `RV-0009` 退回（blocking 2）；按评审意见整改并提交复评 | code-generator-js-ts |
 
 ## 10 模板变更记录
 

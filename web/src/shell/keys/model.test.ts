@@ -3,12 +3,14 @@ import { describe, expect, it } from 'vitest';
 
 import { ACTION_DESCRIPTORS } from '../../actions/registry';
 import type { ActionDescriptor } from '../../actions/registry';
+import { t } from '../../locales';
 import type { Keybinding } from '../../types/generated/Keybinding';
 import {
   addCombo,
   bareCtrlCombos,
   buildBindingRows,
   changedBindings,
+  describeComboIssue,
   draftFromRows,
   isBareCtrlCombo,
   removeCombo,
@@ -163,6 +165,49 @@ describe('addCombo', () => {
     ]);
     const outcome = addCombo(rows, draftFromRows(rows), 'session.removed', 'Ctrl+Alt+8');
     expect(outcome.ok).toBe(false);
+    if (outcome.ok) {
+      return;
+    }
+    expect(outcome.issue).toBe('unavailable');
+    expect(describeComboIssue(outcome, rows, t)).toBe(t('keys.issue.unavailable'));
+  });
+});
+
+describe('describeComboIssue', () => {
+  it('shouldExplainLimitWhenActionAlreadyHasFourCombos', () => {
+    const rows = buildBindingRows(DESCRIPTORS, 'windows', [
+      binding(
+        'session.new-tab',
+        ['Ctrl+Shift+T', 'Ctrl+Shift+Y', 'Ctrl+Shift+U', 'Ctrl+Shift+I'],
+        'global',
+      ),
+    ]);
+    const outcome = addCombo(rows, draftFromRows(rows), 'session.new-tab', 'Ctrl+Shift+O');
+    expect(outcome.ok).toBe(false);
+    if (outcome.ok) {
+      return;
+    }
+    const message = describeComboIssue(outcome, rows, t);
+    expect(message).toBe(t('keys.issue.limit'));
+    expect(message).toContain('4');
+  });
+
+  it('shouldNameOwnerWhenConflictHappens', () => {
+    const rows = buildBindingRows(DESCRIPTORS, 'windows', []);
+    const outcome = addCombo(rows, draftFromRows(rows), 'session.close-tab', 'Ctrl+Shift+X');
+    expect(outcome.ok).toBe(false);
+    if (outcome.ok) {
+      return;
+    }
+    const message = describeComboIssue(outcome, rows, t);
+    expect(message).toContain('Ctrl+Shift+X');
+    expect(message).toContain(t('action.split.close'));
+  });
+
+  it('shouldReturnEmptyWhenAddSucceeds', () => {
+    const rows = buildBindingRows(DESCRIPTORS, 'windows', []);
+    const outcome = addCombo(rows, draftFromRows(rows), 'session.new-tab', 'Ctrl+Shift+N');
+    expect(describeComboIssue(outcome, rows, t)).toBe('');
   });
 });
 

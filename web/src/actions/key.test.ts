@@ -125,6 +125,64 @@ describe('normalizeCombo', () => {
     expect(normalizeCombo('Shift+F6')).toBe('Shift+F6');
   });
 
+  it('shouldAcceptEveryDocumentedPrimaryKey', () => {
+    const named = [
+      'Up',
+      'Down',
+      'Left',
+      'Right',
+      'Home',
+      'End',
+      'PageUp',
+      'PageDown',
+      'Insert',
+      'Delete',
+      'Tab',
+      'Enter',
+      'Space',
+      'Escape',
+      'Backspace',
+    ];
+    for (const name of named) {
+      expect(normalizeCombo(`Ctrl+${name}`)).toBe(`Ctrl+${name}`);
+    }
+    const symbols: readonly (readonly [string, string])[] = [
+      ['Comma', 'Comma'],
+      ['Period', 'Period'],
+      ['Slash', 'Slash'],
+      ['Backslash', 'Backslash'],
+      ['Minus', 'Minus'],
+      ['Equal', 'Equal'],
+      ['Semicolon', 'Semicolon'],
+      ['Quote', 'Quote'],
+      ['BracketLeft', 'BracketLeft'],
+      ['BracketRight', 'BracketRight'],
+      ['Backquote', 'Backquote'],
+    ];
+    for (const [name, canonical] of symbols) {
+      expect(normalizeCombo(`Ctrl+${name}`)).toBe(`Ctrl+${canonical}`);
+    }
+    const literals: readonly (readonly [string, string])[] = [
+      [',', 'Comma'],
+      ['.', 'Period'],
+      ['/', 'Slash'],
+      ['\\', 'Backslash'],
+      ['-', 'Minus'],
+      ['=', 'Equal'],
+      [';', 'Semicolon'],
+      ["'", 'Quote'],
+      ['[', 'BracketLeft'],
+      [']', 'BracketRight'],
+      ['`', 'Backquote'],
+    ];
+    for (const [literal, canonical] of literals) {
+      expect(normalizeCombo(`Ctrl+${literal}`)).toBe(`Ctrl+${canonical}`);
+    }
+    for (let index = 1; index <= 24; index += 1) {
+      expect(normalizeCombo(`F${index}`)).toBe(`F${index}`);
+    }
+  });
+
   it('shouldRejectBareLetterModifierOnlyAndUnknownKey', () => {
     expect(normalizeCombo('W')).toBeNull();
     expect(normalizeCombo('Ctrl')).toBeNull();

@@ -241,9 +241,12 @@
   "keys.scope.window": "窗口",
   "keys.scope.terminal": "终端聚焦",
   "keys.scope.panel": "面板聚焦",
+  "keys.custom": "已自定义",
   "keys.issue.limit": "每个动作最多绑定 4 个组合键",
   "keys.issue.duplicate": "该动作已绑定此组合",
   "keys.issue.conflict": "已被其它动作占用：",
+  "keys.issue.unavailable": "该动作已不存在，请先删除这条绑定",
+  "keys.savePartial": "部分保存失败：已保存 {saved} 项，{failed} 项仍在草稿中，修正后可再次保存。",
   "keys.confirm.bareCtrl.title": "覆盖终端语义",
   "keys.confirm.bareCtrl.message": "该组合在远端 shell 中通常有既有含义（例如 Ctrl+W 删词），绑定后应用优先接收，远端将收不到该按键。确认绑定：",
 

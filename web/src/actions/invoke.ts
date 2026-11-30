@@ -213,7 +213,7 @@ const HANDLERS: ReadonlyMap<string, ActionHandler> = new Map<string, ActionHandl
   [
     'help.keys',
     () => {
-      if (hasOpenDialog()) {
+      if (useUiStore.getState().keysDialogOpen || hasOpenDialog()) {
         return false;
       }
       useUiStore.getState().openKeysDialog();

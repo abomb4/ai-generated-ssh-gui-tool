@@ -3,6 +3,9 @@ import type { Keybinding } from "./Keybinding";
 
 /**
  * `keybindings.json` 的文件载荷。
+ *
+ * 手工编辑只写动作 ID 与组合键即可：缺 `schema_version` 按 0 处理，
+ * 加载后归一为当前版本，下次写入时落盘。
  */
 export type KeybindingsFile = { 
 /**
