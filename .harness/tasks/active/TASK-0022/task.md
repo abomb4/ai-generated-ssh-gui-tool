@@ -61,7 +61,7 @@ related_tasks: ["TASK-0001", "TASK-0020"]
 | S3 | `web/src/stores/keymap.ts`、`web/src/shell/keys/model.ts`、`KeysDialog.tsx` | done |
 | S3 | `web/src/actions/bindings.ts`、`key.ts`、`menu.ts`、`context.ts`、`invoke.ts` | done |
 | S3 | `web/src/ipc/gateway.ts`、`parse.ts`、`web/src/shell/Shell.tsx`、文案与样式 | done |
-| S4 | `review.md` | 未创建 |
+| S4 | `review.md`（RV-0009） | done |
 
 ## 6 阶段状态
 

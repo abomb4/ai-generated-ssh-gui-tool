@@ -14,6 +14,7 @@ created: 2026-11-27
 
 ## 2 日志
 
+- [2026-11-30 09:20] [S4] [code-reviewer] 动作：新会话评审 PU-015（只读需求、设计与代码，不读实现日志）；结果：`review.md`（RV-0009）blocking 2（R-001 满 4 个时上限提示不可达、R-002 `keybindings.json` 缺 `schema_version`/`scope` 整份回退）、minor 8，结论退回 S3；5 条已登记偏离判定为 1 有条件接受、2 接受、3 接受、4 有条件接受、5 有条件接受（真机回执前不得关单）；静态检查复核为 fmt/clippy 0 告警、tsc/eslint 0 error、核心 12 条与前端 40 条用例通过；下一步：S3 关闭 R-001、R-002 并各补一条用例后新会话复评
 - [2026-11-27 18:05] [S3] [code-generator-js-ts] 动作：全量自查与台账回写；结果：cargo fmt 已统一、clippy 0 warning、核心 187 条与宿主 39 条用例通过，tsc/eslint 0 error、前端 298 条用例通过、首屏 100.3KB gzip；台账收口 RV-0007 四条并登记 42 条未接线与两项新缺口；下一步：新会话做 S4 评审
 - [2026-11-27 18:02] [S3] [code-generator-js-ts] 动作：前端绑定切片、合并与冲突纯函数、快捷键一览对话框、`help.keys` 接线与提示改读生效表；结果：14 条模型用例与 1 条路由覆盖用例通过，未接线动作降至 42 条；下一步：全量自查
 - [2026-11-27 17:58] [S3] [code-generator-js-ts] 动作：宿主 `key_list`、`key_save`、`key_reset` 与 `HostState` 接线，启动时加载 `keybindings.json`；结果：`cargo check` 通过，命令已注册；下一步：前端接入
