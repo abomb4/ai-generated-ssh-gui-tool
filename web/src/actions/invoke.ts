@@ -1,6 +1,7 @@
 // 动作执行分发：菜单栏与右键菜单点选后，按动作标识执行。
 // Ref: TASK-0018 / FR-034、FR-038、DD-0001 4.3.4
 // Ref: TASK-0021 / FR-028、FR-029（命令面板打开；对话框打开期间不抢占焦点）
+// Ref: TASK-0023 / FR-035（三面板显隐与视图切换）
 //
 // 一个动作只有一处实现；入口（菜单、右键、后续的命令面板与快捷键）只给动作标识。
 // 目前落地的能力限于标签、分屏、终端与连接库的既有命令，其余动作在渲染层置灰，
@@ -15,6 +16,8 @@ import { findGroup, nodeAt, pathTo } from '../shell/layout/tree';
 import type { SplitSide } from '../stores/layout';
 import { useConnectionsStore } from '../stores/connections';
 import { useLayoutStore } from '../stores/layout';
+import { usePanelStore } from '../stores/panels';
+import type { PanelId, ViewId } from '../stores/panels';
 import { useSessionsStore } from '../stores/sessions';
 import { useToastStore } from '../stores/toasts';
 import { useUiStore } from '../stores/ui';
@@ -169,6 +172,18 @@ function requestDeleteConnection(connectionId: string): boolean {
       useToastStore.getState().push(describeError(cause, t));
     },
   );
+  return true;
+}
+
+/** 显示并激活一个面板视图；面板隐藏时一并显示。 */
+function showPanelView(view: ViewId): boolean {
+  usePanelStore.getState().showView(view);
+  return true;
+}
+
+/** 显示或隐藏一块面板；无视图的面板保持隐藏。 */
+function togglePanel(panel: PanelId): boolean {
+  usePanelStore.getState().togglePanel(panel);
   return true;
 }
 
@@ -417,6 +432,16 @@ const HANDLERS: ReadonlyMap<string, ActionHandler> = new Map<string, ActionHandl
       return requestDeleteGroup(context.groupId);
     },
   ],
+
+  ['view.layout-left', () => togglePanel('left')],
+  ['view.layout-bottom', () => togglePanel('bottom')],
+  ['view.layout-right', () => togglePanel('right')],
+  ['view.show-connections', () => showPanelView('connections')],
+  ['view.show-sessions', () => showPanelView('sessions')],
+  ['view.show-files', () => showPanelView('files')],
+  ['view.show-sendlog', () => showPanelView('sendlog')],
+  ['view.show-transfers', () => showPanelView('transfers')],
+  ['view.show-notices', () => showPanelView('notices')],
 ]);
 
 /**

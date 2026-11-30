@@ -1,9 +1,11 @@
 // Ref: TASK-0018 / FR-034、FR-038「四类入口同源，点选按动作标识分发」
+// Ref: TASK-0023 / FR-035（面板显隐与视图切换）
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { collectGroups, findGroup } from '../shell/layout/tree';
 import { registerTerminalController } from '../shell/terminal/controllers';
 import { createDefaultLayout, useLayoutStore } from '../stores/layout';
+import { createDefaultPanels, DEFAULT_HOMES, usePanelStore } from '../stores/panels';
 import { useSessionsStore } from '../stores/sessions';
 import { useUiStore } from '../stores/ui';
 import { isActionWired, invokeAction } from './invoke';
@@ -20,6 +22,7 @@ function reset(): void {
   });
   useSessionsStore.setState({ tabs: [], activeKey: null, pending: new Map() });
   useLayoutStore.setState(createDefaultLayout());
+  usePanelStore.setState({ ...createDefaultPanels(), homes: DEFAULT_HOMES });
 }
 
 function root() {
@@ -48,6 +51,27 @@ describe('isActionWired', () => {
 
   it('shouldReportUnwiredAction', () => {
     expect(isActionWired('help.about')).toBe(false);
+  });
+});
+
+describe('invokeAction：面板与视图', () => {
+  it('shouldTogglePanelVisibilityWhenLayoutActionInvoked', () => {
+    expect(invokeAction('view.layout-right')).toBe(true);
+    expect(usePanelStore.getState().right.visible).toBe(true);
+    expect(invokeAction('view.layout-right')).toBe(true);
+    expect(usePanelStore.getState().right.visible).toBe(false);
+  });
+
+  it('shouldShowHiddenPanelWhenViewActionInvoked', () => {
+    expect(invokeAction('view.show-transfers')).toBe(true);
+    const panels = usePanelStore.getState();
+    expect(panels.right.visible).toBe(true);
+    expect(panels.right.active).toBe('transfers');
+  });
+
+  it('shouldReportViewActionsAsWired', () => {
+    expect(isActionWired('view.show-files')).toBe(true);
+    expect(isActionWired('view.layout-left')).toBe(true);
   });
 });
 

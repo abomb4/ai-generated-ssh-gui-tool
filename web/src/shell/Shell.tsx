@@ -1,7 +1,8 @@
-// 应用外壳：菜单栏、左侧面板与窗格区、状态栏；全局按键路由在此安装。
+// 应用外壳：菜单栏、三面板工作台、状态栏；全局按键路由在此安装。
 // Ref: TASK-0004 / DD-0001 4.3.1「应用外壳与状态切片」、TASK-0005 连接清单、TASK-0006 会话窗格
 // Ref: TASK-0020 / FR-033、DD-0001 4.3.4「按键解析顺序」
 // Ref: TASK-0022 / FR-032、DD-0001 4.1.5「默认绑定合并」
+// Ref: TASK-0023 / FR-035、DD-0001 4.3.5「面板、视图与工具栏」
 
 import { useEffect, useLayoutEffect, useMemo } from 'react';
 import type { JSX } from 'react';
@@ -18,11 +19,11 @@ import { initSessionEvents } from '../stores/sessions';
 import { useToastStore } from '../stores/toasts';
 import { useUiStore } from '../stores/ui';
 import type { AppInfo } from '../types/generated/AppInfo';
-import { ConnectionsPanel } from './connections/ConnectionsPanel';
+import { ConnectionsDialogs } from './connections/ConnectionsDialogs';
 import { KeysDialog } from './keys/KeysDialog';
-import { LayoutView } from './layout/LayoutView';
 import { ContextMenu } from './menu/ContextMenu';
 import { MenuBar } from './MenuBar';
+import { PanelHost } from './panels/PanelHost';
 import { Palette } from './palette/Palette';
 import { StatusBar } from './StatusBar';
 import { initSessionPrompts } from './terminal/prompts';
@@ -108,11 +109,11 @@ export function Shell({ info }: ShellProps): JSX.Element {
     <div className="shell">
       <MenuBar />
       <div className="shell-body">
-        <ConnectionsPanel />
-        <LayoutView />
+        <PanelHost />
       </div>
       <StatusBar info={info} />
       <ContextMenu />
+      <ConnectionsDialogs />
       <Palette />
       <KeysDialog />
       <WindowCloseGuard />

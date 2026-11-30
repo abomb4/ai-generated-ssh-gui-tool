@@ -1,7 +1,15 @@
 // Ref: TASK-0020 / FR-033、DD-0001 4.3.4、TP-033
+// Ref: TASK-0023 / FR-035、DD-0001 4.3.5「焦点归属」（RV-0007 R-001）
 import { describe, expect, it } from 'vitest';
 
-import { comboFromEvent, currentPlatform, normalizeCombo, resolveKey, setHostPlatform } from './key';
+import {
+  comboFromEvent,
+  currentPlatform,
+  focusAreaFromProbe,
+  normalizeCombo,
+  resolveKey,
+  setHostPlatform,
+} from './key';
 import type { KeyBindingDeps, KeyContext, KeyEventLike } from './key';
 import type { ActionDescriptor } from './registry';
 
@@ -359,6 +367,59 @@ describe('resolveKey', () => {
       actionId: 'win.close-window',
       source: 'factory',
       combo: 'Alt+F4',
+    });
+  });
+});
+
+describe('焦点区域归类', () => {
+  it('shouldPreferDialogOverEverything', () => {
+    expect(
+      focusAreaFromProbe({ dialogOpen: true, inPane: true, inPanel: true, inToolbar: true }),
+    ).toBe('dialog');
+  });
+
+  it('shouldPreferPaneOverPanelAndToolbar', () => {
+    expect(
+      focusAreaFromProbe({ dialogOpen: false, inPane: true, inPanel: true, inToolbar: true }),
+    ).toBe('pane');
+  });
+
+  it('shouldClassifyPanelToolbarAndNone', () => {
+    expect(
+      focusAreaFromProbe({ dialogOpen: false, inPane: false, inPanel: true, inToolbar: false }),
+    ).toBe('panel');
+    expect(
+      focusAreaFromProbe({ dialogOpen: false, inPane: false, inPanel: false, inToolbar: true }),
+    ).toBe('toolbar');
+    expect(
+      focusAreaFromProbe({ dialogOpen: false, inPane: false, inPanel: false, inToolbar: false }),
+    ).toBe('none');
+  });
+});
+
+describe('焦点不在已标记区域', () => {
+  it('shouldKeepWindowShortcutWhenFocusIsNone', () => {
+    const event = keyEvent({ ctrlKey: true, shiftKey: true });
+    expect(resolveKey(event, context({ focus: 'none' }))).toEqual({
+      kind: 'action',
+      actionId: 'session.close-tab',
+      source: 'factory',
+      combo: 'Ctrl+Shift+W',
+    });
+  });
+
+  it('shouldNotRunPanelScopeWhenFocusIsNone', () => {
+    const event = keyEvent({ code: 'F5', key: 'F5' });
+    expect(resolveKey(event, context({ focus: 'none' }))).toEqual({ kind: 'default' });
+  });
+
+  it('shouldAllowWindowScopeWhenToolbarFocused', () => {
+    const event = keyEvent({ ctrlKey: true, shiftKey: true });
+    expect(resolveKey(event, context({ focus: 'toolbar' }))).toEqual({
+      kind: 'action',
+      actionId: 'session.close-tab',
+      source: 'factory',
+      combo: 'Ctrl+Shift+W',
     });
   });
 });

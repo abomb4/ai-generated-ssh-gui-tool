@@ -1,7 +1,9 @@
 // 连接清单视图：分组树、搜索、右键菜单与新建入口。
 // Ref: TASK-0005 / DD-0001 4.3.5「连接清单」、5.1 API-007/API-050 至 API-053；TASK-0018 / FR-038
+// Ref: TASK-0023 / FR-035（作为面板内视图，容器与页签由 `shell/panels/Panel.tsx` 提供）
 //
-// 单击选中、双击打开会话；右键菜单由动作注册表生成，编辑器与对话框目标放在 `ui` 切片。
+// 单击选中、双击打开会话；右键菜单由动作注册表生成，编辑器与对话框目标放在 `ui` 切片，
+// 由壳层的 `ConnectionsDialogs` 统一渲染，切换页签或隐藏面板不会把对话框埋在隐藏节点里。
 
 import { useEffect, useMemo, useState } from 'react';
 import type { JSX, MouseEvent } from 'react';
@@ -12,16 +14,12 @@ import {
   buildGroupContextModel,
   contextMenuEntries,
 } from '../../actions/context';
-import { groupCreate, groupRename } from '../../ipc/gateway';
 import { t } from '../../locales';
 import { useConnectionsStore } from '../../stores/connections';
 import { useLayoutStore } from '../../stores/layout';
 import { useMenuStore } from '../menu/menu';
-import { useToastStore } from '../../stores/toasts';
 import type { ConnectionView } from '../../types/generated/ConnectionView';
 import { useUiStore } from '../../stores/ui';
-import { ConnectionEditor } from './ConnectionEditor';
-import { GroupNameDialog } from './GroupNameDialog';
 import { buildConnectionTree } from './tree';
 import type { GroupNode } from './tree';
 
@@ -40,16 +38,11 @@ export function ConnectionsPanel(): JSX.Element {
   const load = useConnectionsStore((state) => state.load);
   const refresh = useConnectionsStore((state) => state.refresh);
   const search = useConnectionsStore((state) => state.search);
-  const pushToast = useToastStore((state) => state.push);
 
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set());
   const [selected, setSelected] = useState<string | null>(null);
-  const editor = useUiStore((state) => state.connectionEditor);
-  const groupDialog = useUiStore((state) => state.groupDialog);
   const openEditor = useUiStore((state) => state.openConnectionEditor);
-  const closeEditor = useUiStore((state) => state.closeConnectionEditor);
   const openGroupDialog = useUiStore((state) => state.openGroupDialog);
-  const closeGroupDialog = useUiStore((state) => state.closeGroupDialog);
   const openContextMenu = useMenuStore((state) => state.openMenu);
 
   const searching = query.trim() !== '';
@@ -77,25 +70,6 @@ export function ConnectionsPanel(): JSX.Element {
       }
       return next;
     });
-  };
-
-  const afterMutation = async (message: string): Promise<void> => {
-    await refresh();
-    pushToast(message);
-  };
-
-  const submitGroupName = async (name: string): Promise<void> => {
-    if (groupDialog === null) {
-      return;
-    }
-    if (groupDialog.mode === 'create') {
-      await groupCreate(groupDialog.parentId, name, null);
-      await afterMutation(t('toast.groupCreated'));
-    } else {
-      await groupRename(groupDialog.group.id, name);
-      await afterMutation(t('toast.saved'));
-    }
-    closeGroupDialog();
   };
 
   const showMenu = (event: MouseEvent, target: MenuTarget): void => {
@@ -173,11 +147,11 @@ export function ConnectionsPanel(): JSX.Element {
   const isEmpty = !loading && groups.length === 0 && all.length === 0;
 
   return (
-    <section className="side-panel">
-      <header className="panel-head">
-        <span className="panel-title">{t('connections.title')}</span>
-        <span className="panel-count">{all.length}</span>
-        <div className="panel-actions">
+    <div className="view-connections">
+      <header className="view-head">
+        <span className="view-title">{t('connections.title')}</span>
+        <span className="view-count">{all.length}</span>
+        <div className="view-actions">
           <button
             type="button"
             className="icon-btn"
@@ -191,7 +165,7 @@ export function ConnectionsPanel(): JSX.Element {
         </div>
       </header>
 
-      <div className="panel-search">
+      <div className="view-search">
         <input
           value={query}
           placeholder={t('connections.search')}
@@ -248,9 +222,9 @@ export function ConnectionsPanel(): JSX.Element {
         ) : null}
       </div>
 
-      {error !== null ? <p className="panel-error">{error}</p> : null}
+      {error !== null ? <p className="view-error">{error}</p> : null}
 
-      <footer className="panel-foot">
+      <footer className="view-foot">
         <button
           type="button"
           className="btn btn-primary"
@@ -270,41 +244,6 @@ export function ConnectionsPanel(): JSX.Element {
           {t('connections.newGroup')}
         </button>
       </footer>
-
-      {editor !== null ? (
-        <ConnectionEditor
-          target={editor}
-          groups={groups}
-          onClose={() => {
-            closeEditor();
-          }}
-          onSaved={(message) => {
-            const created = editor.kind === 'new';
-            closeEditor();
-            void refresh().then(() => {
-              pushToast(message);
-            });
-            if (created) {
-              setSelected(null);
-            }
-          }}
-        />
-      ) : null}
-
-      {groupDialog !== null ? (
-        <GroupNameDialog
-          title={
-            groupDialog.mode === 'create'
-              ? t('dialog.group.new')
-              : t('dialog.group.rename')
-          }
-          initial={groupDialog.mode === 'rename' ? groupDialog.group.name : ''}
-          onCancel={() => {
-            closeGroupDialog();
-          }}
-          onSubmit={submitGroupName}
-        />
-      ) : null}
-    </section>
+    </div>
   );
 }

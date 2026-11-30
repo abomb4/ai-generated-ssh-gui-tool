@@ -1,6 +1,7 @@
 // 动作注册表：72 条动作的声明、动作域到菜单的映射与声明级校验。
 // Ref: TASK-0017 / FR-034、FR-038、DD-0001 4.3.4
 // Ref: TASK-0018 / FR-038（`contexts` 右键归属、`term.copy` 启用条件、退出顺序）
+// Ref: TASK-0023 / FR-035（面板显隐与视图切换的菜单勾选态）
 //
 // 这里是动作清单的唯一来源：菜单、右键菜单、命令面板与快捷键都从本文件取数据，
 // 不各自维护条目。动作标识发布后只增不改；标题键统一为 `action.<动作 ID>`。
@@ -14,6 +15,8 @@ import type { GroupNode } from '../shell/layout/tree';
 import { hasSelectionInFocus } from '../shell/terminal/controllers';
 import { hasMessage } from '../locales';
 import { useLayoutStore } from '../stores/layout';
+import { isViewActive, usePanelStore } from '../stores/panels';
+import type { PanelId, ViewId } from '../stores/panels';
 import { usePrefsStore } from '../stores/prefs';
 import { useSessionsStore } from '../stores/sessions';
 import type { SessionTab } from '../stores/sessions';
@@ -145,6 +148,16 @@ function action(input: ActionInput): ActionDescriptor {
 /** 构造菜单位置。 */
 function inMenu(menu: MenuId, submenu: SubmenuId | null = null): ActionMenuPlacement {
   return { menu, submenu };
+}
+
+/** 面板是否可见；`view.layout-*` 的勾选态。 */
+function panelVisible(panel: PanelId): boolean {
+  return usePanelStore.getState()[panel].visible;
+}
+
+/** 视图是否为可见面板的激活视图；`view.show-*` 的勾选态。 */
+function viewActive(view: ViewId): boolean {
+  return isViewActive(usePanelStore.getState(), view);
 }
 
 /** 当前窗口的焦点分屏；布局尚未建好时为 `null`。 */
@@ -404,6 +417,7 @@ export const ACTION_DESCRIPTORS: readonly ActionDescriptor[] = Object.freeze([
     scope: 'global',
     menu: inMenu('view'),
     defaultCombos: ['Ctrl+Alt+1'],
+    checkedWhen: () => panelVisible('left'),
   }),
   action({
     id: 'view.layout-bottom',
@@ -411,6 +425,7 @@ export const ACTION_DESCRIPTORS: readonly ActionDescriptor[] = Object.freeze([
     scope: 'global',
     menu: inMenu('view'),
     defaultCombos: ['Ctrl+Alt+2'],
+    checkedWhen: () => panelVisible('bottom'),
   }),
   action({
     id: 'view.layout-right',
@@ -418,13 +433,50 @@ export const ACTION_DESCRIPTORS: readonly ActionDescriptor[] = Object.freeze([
     scope: 'global',
     menu: inMenu('view'),
     defaultCombos: ['Ctrl+Alt+3'],
+    checkedWhen: () => panelVisible('right'),
   }),
-  action({ id: 'view.show-connections', domain: 'view', scope: 'global', menu: inMenu('view', 'panels') }),
-  action({ id: 'view.show-sessions', domain: 'view', scope: 'global', menu: inMenu('view', 'panels') }),
-  action({ id: 'view.show-files', domain: 'view', scope: 'global', menu: inMenu('view', 'panels') }),
-  action({ id: 'view.show-sendlog', domain: 'view', scope: 'global', menu: inMenu('view', 'panels') }),
-  action({ id: 'view.show-transfers', domain: 'view', scope: 'global', menu: inMenu('view', 'panels') }),
-  action({ id: 'view.show-notices', domain: 'view', scope: 'global', menu: inMenu('view', 'panels') }),
+  action({
+    id: 'view.show-connections',
+    domain: 'view',
+    scope: 'global',
+    menu: inMenu('view', 'panels'),
+    checkedWhen: () => viewActive('connections'),
+  }),
+  action({
+    id: 'view.show-sessions',
+    domain: 'view',
+    scope: 'global',
+    menu: inMenu('view', 'panels'),
+    checkedWhen: () => viewActive('sessions'),
+  }),
+  action({
+    id: 'view.show-files',
+    domain: 'view',
+    scope: 'global',
+    menu: inMenu('view', 'panels'),
+    checkedWhen: () => viewActive('files'),
+  }),
+  action({
+    id: 'view.show-sendlog',
+    domain: 'view',
+    scope: 'global',
+    menu: inMenu('view', 'panels'),
+    checkedWhen: () => viewActive('sendlog'),
+  }),
+  action({
+    id: 'view.show-transfers',
+    domain: 'view',
+    scope: 'global',
+    menu: inMenu('view', 'panels'),
+    checkedWhen: () => viewActive('transfers'),
+  }),
+  action({
+    id: 'view.show-notices',
+    domain: 'view',
+    scope: 'global',
+    menu: inMenu('view', 'panels'),
+    checkedWhen: () => viewActive('notices'),
+  }),
   action({ id: 'view.toolbar-send', domain: 'view', scope: 'global', menu: inMenu('view', 'toolbar') }),
   action({ id: 'view.toolbar-quick', domain: 'view', scope: 'global', menu: inMenu('view', 'toolbar') }),
   action({ id: 'view.toolbar-lock', domain: 'view', scope: 'global', menu: inMenu('view', 'toolbar') }),

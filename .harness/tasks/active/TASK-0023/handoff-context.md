@@ -1,0 +1,89 @@
+---
+template_version: 1.0
+task_id: TASK-0023
+updated: 2026-11-30 16:15
+stage: S3
+status: done
+stakeholder: OWNER
+resume_from: "S3/S3-05 已完成，待 S4 评审"
+next_action: "OWNER 用「评审提示词」节的提示词新开会话做 S4 评审"
+---
+
+# 交接摘要：S7 三面板与视图迁移（PU-018）
+
+## 1 一句话现状
+
+PU-018 的 S3 编码已完成：三面板容器、视图迁移、尺寸拖拽与自动隐藏落地，九条视图动作接线，`RV-0007` R-001 焦点归属收口；静态检查与 328 条用例通过，待 S4 评审。
+
+## 2 已完成
+
+- 面板状态切片：出厂归属、`showView`、`moveView`、`closeView`、`togglePanel`、`setSize`、`reset`，15 条用例。
+- 面板容器：三面板渲染、页签切换、头部菜单（移动/关闭/隐藏）、HTML5 拖拽迁移、尺寸拖拽 200 至 600 / 120 至 600。
+- 九条 `view.layout-*` 与 `view.show-*` 动作接线，菜单勾选态与面板状态一致。
+- 焦点归属收口：`focusAreaFromProbe` 提供 `panel` / `toolbar` / `none` 来源，窗口作用域除对话框外始终允许；6 条用例。
+- 连接库对话框上移到壳层 `ConnectionsDialogs`，切换页签或隐藏面板不再把 `role=dialog` 埋在隐藏节点里。
+- `tsc --noEmit`、`eslint .` 0 error；26 文件 328 条用例通过；生产构建通过，首屏 gzip 105.40KB。
+
+## 3 当前卡点
+
+无。评审需判定两项已知偏离：①为降低一次改动面，本单元只落地连接清单的真实内容，其余五视图先显示空态，内容由 `PU-019` 接入；②`FocusArea` 运行期仍返回单值 `panel` 而非 `panel:left/right/bottom`，按 `RV-0007` R-001 的修复建议实现，具体面板由面板作用域条件收窄。
+
+## 4 下一步（具体到动作）
+
+1. OWNER 复制「评审提示词」节的提示词到新会话，按 `code-reviewer` 与 `templates/204-review.md` 执行 S4 评审。
+2. 评审 blocking 为 0 后，另开任务归档 `TASK-0023`，并用 `plan-edit.py finish` 关闭 `PU-018`。
+3. `PU-019` 承接六视图内容与快捷命令管理。
+
+## 5 必须继承的关键决策
+
+- 面板与视图状态只按运行期记忆，不落盘；重启回出厂归属与尺寸。
+- 视图 ID 固定六个；移动与关闭视图是参数化操作，只出现在面板头部菜单。
+- 出厂归属：左 `connections`、`sessions`、`files`（激活 `connections`，264）；右 `transfers`（250，隐藏）；底 `sendlog`、`notices`（激活 `sendlog`，180，隐藏）。
+- 尺寸夹取：宽 200 至 600，高 120 至 600。
+- 非激活视图隐藏但不卸载，保留视图内部运行期状态。
+
+## 6 不要做的事
+
+- 不在本任务补六视图内容（`PU-019`）、工具栏与状态栏（`PU-021`）。
+- 不把面板尺寸或视图归属写入配置文件。
+- 不把移动/关闭视图派生成注册表动作。
+- 不在实现会话内自评。
+
+## 7 必读文件（按顺序）
+
+1. `AGENTS.md`
+2. `.harness/workflow/handoff.md`
+3. `task.md`（含任务分解）
+4. `docs/01-requirements.md`（FR-035、FR-036、FR-038）
+5. `docs/03-implementation-design.md`（4.3.5 面板、视图与工具栏；API-111）
+6. `work-log.md`（最新若干条，最新在最前）
+
+## 8 门禁状态
+
+| 门禁 | 状态 | 确认人 / 日期 |
+| --- | --- | --- |
+| G1 需求 | 已确认 | OWNER / 2026-11-25 |
+| G2 设计 | 已确认 | OWNER / 2026-11-25 |
+| G4 评审 | 未确认 |  |
+
+## 9 评审提示词
+
+```text
+按 code-reviewer 技能对 TASK-0023 做 S4 评审，使用 .harness/templates/204-review.md 留痕。
+范围（只评审这些路径，不要扩大到全部代码）：
+- web/src/stores/panels.ts、web/src/stores/panels.test.ts
+- web/src/shell/panels/PanelHost.tsx、Panel.tsx、PanelResizer.tsx、views.tsx
+- web/src/shell/Shell.tsx、web/src/shell/connections/ConnectionsPanel.tsx
+- web/src/actions/invoke.ts、web/src/actions/registry.ts、web/src/actions/key.ts
+- web/src/actions/invoke.test.ts、web/src/actions/key.test.ts
+- web/src/styles/shell.css、web/src/locales/zh-CN.json
+必读输入：.harness/tasks/active/TASK-0023/task.md、handoff-context.md、.harness/standards/_common.md、.harness/standards/js-ts.md、docs/01-requirements.md 的 FR-035 / FR-036 / FR-038、docs/03-implementation-design.md 的 4.3.5 与 API-111、docs/04-implementation-plan.md 的 PU-018。不要读 work-log.md 的实现过程日志。
+判据：G4 通过要求 blocking 数为 0，结论写成为 OWNER 可一句话确认的判定。
+已知偏离与待确认项，请逐条判定是否接受：
+1) 本单元只实现连接清单视图内容，sessions/files/sendlog/transfers/notices 显示空态，内容由 PU-019 接入。
+2) FocusArea 运行期返回单值 panel，不是 DD 4.3.5 枚举的 panel:left/right/bottom；按 RV-0007 R-001 修复建议实现。
+3) toolbar 的 DOM 标记与运行期来源随 PU-021 落地，本单元只预留判定分支。
+4) TP-037 的拖拽与尺寸交互只有状态层用例，无组件级交互用例（仓库缺 jsdom 与 testing-library）。
+产出：.harness/tasks/active/TASK-0023/review.md；复评在同一文件追加复核记录。
+角色分离：新会话评审，不继承实现过程上下文。
+```

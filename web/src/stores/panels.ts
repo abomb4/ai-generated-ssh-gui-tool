@@ -1,0 +1,297 @@
+// 面板切片：左、右、底三块面板的可见性、视图归属、激活项与尺寸。
+// Ref: TASK-0023 / FR-035、DD-0001 4.3.5「面板、视图与工具栏」、5.4 API-111
+//
+// 面板与视图状态只按运行期记忆，不落盘；重启后由 `createDefaultPanels` 回到出厂状态。
+// 视图在同一时刻只属于一块面板；移动与关闭视图是参数化操作，不进动作注册表。
+// 依赖方向单向：本切片不引用动作注册表或任何组件。
+
+import { create } from 'zustand';
+
+/** 面板标识；顺序也是界面从左到右、从上到下。 */
+export type PanelId = 'left' | 'right' | 'bottom';
+
+/** 视图标识；出现在 `view.show-*` 动作与运行期状态里，不落盘。 */
+export type ViewId = 'connections' | 'sessions' | 'files' | 'sendlog' | 'transfers' | 'notices';
+
+/** 三块面板的固定顺序。 */
+export const PANEL_IDS: readonly PanelId[] = ['left', 'right', 'bottom'];
+
+/** 六个内置视图。 */
+export const VIEW_IDS: readonly ViewId[] = [
+  'connections',
+  'sessions',
+  'files',
+  'sendlog',
+  'transfers',
+  'notices',
+];
+
+/** 左右面板宽度下限。 */
+export const PANEL_WIDTH_MIN = 200;
+
+/** 左右面板宽度上限。 */
+export const PANEL_WIDTH_MAX = 600;
+
+/** 底部面板高度下限。 */
+export const PANEL_HEIGHT_MIN = 120;
+
+/** 底部面板高度上限。 */
+export const PANEL_HEIGHT_MAX = 600;
+
+/** 单块面板的运行期状态。 */
+export interface PanelState {
+  /** 是否可见；视图为空时必须为假 */
+  readonly visible: boolean;
+  /** 持有的视图，顺序即页签顺序 */
+  readonly views: readonly ViewId[];
+  /** 激活视图；必须落在 `views` 内，为空时为 `null` */
+  readonly active: ViewId | null;
+  /** 左右为宽度、底部为高度 */
+  readonly size: number;
+}
+
+/** 三块面板的状态快照。 */
+export type PanelMap = Readonly<Record<PanelId, PanelState>>;
+
+/** 视图的出厂归属面板；关闭视图后 `view.show-*` 回到这里或最近一次迁移目标。 */
+export const DEFAULT_HOMES: Readonly<Record<ViewId, PanelId>> = Object.freeze({
+  connections: 'left',
+  sessions: 'left',
+  files: 'left',
+  sendlog: 'bottom',
+  transfers: 'right',
+  notices: 'bottom',
+});
+
+interface PanelStoreState extends PanelMap {
+  /** 每个视图最近一次归属的面板；关闭视图不清除，用于恢复 */
+  readonly homes: Readonly<Record<ViewId, PanelId>>;
+  /** 显示并激活一个视图；面板隐藏时一并显示 */
+  readonly showView: (view: ViewId) => void;
+  /** 显示或隐藏一块面板；无视图的面板保持隐藏 */
+  readonly togglePanel: (panel: PanelId) => void;
+  /** 隐藏一块面板，视图与尺寸保留 */
+  readonly hidePanel: (panel: PanelId) => void;
+  /** 激活面板内的一个视图 */
+  readonly activateView: (panel: PanelId, view: ViewId) => void;
+  /** 把视图迁移到另一块面板；原面板为空即隐藏 */
+  readonly moveView: (view: ViewId, target: PanelId) => void;
+  /** 关闭视图；视图本身仍可由 `view.show-*` 恢复 */
+  readonly closeView: (view: ViewId) => void;
+  /** 设置面板尺寸，按方向夹取到上下限 */
+  readonly setSize: (panel: PanelId, size: number) => void;
+  /** 回到出厂归属、可见性与尺寸 */
+  readonly reset: () => void;
+}
+
+/**
+ * 出厂三面板状态，见 `DD-0001` 4.3.5「出厂归属」与「默认布局」。
+ *
+ * @returns 新的面板快照；每次调用返回独立对象，供重置与单测使用
+ */
+export function createDefaultPanels(): PanelMap {
+  return {
+    left: {
+      visible: true,
+      views: ['connections', 'sessions', 'files'],
+      active: 'connections',
+      size: 264,
+    },
+    right: {
+      visible: false,
+      views: ['transfers'],
+      active: 'transfers',
+      size: 250,
+    },
+    bottom: {
+      visible: false,
+      views: ['sendlog', 'notices'],
+      active: 'sendlog',
+      size: 180,
+    },
+  };
+}
+
+/**
+ * 判断字符串是否为内置视图标识；拖拽载荷来自 DOM，必须运行时收窄。
+ *
+ * @param value 待判定字符串
+ * @returns 是六个视图之一时为 `true`
+ */
+export function isViewId(value: string): value is ViewId {
+  switch (value) {
+    case 'connections':
+    case 'sessions':
+    case 'files':
+    case 'sendlog':
+    case 'transfers':
+    case 'notices':
+      return true;
+    default:
+      return false;
+  }
+}
+
+/**
+ * 按方向夹取面板尺寸。
+ *
+ * @param panel 面板标识
+ * @param size 期望尺寸，左右为宽度、底部为高度
+ * @returns 落在 200 至 600（宽）或 120 至 600（高）之间的尺寸
+ */
+export function clampPanelSize(panel: PanelId, size: number): number {
+  if (panel === 'bottom') {
+    return Math.min(PANEL_HEIGHT_MAX, Math.max(PANEL_HEIGHT_MIN, size));
+  }
+  return Math.min(PANEL_WIDTH_MAX, Math.max(PANEL_WIDTH_MIN, size));
+}
+
+/**
+ * 找出视图当前所属的面板。
+ *
+ * @param panels 面板快照
+ * @param view 视图标识
+ * @returns 所属面板；视图不在任何面板时为 `null`
+ */
+export function panelOfView(panels: PanelMap, view: ViewId): PanelId | null {
+  for (const panel of PANEL_IDS) {
+    if (panels[panel].views.includes(view)) {
+      return panel;
+    }
+  }
+  return null;
+}
+
+/**
+ * 视图是否为「可见面板的激活视图」；菜单勾选态用它。
+ *
+ * @param panels 面板快照
+ * @param view 视图标识
+ * @returns 面板可见且该视图处于激活态时为 `true`
+ */
+export function isViewActive(panels: PanelMap, view: ViewId): boolean {
+  const panelId = panelOfView(panels, view);
+  if (panelId === null) {
+    return false;
+  }
+  const panel = panels[panelId];
+  return panel.visible && panel.active === view;
+}
+
+/** 穷尽检查：面板标识新增取值但未接分支时立即失败。 */
+function assertNever(value: never): never {
+  throw new Error(`未知面板：${String(value)}`);
+}
+
+/** 单块面板的补丁写回；返回只含该面板键的部分状态。 */
+function patchPanel(
+  state: PanelStoreState,
+  panel: PanelId,
+  patch: Partial<PanelState>,
+): Partial<PanelStoreState> {
+  const next: PanelState = { ...state[panel], ...patch };
+  switch (panel) {
+    case 'left':
+      return { left: next };
+    case 'right':
+      return { right: next };
+    case 'bottom':
+      return { bottom: next };
+    default:
+      return assertNever(panel);
+  }
+}
+
+/** 面板移除一个视图后求新的激活项：原激活项还在就保留，否则取剩余第一个。 */
+function activeAfterRemoval(panel: PanelState, removed: ViewId): ViewId | null {
+  if (panel.active !== removed && panel.active !== null) {
+    return panel.active;
+  }
+  return panel.views.find((view) => view !== removed) ?? null;
+}
+
+/** 从面板移除视图，空面板自动隐藏。 */
+function withoutView(panel: PanelState, view: ViewId): PanelState {
+  const views = panel.views.filter((item) => item !== view);
+  return {
+    visible: views.length > 0 ? panel.visible : false,
+    views,
+    active: activeAfterRemoval(panel, view),
+    size: panel.size,
+  };
+}
+
+/** 把视图加入面板并激活；面板可见。 */
+function withView(panel: PanelState, view: ViewId): PanelState {
+  const views = panel.views.includes(view) ? panel.views : [...panel.views, view];
+  return { visible: true, views, active: view, size: panel.size };
+}
+
+export const usePanelStore = create<PanelStoreState>()((set, get) => ({
+  ...createDefaultPanels(),
+  homes: DEFAULT_HOMES,
+
+  showView: (view) => {
+    const state = get();
+    const current = panelOfView(state, view);
+    const target = current ?? state.homes[view];
+    set(patchPanel(state, target, withView(state[target], view)));
+  },
+
+  togglePanel: (panel) => {
+    const state = get();
+    const current = state[panel];
+    if (current.visible) {
+      set(patchPanel(state, panel, { visible: false }));
+      return;
+    }
+    if (current.views.length === 0) {
+      return;
+    }
+    const active = current.active ?? current.views[0] ?? null;
+    set(patchPanel(state, panel, { visible: true, active }));
+  },
+
+  hidePanel: (panel) => {
+    const state = get();
+    set(patchPanel(state, panel, { visible: false }));
+  },
+
+  activateView: (panel, view) => {
+    const state = get();
+    if (!state[panel].views.includes(view)) {
+      return;
+    }
+    set(patchPanel(state, panel, { active: view }));
+  },
+
+  moveView: (view, target) => {
+    const state = get();
+    const source = panelOfView(state, view);
+    if (source === null || source === target) {
+      return;
+    }
+    const homes: Record<ViewId, PanelId> = { ...state.homes, [view]: target };
+    const patchSource = patchPanel(state, source, withoutView(state[source], view));
+    const targetPanel = withView(state[target], view);
+    set({ ...patchSource, ...patchPanel(state, target, targetPanel), homes });
+  },
+
+  closeView: (view) => {
+    const state = get();
+    const panel = panelOfView(state, view);
+    if (panel === null) {
+      return;
+    }
+    set(patchPanel(state, panel, withoutView(state[panel], view)));
+  },
+
+  setSize: (panel, size) => {
+    const state = get();
+    set(patchPanel(state, panel, { size: clampPanelSize(panel, size) }));
+  },
+
+  reset: () => {
+    set({ ...createDefaultPanels(), homes: DEFAULT_HOMES });
+  },
+}));

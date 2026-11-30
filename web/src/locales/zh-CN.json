@@ -250,6 +250,15 @@
   "keys.confirm.bareCtrl.title": "覆盖终端语义",
   "keys.confirm.bareCtrl.message": "该组合在远端 shell 中通常有既有含义（例如 Ctrl+W 删词），绑定后应用优先接收，远端将收不到该按键。确认绑定：",
 
+  "panel.heading": "面板内视图",
+  "panel.menu": "视图与位置",
+  "panel.hide": "隐藏此面板",
+  "panel.closeCurrent": "关闭当前视图",
+  "panel.moveToLeft": "移到左侧面板",
+  "panel.moveToRight": "移到右侧面板",
+  "panel.moveToBottom": "移到底部面板",
+  "panel.placeholder": "暂无内容",
+
   "toast.created": "连接已创建",
   "toast.saved": "已保存",
   "toast.deleted": "已删除",

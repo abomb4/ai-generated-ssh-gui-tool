@@ -15,7 +15,7 @@ import { invokeAction, isActionWired } from './invoke';
 import { ACTION_DESCRIPTORS, defaultCombosFor } from './registry';
 import type { ActionDescriptor, ActionScope, PlatformId } from './registry';
 
-/** 焦点区域；`panel` 覆盖左右底三块面板，S6 只区分「是否在终端」。 */
+/** 焦点区域；`panel` 覆盖左右底三块面板，具体是哪块由面板作用域条件再收窄。 */
 export type FocusArea = 'pane' | 'panel' | 'toolbar' | 'dialog' | 'none';
 
 /** 组合键来源：用户绑定优先于出厂绑定。 */
@@ -195,6 +195,12 @@ const LINUX_UA_TOKEN = 'Linux';
 /** 终端区标记；终端视图在 DOM 上打这个属性，焦点判定据此识别窗格区。 */
 const PANE_SELECTOR = '[data-focus-area="pane"]';
 
+/** 面板标记；三块面板的外壳都带这个属性。 */
+const PANEL_SELECTOR = '[data-focus-area="panel"]';
+
+/** 工具栏标记；工具栏外壳带这个属性。 */
+const TOOLBAR_SELECTOR = '[data-focus-area="toolbar"]';
+
 /** 对话框标记；对话框打开期间焦点恒为 `dialog`。 */
 const DIALOG_SELECTOR = '[role="dialog"]';
 
@@ -210,7 +216,10 @@ const SCOPES_PANEL: readonly ActionScope[] = ['panel', 'window', 'global'];
 /** 工具栏聚焦时允许的作用域。 */
 const SCOPES_TOOLBAR: readonly ActionScope[] = ['window', 'global'];
 
-/** 对话框打开或焦点丢失时只剩全局动作。 */
+/** 焦点不在任何已标记区域时仍允许窗口级动作，面板与终端作用域不生效。 */
+const SCOPES_NONE: readonly ActionScope[] = ['window', 'global'];
+
+/** 对话框打开时只剩全局动作。 */
 const SCOPES_GLOBAL: readonly ActionScope[] = ['global'];
 
 /**
@@ -385,8 +394,9 @@ function scopesForFocus(focus: FocusArea): readonly ActionScope[] {
       return SCOPES_PANEL;
     case 'toolbar':
       return SCOPES_TOOLBAR;
-    case 'dialog':
     case 'none':
+      return SCOPES_NONE;
+    case 'dialog':
       return SCOPES_GLOBAL;
     default:
       return SCOPES_GLOBAL;
@@ -491,16 +501,52 @@ export function isHandled(resolution: KeyResolution): boolean {
   return resolution.kind === 'action' || resolution.kind === 'copy';
 }
 
-/** 取当前焦点区域：对话框优先，其次看焦点是否在终端区内。 */
-function focusAreaOf(doc: Document): FocusArea {
-  if (doc.querySelector(DIALOG_SELECTOR) !== null) {
+/** 焦点探测事实；DOM 采集与归类分开，纯函数部分可独立用例。 */
+export interface FocusProbe {
+  /** 是否有对话框打开 */
+  readonly dialogOpen: boolean;
+  /** 焦点是否在窗格区 */
+  readonly inPane: boolean;
+  /** 焦点是否在面板内 */
+  readonly inPanel: boolean;
+  /** 焦点是否在工具栏内 */
+  readonly inToolbar: boolean;
+}
+
+/**
+ * 按探测事实归类焦点区域。
+ *
+ * 优先级：对话框高于一切；窗格区高于面板与工具栏；都未命中为 `none`，
+ * 不再用 `panel` 兜底，避免面板作用域动作在界面其它位置越权（RV-0007 R-001）。
+ *
+ * @param probe 探测事实
+ * @returns 焦点区域
+ */
+export function focusAreaFromProbe(probe: FocusProbe): FocusArea {
+  if (probe.dialogOpen) {
     return 'dialog';
   }
-  const active = doc.activeElement;
-  if (active !== null && active.closest(PANE_SELECTOR) !== null) {
+  if (probe.inPane) {
     return 'pane';
   }
-  return 'panel';
+  if (probe.inPanel) {
+    return 'panel';
+  }
+  if (probe.inToolbar) {
+    return 'toolbar';
+  }
+  return 'none';
+}
+
+/** 取当前焦点区域：对话框优先，其次按 DOM 焦点标记归类。 */
+function focusAreaOf(doc: Document): FocusArea {
+  const active = doc.activeElement;
+  return focusAreaFromProbe({
+    dialogOpen: doc.querySelector(DIALOG_SELECTOR) !== null,
+    inPane: active !== null && active.closest(PANE_SELECTOR) !== null,
+    inPanel: active !== null && active.closest(PANEL_SELECTOR) !== null,
+    inToolbar: active !== null && active.closest(TOOLBAR_SELECTOR) !== null,
+  });
 }
 
 /** 全局按键路由的安装参数。 */
