@@ -346,6 +346,27 @@
   font-size: var(--fs-sm);
 }
 
+.panel-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-1);
+  flex: 1;
+  min-height: 0;
+  color: var(--fg-3);
+}
+
+.panel-empty-title {
+  margin: 0;
+  font-size: var(--fs-sm);
+}
+
+.panel-empty-hint {
+  margin: 0;
+  font-size: var(--fs-xs);
+}
+
 .panel-menu {
   position: absolute;
   top: var(--bar-h);

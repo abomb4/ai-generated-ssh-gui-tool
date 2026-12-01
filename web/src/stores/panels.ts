@@ -76,7 +76,9 @@ interface PanelStoreState extends PanelMap {
   readonly activateView: (panel: PanelId, view: ViewId) => void;
   /** 把视图迁移到另一块面板；原面板为空即隐藏 */
   readonly moveView: (view: ViewId, target: PanelId) => void;
-  /** 关闭视图；视图本身仍可由 `view.show-*` 恢复 */
+  /** 把视图加入指定面板；视图已在别的面板时等价于迁移 */
+  readonly addView: (panel: PanelId, view: ViewId) => void;
+  /** 关闭视图；面板保留为空，可从面板菜单重新加入 */
   readonly closeView: (view: ViewId) => void;
   /** 设置面板尺寸，按方向夹取到上下限 */
   readonly setSize: (panel: PanelId, size: number) => void;
@@ -210,11 +212,11 @@ function activeAfterRemoval(panel: PanelState, removed: ViewId): ViewId | null {
   return panel.views.find((view) => view !== removed) ?? null;
 }
 
-/** 从面板移除视图，空面板自动隐藏。 */
+/** 从面板移除视图；可见性不变，关闭最后一个视图时面板保留为空。 */
 function withoutView(panel: PanelState, view: ViewId): PanelState {
   const views = panel.views.filter((item) => item !== view);
   return {
-    visible: views.length > 0 ? panel.visible : false,
+    visible: panel.visible,
     views,
     active: activeAfterRemoval(panel, view),
     size: panel.size,
@@ -245,9 +247,6 @@ export const usePanelStore = create<PanelStoreState>()((set, get) => ({
       set(patchPanel(state, panel, { visible: false }));
       return;
     }
-    if (current.views.length === 0) {
-      return;
-    }
     const active = current.active ?? current.views[0] ?? null;
     set(patchPanel(state, panel, { visible: true, active }));
   },
@@ -272,9 +271,30 @@ export const usePanelStore = create<PanelStoreState>()((set, get) => ({
       return;
     }
     const homes: Record<ViewId, PanelId> = { ...state.homes, [view]: target };
-    const patchSource = patchPanel(state, source, withoutView(state[source], view));
+    const sourcePanel = withoutView(state[source], view);
+    const sourceNext: PanelState =
+      sourcePanel.views.length === 0 ? { ...sourcePanel, visible: false } : sourcePanel;
     const targetPanel = withView(state[target], view);
-    set({ ...patchSource, ...patchPanel(state, target, targetPanel), homes });
+    set({
+      ...patchPanel(state, source, sourceNext),
+      ...patchPanel(state, target, targetPanel),
+      homes,
+    });
+  },
+
+  addView: (panel, view) => {
+    const state = get();
+    const source = panelOfView(state, view);
+    if (source === panel) {
+      set(patchPanel(state, panel, { visible: true, active: view }));
+      return;
+    }
+    if (source !== null) {
+      get().moveView(view, panel);
+      return;
+    }
+    const homes: Record<ViewId, PanelId> = { ...state.homes, [view]: panel };
+    set({ ...patchPanel(state, panel, withView(state[panel], view)), homes });
   },
 
   closeView: (view) => {

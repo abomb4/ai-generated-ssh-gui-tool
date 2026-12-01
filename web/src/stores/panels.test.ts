@@ -89,15 +89,32 @@ describe('面板切片：显示与关闭视图', () => {
     expect(isViewActive(state(), 'transfers')).toBe(true);
   });
 
-  it('shouldHidePanelWhenLastViewClosed', () => {
+  it('shouldKeepEmptyPanelVisibleWhenLastViewClosed', () => {
     state().showView('sendlog');
     expect(state().bottom.visible).toBe(true);
     state().closeView('sendlog');
     expect(state().bottom.visible).toBe(true);
     state().closeView('notices');
     expect(state().bottom.views).toEqual([]);
-    expect(state().bottom.visible).toBe(false);
+    expect(state().bottom.visible).toBe(true);
     expect(state().bottom.active).toBeNull();
+  });
+
+  it('shouldAddViewBackToEmptyPanel', () => {
+    state().closeView('sendlog');
+    state().closeView('notices');
+    state().addView('bottom', 'notices');
+    expect(state().bottom.views).toEqual(['notices']);
+    expect(state().bottom.active).toBe('notices');
+    expect(state().bottom.visible).toBe(true);
+  });
+
+  it('shouldMoveViewIntoPanelWhenAdding', () => {
+    state().addView('bottom', 'files');
+    expect(state().left.views).toEqual(['connections', 'sessions']);
+    expect(state().bottom.views).toEqual(['sendlog', 'notices', 'files']);
+    expect(state().bottom.active).toBe('files');
+    expect(state().bottom.visible).toBe(true);
   });
 
   it('shouldRestoreClosedViewToFactoryPanel', () => {
@@ -123,11 +140,15 @@ describe('面板切片：可见性与尺寸', () => {
     expect(state().right.visible).toBe(false);
   });
 
-  it('shouldKeepEmptyPanelHiddenWhenToggled', () => {
+  it('shouldToggleEmptyPanel', () => {
+    state().showView('sendlog');
     state().closeView('sendlog');
     state().closeView('notices');
+    expect(state().bottom.visible).toBe(true);
     state().togglePanel('bottom');
     expect(state().bottom.visible).toBe(false);
+    state().togglePanel('bottom');
+    expect(state().bottom.visible).toBe(true);
   });
 
   it('shouldClampWidthBetweenBounds', () => {

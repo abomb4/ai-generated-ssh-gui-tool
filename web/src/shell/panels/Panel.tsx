@@ -8,7 +8,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { CSSProperties, DragEvent, JSX, RefObject } from 'react';
 
 import { t } from '../../locales';
-import { isViewId, PANEL_IDS, usePanelStore } from '../../stores/panels';
+import { isViewId, PANEL_IDS, usePanelStore, VIEW_IDS } from '../../stores/panels';
 import type { PanelId, ViewId } from '../../stores/panels';
 import { PanelViewBody, viewIcon, viewTitle } from './views';
 
@@ -34,9 +34,11 @@ function PanelMenu({ side, menuRef, onClose }: PanelMenuProps): JSX.Element {
   const panel = usePanelStore((state) => state[side]);
   const activateView = usePanelStore((state) => state.activateView);
   const moveView = usePanelStore((state) => state.moveView);
+  const addView = usePanelStore((state) => state.addView);
   const closeView = usePanelStore((state) => state.closeView);
   const hidePanel = usePanelStore((state) => state.hidePanel);
   const active = panel.active ?? panel.views[0] ?? null;
+  const missingViews = VIEW_IDS.filter((view) => !panel.views.includes(view));
 
   return (
     <div className="panel-menu" role="menu" ref={menuRef}>
@@ -57,6 +59,27 @@ function PanelMenu({ side, menuRef, onClose }: PanelMenuProps): JSX.Element {
           <span>{viewTitle(view)}</span>
         </button>
       ))}
+      {missingViews.length > 0 ? (
+        <>
+          <div className="panel-menu-sep" />
+          <div className="panel-menu-head">{t('panel.addView')}</div>
+          {missingViews.map((view) => (
+            <button
+              key={view}
+              type="button"
+              role="menuitem"
+              className="panel-menu-row"
+              onClick={() => {
+                onClose();
+                addView(side, view);
+              }}
+            >
+              <span className="panel-menu-check" />
+              <span>{viewTitle(view)}</span>
+            </button>
+          ))}
+        </>
+      ) : null}
       <div className="panel-menu-sep" />
       {PANEL_IDS.filter((target) => target !== side).map((target) => (
         <button
@@ -147,7 +170,7 @@ export function Panel({ side }: { readonly side: PanelId }): JSX.Element | null 
     };
   }, [menuOpen]);
 
-  if (!panel.visible || panel.views.length === 0) {
+  if (!panel.visible) {
     return null;
   }
 
@@ -236,11 +259,18 @@ export function Panel({ side }: { readonly side: PanelId }): JSX.Element | null 
         </div>
       </header>
       <div className="panel-body">
-        {panel.views.map((view) => (
-          <div key={view} className={view === active ? 'panel-view' : 'panel-view hidden'}>
-            <PanelViewBody view={view} />
+        {panel.views.length === 0 ? (
+          <div className="panel-empty">
+            <p className="panel-empty-title">{t('panel.empty')}</p>
+            <p className="panel-empty-hint">{t('panel.emptyHint')}</p>
           </div>
-        ))}
+        ) : (
+          panel.views.map((view) => (
+            <div key={view} className={view === active ? 'panel-view' : 'panel-view hidden'}>
+              <PanelViewBody view={view} />
+            </div>
+          ))
+        )}
       </div>
       {menuOpen ? (
         <PanelMenu

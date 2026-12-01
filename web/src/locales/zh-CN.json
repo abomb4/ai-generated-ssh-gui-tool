@@ -257,6 +257,9 @@
   "panel.moveToLeft": "移到左侧面板",
   "panel.moveToRight": "移到右侧面板",
   "panel.moveToBottom": "移到底部面板",
+  "panel.addView": "添加视图",
+  "panel.empty": "此面板没有视图",
+  "panel.emptyHint": "点击右上角 ⋯ 添加视图",
   "panel.placeholder": "暂无内容",
 
   "toast.created": "连接已创建",
