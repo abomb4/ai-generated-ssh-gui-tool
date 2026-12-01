@@ -8,7 +8,7 @@ stakeholder: OWNER
 related_tasks: ["TASK-0008"]
 based_on: ["REQ-0001", "ARCH-0001", "DD-0001"]
 version: 0.17
-updated: 2026-11-30
+updated: 2026-12-01
 author: task-coordinator
 ---
 
@@ -105,7 +105,7 @@ author: task-coordinator
 
 | 单元 | 切片 | 承载任务 | 当前进度 | 剩余判据 | 下一步 |
 | --- | --- | --- | --- | --- | --- |
-| PU-018 | S7 面板与工具栏 | `TASK-0023` | G4 通过（RV-0010 v0.1，blocking 0、minor 13 分批登记），待 OWNER 真机走查回执 | OWNER 回执四项走查、批准 FR-035 措辞修订；回执后 RV-0010 升 1.0 并关单归档 | OWNER 回执后 finish + archive |
+| PU-018 | S7 面板与工具栏 | `TASK-0023` | G4 通过；OWNER 首轮真机反馈已修（底色、三面板按钮），待复验与尺寸数值回执 | OWNER 复验底色/按钮、回执底部清空与尺寸极值；布局持久化另立需求 | 复验通过后 RV-0010 升 1.0 并关单归档 |
 
 ### 4.3 待开始
 
@@ -197,6 +197,8 @@ author: task-coordinator
 | 面板页签未按原型映射拆出 PanelTabs（RV-0010 R-007） | RV-0010 R-007 | DD-0001 4.3.8 映射为 PanelHost + PanelTabs，代码把页签表内联在 Panel | PU-019 | 未开始 |
 | 面板作用域未收窄到文件视图（RV-0010 R-010） | RV-0010 R-010 | FocusArea 单值 panel 会放行任意面板焦点；十条 sftp.* 均无 enabledWhen，接线即越权 | PU-023 | 未开始 |
 | 面板交互与补测缺失（RV-0010 R-011） | RV-0010 R-011 | hidePanel/activateView 未直接断言、moveView 同面板守卫与 NaN 尺寸无用例；拖拽与尺寸无组件级交互用例 | 另开测试基建任务 | 未开始 |
+| 面板布局持久化（FR-035 原文） | OWNER 2026-12-01 真机反馈；RV-0010 第 6 条 | 当前按 DD 4.3.5、NV-003、TP-062 只按运行期记忆，重启回出厂；FR-035 与验收例要求重启保持，需后续实现 | 另开任务（需求/设计修订） | 未开始 |
+| 菜单栏三面板显隐按钮未入文 | OWNER 2026-12-01 真机反馈；原型菜单栏 | 已按原型在 MenuBar 增加左/底/右三按钮并复用 view.layout-*；FR-035 与 DD 4.3.5 未写这一入口 | PU-030（设计回写批次） | 未开始 |
 
 ## 6 依赖与关键路径
 
@@ -308,6 +310,9 @@ author: task-coordinator
 | 0.17 | 2026-11-30 | 登记遗留：面板作用域未收窄到文件视图（RV-0010 R-010）（承接 PU-023） | task-coordinator |
 | 0.17 | 2026-11-30 | 登记遗留：面板交互与补测缺失（RV-0010 R-011）（承接 另开测试基建任务） | task-coordinator |
 | 0.17 | 2026-11-30 | PU-018 评审通过，等待真机走查回执 | task-coordinator |
+| 0.17 | 2026-12-01 | 登记遗留：面板布局持久化（FR-035 原文）（承接 另开任务（需求/设计修订）） | task-coordinator |
+| 0.17 | 2026-12-01 | 登记遗留：菜单栏三面板显隐按钮未入文（承接 PU-030（设计回写批次）） | task-coordinator |
+| 0.17 | 2026-12-01 | PU-018 按 OWNER 反馈修底色并补布局按钮 | code-generator-js-ts |
 
 ## 9 模板变更记录
 

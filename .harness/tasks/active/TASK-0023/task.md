@@ -59,6 +59,7 @@ related_tasks: ["TASK-0001", "TASK-0007", "TASK-0020"]
 | S3 | `web/src/stores/panels.ts`、`web/src/stores/panels.test.ts` | done |
 | S3 | `web/src/shell/panels/PanelHost.tsx`、`web/src/shell/panels/Panel.tsx`、`web/src/shell/panels/PanelResizer.tsx`、`web/src/shell/panels/views.tsx` | done |
 | S3 | `web/src/shell/connections/ConnectionsPanel.tsx`、`ConnectionsDialogs.tsx`、`web/src/shell/Shell.tsx` | done |
+| S3 | `web/src/shell/MenuBar.tsx`、`web/src/shell/panels/PanelLayoutButtons.tsx`（OWNER 反馈补三面板显隐按钮） | done |
 | S3 | `web/src/actions/invoke.ts`、`web/src/actions/registry.ts`、`web/src/actions/key.ts` | done |
 | S3 | `web/src/styles/shell.css`、`web/src/locales/zh-CN.json` | done |
 | S4 | `review.md`（`RV-0010` v0.1，通过、blocking 0、minor 13） | review |
@@ -86,7 +87,7 @@ related_tasks: ["TASK-0001", "TASK-0007", "TASK-0020"]
 
 | ID | 原因 | 影响子任务 | 解除条件 | 状态 |
 | --- | --- | --- | --- | --- |
-| B-01 | `RV-0010` 第 4、5 条有条件接受：四项真机走查未回执；`FR-035` 的「持久化」措辞修订未获批准 | TASK-0023/S4-02 | OWNER 把四项结果与实际数值写入 `work-log.md`（左右停在 264 与 200/600、底部 120/600、重启回出厂），并批准 `FR-035` 改为「本次运行内记忆」 | open |
+| B-01 | `RV-0010` 第 4、5 条有条件接受：真机走查仅部分回执（迁移与尺寸可用）；底色差与缺布局按钮已按 OWNER 反馈修正，待复验；布局持久化方向需需求/设计另立后续单元 | TASK-0023/S4-02 | OWNER 复验面板底色与三枚布局按钮，回执底部清空与尺寸极值；确认首版按运行期记忆、持久化另开需求/单元 | open |
 
 ## 9 变更记录
 
@@ -96,6 +97,7 @@ related_tasks: ["TASK-0001", "TASK-0007", "TASK-0020"]
 | 2026-11-30 | S3 完成：三面板切片与容器、九条视图动作接线、焦点归属收口；tsc/eslint 0 error，328 条用例通过，首屏 gzip 105.40KB | code-generator-js-ts |
 | 2026-11-30 | 连接库对话框上移到壳层 `ConnectionsDialogs`，避免切换页签或隐藏面板后对话框被埋在隐藏节点；复跑检查仍全绿 | code-generator-js-ts |
 | 2026-11-30 | S4 评审通过（`RV-0010` v0.1，blocking 0、minor 13），G4 由 OWNER 确认；四项偏离与 `FR-035` 措辞冲突待 OWNER 走查与需求修订回执 | task-coordinator |
+| 2026-12-01 | OWNER 真机反馈：迁移与尺寸可用；面板底色变灰、缺三枚布局按钮、重启重置布局。已恢复 `.panel-body` 为 `--bg-1`、在菜单栏补左/底/右按钮；持久化登记为后续需求 | code-generator-js-ts |
 
 ## 10 模板变更记录
 

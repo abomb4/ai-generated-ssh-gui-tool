@@ -25,6 +25,18 @@
   position: relative;
 }
 
+.menubar-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+  margin-left: auto;
+}
+
+.menubar-actions .icon-btn.active {
+  background: var(--ac-soft);
+  color: var(--ac);
+}
+
 .menubar-item {
   padding: var(--sp-1) var(--sp-3);
   border: 0;
@@ -312,7 +324,8 @@
   flex: 1;
   min-height: 0;
   overflow: hidden;
-  background: var(--bg-0);
+  /* 面板内容与面板同底色；浅色主题下为白色，与 TASK-0005 的单面板观感一致 */
+  background: var(--bg-1);
 }
 
 .panel-view {

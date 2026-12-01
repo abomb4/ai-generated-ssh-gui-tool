@@ -14,6 +14,7 @@ import { buildMenuModel, formatCombo } from '../actions/menu';
 import type { MenuActionModel, MenuModel } from '../actions/menu';
 import type { MenuId, SubmenuId } from '../actions/registry';
 import { t } from '../locales';
+import { PanelLayoutButtons } from './panels/PanelLayoutButtons';
 
 interface MenuRowProps {
   readonly item: MenuActionModel;
@@ -188,6 +189,7 @@ export function MenuBar(): JSX.Element {
           </div>
         );
       })}
+      <PanelLayoutButtons />
     </nav>
   );
 }
