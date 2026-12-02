@@ -20,7 +20,7 @@ reviewed_scope:
   - web/src/shell/send.test.ts
 based_on: ["REQ-0001", "DD-0001", "PL-0001"]
 reviewer: code-reviewer
-version: 0.1
+version: 0.2
 updated: 2026-12-02
 ---
 
@@ -108,9 +108,45 @@ updated: 2026-12-02
 | 版本 | 日期 | 变更内容 | 作者 |
 | --- | --- | --- | --- |
 | 0.1 | 2026-12-02 | 初稿（基于模板 v1.0）：门禁与追溯检查、4 条 minor、四项已登记偏离判定、结论通过 | code-reviewer |
+| 0.2 | 2026-12-02 | 复评追加「复核记录」：R-001 至 R-004 逐条关闭，blocking 仍为 0 | code-reviewer |
 
 ## 8 模板变更记录
 
 | 模板版本 | 日期 | 变更内容 |
 | --- | --- | --- |
 | 1.0 | 2026-11-18 | 初版：门禁与追溯前置检查、问题分级、规范执行表（先语言硬约束、后通用各节）、结论二选一 |
+
+## 9 复核记录
+
+### 9.1 复核信息
+
+复核对象是按 `RV-0013`、`RV-0014` 整改的批次：`eb36b12`（R-001 至 R-006），以及其后 `2aa058a`、`9b8d94b` 对发送框右键的两处补修。本文件只复核 `RV-0013` 的 R-001 至 R-004，工具栏相关条目见 `RV-0014` 的复核记录。
+
+本会话为独立复评会话：未阅读 `TASK-0027`、`TASK-0028` 的 `work-log.md`，判断只来自初稿、任务卡、交接摘要、已确认设计与当前代码；初稿内容未改写，仅在文末追加本记录。
+
+### 9.2 逐条核对
+
+| 问题 | 状态 | 证据 |
+| --- | --- | --- |
+| R-001 忙碌期输入与清空边界 | 已关闭 | `web/src/shell/SendBar.tsx:128` 范围按钮 `disabled={busy}`，`:134` 输入框 `readOnly={busy}`；`:64` ~ `:65` 在发送前快照 `command` 与 `activeScope`，`:86` 用快照写记录，`:88` ~ `:89` 仅当 `current === command` 才清空，等待期新输入不再被误删。D-002 的「成功后才清空」条件同时满足 |
+| R-002 样式追溯 | 已关闭 | `web/src/styles/shell.css:4` 新增 `Ref: TASK-0027 / FR-023、FR-024（发送栏、快捷命令栏与发送记录样式）`，与 `:5` 的 `TASK-0028` 行并存，发送栏与快捷命令栏样式段可反查到本任务 |
+| R-003 记录切片用例 | 已关闭 | 新增 `web/src/stores/sendlog.test.ts` 三条：`shouldKeepSuspectsOnAppend`（`suspects` 原样透传）、`shouldDropOldestWhenLimitReached`（写入 201 条后长度 200、首条 `cmd-200`、末条 `cmd-1`）、`shouldResetRecordsOnClear`；与 `web/src/stores/sendlog.ts:66` 的 `slice(0, SEND_RECORD_LIMIT)` 对应，本轮实测该文件 3 条通过 |
+| R-004 快捷命令加载失败提示 | 已关闭 | `web/src/shell/QuickBar.tsx:74` 读 `error`，`:100` ~ `:111` 在「无命令且有错误」时显示「加载失败：{reason}」并把原因挂在 `title`，`:106` 提供重试；`quick.error`、`quick.retry` 已在 `web/src/locales/zh-CN.json:301` ~ `:302` 登记；`web/src/stores/snippets.ts:86` 的 `load` 在重试开始时清空旧错误，成功后回到空态，失败态与「确实没有命令」可分 |
+
+### 9.3 复核命令与结果
+
+| 命令 | 结果 |
+| --- | --- |
+| `npx tsc --noEmit` | 0 error |
+| `npx eslint .` | 0 error |
+| `npx vitest run` | 34 文件 389 条通过（`sendlog.test.ts` 3 条、`send.test.ts` 11 条） |
+
+### 9.4 复核观察（不构成问题）
+
+- 忙碌期展开按钮仍可点击，展开与收起不改动文本；`readOnly` 只挡键入，应用内文本菜单的粘贴与剪切仍能改文本，但结束时按「是否等于已提交文本」判定，不会误删，仍落在 D-002 的语义内。
+- 两条相关用例都不依赖时钟与网络：`append` 的时间戳只用于展示，上限用例按数量与顺序断言。
+
+### 9.5 复核结论
+
+- 本批复核 4 条全部关闭；新增 blocking 0、新增 minor 0，`RV-0013` 的 blocking 仍为 0。
+- 请 `OWNER` 确认的一句话：`RV-0013` 复评维持通过，R-001 至 R-004 已全部关闭、blocking 仍为 0，请与 `RV-0014` 及 `DD-0001` v1.8 的 `G2` 增量同批确认 `G4`，本任务即可归档。
