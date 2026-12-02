@@ -21,18 +21,29 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 HARNESS = ROOT / '.harness'
-ACTIVE_ROOT = HARNESS / 'tasks' / 'active'
-ARCHIVE_ROOT = HARNESS / 'tasks' / 'archive'
-ACTIVE_INDEX = HARNESS / 'tasks' / 'INDEX.md'
-ARCHIVE_INDEX = ARCHIVE_ROOT / 'INDEX.md'
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import harness_config as cfg  # noqa: E402  —— 路径 / ID / 干系人标识统一从 manifest 读取
+
+MANIFEST = cfg.load_manifest()
+ACTIVE_ROOT = cfg.get_path(MANIFEST, 'tasks_active')
+ARCHIVE_ROOT = cfg.get_path(MANIFEST, 'tasks_archive')
+ACTIVE_INDEX = cfg.get_path(MANIFEST, 'tasks_index')
+ARCHIVE_INDEX = cfg.get_path(MANIFEST, 'tasks_archive_index')
+IMPLEMENTATION_PLAN = cfg.get_path(MANIFEST, 'implementation_plan')
 REQUIRED_FILES = ('task.md', 'handoff-context.md', 'work-log.md')
-TASK_ID_RE = re.compile(r'^TASK-\d{4}$')
+TASK_MODES = MANIFEST.get('task_modes', {})
+MODE_REQUIRED_FILES = {
+    name: tuple(config.get('required_files', REQUIRED_FILES))
+    for name, config in TASK_MODES.items() if isinstance(config, dict) and 'required_files' in config
+}
+TASK_ID_RE = cfg.id_regex(MANIFEST, 'task')
 DATE_LENGTH = 10
 DEFAULT_KNOWLEDGE = '无（待沉淀）'
 DONE_STATUS = 'done'
 ARCHIVED_STATUS = 'archived'
-G5_PENDING_ROW = '| G5 归档 | 待确认 | OWNER / — |'
-G5_CONFIRMED_PREFIX = '| G5 归档 | 已确认 | OWNER / '
+STAKEHOLDER = cfg.primary_stakeholder(MANIFEST)
+G5_PENDING_ROW = f'| G5 归档 | 待确认 | {STAKEHOLDER} / — |'
+G5_CONFIRMED_PREFIX = f'| G5 归档 | 已确认 | {STAKEHOLDER} / '
 
 
 def read_lines(path):
@@ -181,12 +192,16 @@ def main(argv):
         print('错误：归档目标已存在：' + str(destination), file=sys.stderr)
         return 2
 
-    for name in REQUIRED_FILES:
+    metadata = parse_frontmatter(source / 'task.md')
+    task_mode = metadata.get('mode') or TASK_MODES.get('default', 'full')
+    if task_mode not in MODE_REQUIRED_FILES:
+        print('错误：任务 mode 未登记在 manifest.task_modes：' + task_mode, file=sys.stderr)
+        return 2
+    for name in MODE_REQUIRED_FILES[task_mode]:
         if not (source / name).is_file():
-            print('错误：任务缺少必备文件：' + name, file=sys.stderr)
+            print(f'错误：任务（{task_mode}）缺少必备文件：' + name, file=sys.stderr)
             return 2
 
-    metadata = parse_frontmatter(source / 'task.md')
     status = metadata.get('status', '')
     if DONE_STATUS != status:
         print('错误：任务状态必须为 done，当前为：' + status, file=sys.stderr)
@@ -211,7 +226,7 @@ def main(argv):
         print('演练：不修改任何文件。')
         print('将移动：' + str(source) + ' -> ' + str(destination))
         print('将更新：task.md、handoff-context.md、活跃索引、归档索引')
-        print('请更新 docs/04-implementation-plan.md 的单元状态与验证证据。')
+        print(f'请更新 {IMPLEMENTATION_PLAN.relative_to(ROOT)} 的单元状态与验证证据。')
         return 0
 
     shutil.move(str(source), str(destination))
@@ -234,7 +249,7 @@ def main(argv):
     write_lines(ARCHIVE_INDEX, archive_lines)
 
     print('已归档任务：' + task_id)
-    print('请更新 docs/04-implementation-plan.md 的单元状态与验证证据。')
+    print(f'请更新 {IMPLEMENTATION_PLAN.relative_to(ROOT)} 的单元状态与验证证据。')
     return 0
 
 

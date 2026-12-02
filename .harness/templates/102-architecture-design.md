@@ -17,6 +17,7 @@ version: 0.1                # 0.x 未确认草稿；确认时升 1.0 作基线�
 updated: YYYY-MM-DD
 author: ""
 confirmed_by: ""            # 固定填 OWNER
+confirmed_commit: ""          # 确认时的提交号（git rev-parse --short HEAD），用于审计追溯
 confirmed_at: ""
 ---
 

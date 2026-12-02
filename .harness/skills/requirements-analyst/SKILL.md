@@ -69,7 +69,7 @@ allowed-tools:
 7. 写完正文后运行 `python .harness/scripts/markdown-number-fix.py docs/01-requirements.md` 统一编号，**不要手工数编号**。
 8. 运行 `python .harness/scripts/doc-lint.py --gate`，按提示逐条修复到 0 error。它会核对章节与表格列是否与模板一致、`SC/FR/NFR/C/A/Q` 编号格式与唯一性、引用是否都有定义、场景与功能是否互相覆盖、有无模糊表述与模板占位符残留。
 9. 文档状态置 `review`，向用户提出确认请求，列出 `Q-xxx` 待决问题。
-10. 用户明确确认后：状态改 `confirmed`，`confirmed_by` 填 `OWNER`、填 `confirmed_at`，写变更记录。
+10. 用户明确确认后：状态改 `confirmed`，`confirmed_by` 填 `OWNER`（按 `manifest.stakeholders`），用 `git rev-parse --short HEAD` 取提交号填 `confirmed_commit`、填 `confirmed_at`，写变更记录。
 
 ## 6 需求变更（已 confirmed 之后）
 

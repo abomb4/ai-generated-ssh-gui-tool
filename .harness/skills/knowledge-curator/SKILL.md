@@ -39,8 +39,9 @@ allowed-tools:
    - `domain-glossary.md`：术语与定义
    - `decisions.md`：决策摘要（D-xxx / ADR 索引）
    - `lessons-learned.md`：经验教训（L-xxx）
-3. 每条必须：不超过一屏、带 `source: TASK-xxxx`、带 `date: YYYY-MM-DD`、一句话结论优先。
-4. 更新 `knowledge/INDEX.md`，新增条目只登记、不覆盖旧条目；索引与条目文件必须**双向一致**（漏登或空登记都会被 `scripts/harness-check.py` 判为 error）。
+3. ID 不手填：新增前运行 `python .harness/scripts/knowledge-id.py <D|L|P>` 取下一个 ID，按返回顺序使用。
+4. 每条必须：不超过一屏、带来源与日期、一句话结论优先；2026-12-02 起的新条目还要写「适用」（适用范围 / 前提）与「失效 / 被替代」（无则写「无」）。
+5. 更新 `knowledge/INDEX.md`，新增条目只登记、不覆盖旧条目，同分类按 ID 升序；索引与条目文件必须**双向一致**（漏登、空登记或乱序都会被 `scripts/harness-check.py` 判为 error）。
 5. **不写入**：临时路径、工具报错、单次调试过程、可在日志查到的流水账。
 
 ### 4.2 归档任务
@@ -59,6 +60,7 @@ allowed-tools:
 ## 6 约束
 
 - 知识条目短小精准；不确定是否可复用时宁可不写。
-- 不改写历史条目，只追加或标注「已被 D-xxx 取代」。
+- ID 由脚本分配，不手填；索引按 ID 升序，不手工插队。
+- 不改写历史条目，只追加或标注「失效 / 被替代：D-xxx」。
 - 不在归档目录里继续工作；需要后续变更请新建任务并关联原任务 ID。
 - 禁止扫描归档目录寻找参考，除非用户明确指定任务 ID。

@@ -2,6 +2,8 @@
 
 AI 在本仓库工作的**唯一入口**。规范优先于习惯；与用户当前指令冲突时以用户指令为准。
 
+`.harness/` 是**过程治理层**，不替代交付有效性验证：真机兼容、性能基准、用户反馈与商业取舍仍由干系人另行确认，门禁全绿不等于产品可用。边界详见 `.harness/README.md`。
+
 ## 1 项目用途
 
 本仓库用于开发 **Lithium Terminal**（简称 **LithTerm**）：一款跨平台桌面 SSH 终端客户端，目标是替代 Xshell / WindTerm 等工具，具备连接管理、隧道、SFTP、多标签分屏、命令面板、明暗主题等能力，且内存与启动开销显著低于 Electron 方案。当前处于需求阶段，工程文档在 `docs/`，AI 工程资产在 `.harness/`。
@@ -44,6 +46,6 @@ AI 在本仓库工作的**唯一入口**。规范优先于习惯；与用户当�
 | `.harness/tasks/active/` | 在办任务，默认只检索这里 |
 | `.harness/tasks/archive/` | 已完成任务，默认不检索 |
 | `.harness/tmp/` | AI 临时文件，按会话归拢；内容不入 git |
-| `.harness/scripts/` | 编号脚本、计划编辑脚本（`plan-edit.py`）、资产自检、文档合规校验、技能链接脚本、临时文件清理脚本 |
+| `.harness/scripts/` | 编号脚本、计划编辑脚本（`plan-edit.py`）、资产自检、文档合规校验、代码行统计（`count-lines.py`）、技能链接脚本、临时文件清理脚本 |
 
 详细用法见 `.harness/README.md`。

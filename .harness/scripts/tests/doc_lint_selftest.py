@@ -34,6 +34,7 @@ version: 1.0
 updated: 2026-11-18
 author: AI
 confirmed_by: OWNER
+confirmed_commit: a1b2c3d
 confirmed_at: 2026-11-18 15:00
 ---
 """
@@ -140,14 +141,15 @@ def write_fixtures(target):
         doc_id='ARCH-0001', doc_type='design', stage='S2', owner='design-writer',
         extra='design_level: architecture\nbased_on: ["REQ-0001"]\n'),
         [('需求追溯', ['| FR-002 | CMP-001 | 由渲染器承载 |', '| FR-003 | CMP-001 | 由渲染器承载 |'])])
-    module = build('103-module-design.md', FRONTMATTER.format(
+    module = build('103-implementation-design.md', FRONTMATTER.format(
         doc_id='MOD-0001-01', doc_type='design', stage='S2', owner='design-writer',
-        extra='design_level: module\nbased_on: ["ARCH-0001"]\ncomponent_id: CMP-001\nmodule_name: 渲染器\n'),
-        [('错误码设计', ['| E-1001 | 路径不存在 | 检查输入路径 |']),
-         ('接口契约', ['| API-002 | render(path) -> Tree | path | Tree | E-1001 | path 必须存在 | 是 | 是 |'])])
+        extra='design_level: implementation\nbased_on: ["ARCH-0001"]\ncomponent_id: CMP-001\nmodule_name: 渲染器\n'),
+        [('实现设计', ['本切片承载组件 CMP-001，覆盖渲染器的树构建。']),
+         ('错误码与配置', ['| E-1001 | 路径不存在 | 检查输入路径 |']),
+         ('接口契约', ['| API-002 | render(path) -> Tree | path | Tree | E-1001 | 是 | 幂等 |'])])
     files = {'requirements.md': requirements,
              'architecture-design.md': architecture,
-             'module-design.md': module}
+             'implementation-design.md': module}
     for name, content in files.items():
         (target / name).write_text(content, encoding='utf-8')
 
@@ -195,15 +197,16 @@ CASES = [
         t, 'stakeholder: OWNER', 'stakeholder: 张三')),
     ('架构漏追溯', 'GRP-001', 'architecture-design.md', lambda t: replace(
         t, '| FR-003 | CMP-001 | 由渲染器承载 |\n', '')),
-    ('组件 ID 不存在', 'GRP-002', 'module-design.md', lambda t: replace(
-        t, 'component_id: CMP-001', 'component_id: CMP-009')),
-    ('错误码未登记', 'GRP-004', 'module-design.md', lambda t: replace(
-        t, '| Tree | E-1001 |', '| Tree | E-9999 |')),
+    ('组件 ID 不存在', 'GRP-002', 'implementation-design.md', lambda t: replace(
+        t, '本切片承载组件 CMP-001', '本切片承载组件 CMP-009')),
+    ('错误码未登记', 'GRP-004', 'implementation-design.md', lambda t: replace(
+        t, '| API-002 | render(path) -> Tree | path | Tree | E-1001 | 是 |',
+           '| API-002 | render(path) -> Tree | path | Tree | E-9999 | 是 |')),
 ]
 
 
 def run_lint(work):
-    paths = [str(work / name) for name in ('requirements.md', 'architecture-design.md', 'module-design.md')]
+    paths = [str(work / name) for name in ('requirements.md', 'architecture-design.md', 'implementation-design.md')]
     result = subprocess.run([sys.executable, str(DOC_LINT), *paths, '--gate'],
                             capture_output=True, text=True, encoding='utf-8', errors='replace')
     return result.returncode, result.stdout + result.stderr

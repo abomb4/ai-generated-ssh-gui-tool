@@ -37,7 +37,13 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 HARNESS = ROOT / '.harness'
 TEMPLATES = HARNESS / 'templates'
-DOCS = ROOT / 'docs'
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import harness_config as cfg  # noqa: E402  —— 路径 / 干系人标识统一从 manifest 读取
+
+MANIFEST = cfg.load_manifest()
+DOCS = cfg.get_path(MANIFEST, 'docs')
+STAKEHOLDER_IDS = cfg.stakeholder_ids(MANIFEST)
+PRIMARY_STAKEHOLDER = cfg.primary_stakeholder(MANIFEST)
 # 正式文档统一放 docs/，文件名带两位数字前缀表示软件工程阶段顺序
 DOC_FILE_RE = re.compile(r'^\d{2}-[A-Za-z0-9][A-Za-z0-9-]*\.md$')
 
@@ -360,8 +366,9 @@ class DocLinter:
         for field in expected:
             if not self.meta.get(field):
                 self.add('DOC-001', 1, f'frontmatter 缺少 {field}', 'error' if self.gate else 'warning')
-        if self.meta.get('stakeholder') and self.meta['stakeholder'] != 'OWNER':
-            self.add('DOC-001', 1, f'stakeholder 必须固定为 OWNER，当前为 {self.meta["stakeholder"]}')
+        if self.meta.get('stakeholder') and self.meta['stakeholder'] not in STAKEHOLDER_IDS:
+            allowed = ' / '.join(STAKEHOLDER_IDS)
+            self.add('DOC-001', 1, f'stakeholder 必须是 manifest 登记的标识（{allowed}），当前为 {self.meta["stakeholder"]}')
         if self.meta.get('doc_id') and not re.fullmatch(r'[A-Z]+-\d{4}(?:-\d{2})?', self.meta['doc_id']):
             self.add('DOC-001', 1, f'doc_id 格式不合规：{self.meta["doc_id"]}')
 
@@ -540,9 +547,13 @@ class DocLinter:
         if status != 'confirmed':
             self.add('DOC-002', 1, f'门禁要求 status=confirmed，当前为 {status or "空"}')
         if not self.meta.get('confirmed_by'):
-            self.add('DOC-002', 1, '门禁要求 confirmed_by 已填写（固定 OWNER）')
+            self.add('DOC-002', 1, f'门禁要求 confirmed_by 已填写（登记标识：{PRIMARY_STAKEHOLDER}）')
         if not self.meta.get('confirmed_at'):
             self.add('DOC-002', 1, '门禁要求 confirmed_at 已填写')
+        commit = self.meta.get('confirmed_commit', '')
+        if not re.fullmatch(r'[0-9a-fA-F]{7,40}', commit or ''):
+            self.add('DOC-002', 1,
+                     f'门禁要求 confirmed_commit 锚定确认时的提交号（git rev-parse --short HEAD），当前为 {commit or "空"}')
         if self.kind and self.kind[0] == 'requirements':
             for section in self.root.walk():
                 if not section.title.startswith('待确认问题'):
@@ -696,19 +707,23 @@ def cross_check(docs):
         for section in impl.root.walk():
             if not section.title.startswith('接口契约'):
                 continue
-            for _, header, rows in section.tables:
-                if '错误码' not in header:
-                    continue
-                index = header.index('错误码')
-                for lineno, cells in rows:
-                    if index >= len(cells) or not cells[index]:
+            # 契约表在「接口契约」的子节（跨层命令 / 核心层接口等）里，必须连同子节一起检查；
+            # 只看父节 tables 会让 GRP-004 永不触发（自测曾因此长期假通过）。
+            scopes = [section] + list(section.walk())[1:]
+            for scope in scopes:
+                for _, header, rows in scope.tables:
+                    if '错误码' not in header:
                         continue
-                    for token in re.split(r'[,，、/\s]+', cells[index]):
-                        if not token or token in ('无', '—', '-'):
+                    index = header.index('错误码')
+                    for lineno, cells in rows:
+                        if index >= len(cells) or not cells[index]:
                             continue
-                        if token.upper() not in {code.upper() for code in codes} and not token.isdigit():
-                            add('GRP-004', impl.rel, lineno,
-                                f'接口契约引用的错误码 {token} 未在「错误码与配置」登记')
+                        for token in re.split(r'[,，、/\s]+', cells[index]):
+                            if not token or token in ('无', '—', '-'):
+                                continue
+                            if token.upper() not in {code.upper() for code in codes} and not token.isdigit():
+                                add('GRP-004', impl.rel, lineno,
+                                    f'接口契约引用的错误码 {token} 未在「错误码与配置」登记')
     return findings
 
 

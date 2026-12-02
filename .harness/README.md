@@ -2,6 +2,10 @@
 
 本目录是本仓库 AI 资产的**单一事实源**。AGENTS.md 只保留简短规范，细节全部在这里；机器可读清单见 `manifest.json`，自洽性由 `scripts/harness-check.py` 校验。
 
+**边界：这是过程治理层，不是完整的软件工程方法论。** 它只保证「过程正确且可追溯」——需求 / 设计 / 代码 / 评审 / 归档的门禁、留痕与机器校验。**不覆盖**交付有效性：真机手感与设备兼容、性能基准与容量压测、用户反馈闭环、线上故障与运维、产品取舍的商业判断。这些必须由人（`manifest.stakeholders` 登记的干系人）另行验证，不能用「门禁全绿」替代。
+
+对本体系自身的审核与改进见 `audit/INDEX.md`：它是独立于项目 `tasks/` 的治理层，可随 `.harness/` 整体迁移。
+
 ## 1 设计原则
 
 1. **流程有门禁**：需求确认、设计确认、评审通过是硬门禁，未过门禁不得进入下一阶段。
@@ -22,7 +26,9 @@
 | `knowledge/` | 项目意图、术语、决策摘要、经验 | 知识管理员 | 所有 AI（按需检索） |
 | `tasks/active/` | 在办任务的卡、分解、交接摘要、日志 | 协调员与各角色 | 所有 AI（接手必读） |
 | `tasks/archive/` | 已完成任务 | 协调员 | 仅在明确追溯时读取 |
-| `scripts/` | 技能链接、Markdown 编号、资产校验、正式文档合规校验、实现计划结构化编辑 | 维护者 | 开发者 / 所有写文档的 AI |
+| `audit/` | AI 资产审核结论、改进建议、整改台账与复评记录 | `harness-auditor` | 所有 AI（治理时按索引读取） |
+| `scripts/` | 技能链接、Markdown 编号、资产校验、正式文档合规校验、实现计划结构化编辑、知识 ID 分配、代码行统计 | 维护者 | 开发者 / 所有写文档的 AI |
+| `.github/workflows/` | CI 门禁：push / PR 跑资产自检、文档合规与四个自测 | 维护者 | CI 系统 |
 | `tmp/` | AI 临时文件，按会话分子目录；内容不入库，只保留 `.gitkeep` | 所有 AI | 清理脚本 |
 
 > 需求、架构、实现设计等**项目级正式文档不在本目录**，统一放仓库根的 `docs/`，命名与编号规则见 `docs/README.md`。本目录只放 AI 工作资产与任务留痕。
@@ -40,12 +46,12 @@ S0 接手 → S1 需求分析 → [G1 硬门禁: 用户确认需求]
 
 ## 4 干系人与角色
 
-本项目是单人 + AI 协作。干系人固定为 `OWNER`（唯一真人，**不记真实姓名**），角色按阶段由 AI 承担。
+干系人配置以 `manifest.json` 的 `stakeholders` 为准，脚本从此处读取标识，不在代码里写死。本项目 `mode: single`，唯一真人干系人是 `OWNER`（**不记真实姓名**），角色按阶段由 AI 承担。
 
 - `OWNER`：提出诉求、定优先级、确认需求与设计、终验。
 - AI 角色：分析、设计、实现、评审、沉淀，分别对应各阶段技能。
 
-唯一强制分离的是**实现与评审**：必须新开会话，避免自证。见 `workflow/roles.md`。
+多人项目改 `mode: multi` 并在 `ids` 列出全部标识，角色承担与确认责任见 `workflow/roles.md`——口子已留，脚本不用改。唯一强制分离的是**实现与评审**：至少新开会话，避免自证；多人模式还要求不同真人承担。
 
 ## 5 链接说明
 
@@ -126,10 +132,27 @@ python .harness/scripts/doc-lint.py --list-rules         # 列出规则
 python .harness/scripts/tests/doc_lint_selftest.py
 ```
 
-## 10 约定
+## 10 代码行统计
+
+`count-lines.py` 统计有效行数，并把统计口径与排除范围一起打印出来，口径以它的输出为准：
+
+```bash
+python .harness/scripts/count-lines.py                    # 统计项目根目录
+python .harness/scripts/count-lines.py <dir> --top 20      # 指定目录，附加最大文件榜
+python .harness/scripts/count-lines.py <dir> --by-file     # 附加逐文件明细
+python .harness/scripts/count-lines.py <dir> --json        # 机器可读
+```
+
+口径：总行数 − 空行 − 纯注释行 − 纯括号行 = 代码行（括号行只对代码与样式类文件剔除）；文档类文件按非空行计，不剔注释。排除版本控制目录、编译产物、依赖与缓存、运行时数据、IDE 目录、锁定 / 压缩产物、二进制与大文件，实际剪枝清单随结果输出。改口径后跑自测：
+
+```bash
+python .harness/scripts/tests/count_lines_selftest.py
+```
+
+## 11 约定
 
 - **换行由 git 保证，不设检查也不人工转换**：文本一律 LF，只有 Windows 专用脚本（`.ps1` / `.bat` / `.cmd`）用 CRLF。`.gitattributes` 的 `text` 属性让 git 在 `add` 时把工作区内容归一为 LF 入库，`eol` 属性让 checkout 还原为约定形式；因此工作区即使被某个脚本写成 CRLF，仓库内容仍然合规，无需处理。新增扩展名时在 `.gitattributes` 补一行；接手的旧仓库若已有 CRLF 入库，跑一次 `git add --renormalize .` 再提交即可修正。
-- 干系人：固定 `OWNER`，全仓不写真实姓名。
+- 干系人：标识以 `manifest.json` 的 `stakeholders` 为准（当前 `single` / `OWNER`，不写真实姓名）；多人项目改 `mode` 与 `ids`，脚本从配置读取。
 - **规范分三层**：通用 `standards/_common.md`（语言无关：设计原则、依赖与状态、括号与魔法值、错误、资源归属、并发、安全、测试）+ 语言 `standards/<语言>.md`（只写「不可让渡的硬约束」与「通用条款的落地」两节，**只能收紧、不得放宽**）+ 流程 `workflow/coding.md`（S3 只此一份）。五个 `code-generator-*` 技能不复述流程与条款。
 - 新增语言时必须同时加 `standards/<语言>.md`（含两节）与 `code-generator-<语言>` 技能，`harness-check.py` 会校验两者的对应关系。
 - ID 格式：`TASK-0001`、`REQ-0001`、`ARCH-0001`、`DD-0001`、`PL-0001`、`PU-001`、`RV-0001`、`FR-001`、`NFR-001`、`SC-001`、`C-001`、`A-001`、`Q-001`、`CMP-001`、`IF-001`、`API-001`、`ADR-001`、`R-001`、`D-001`、`L-001`、`P-001`。
@@ -143,5 +166,6 @@ python .harness/scripts/tests/doc_lint_selftest.py
 - Shell 脚本默认只打印 `--help`，只有显式指令才执行；help 末尾附常用用法。
 - **临时文件**：一律写入 `.harness/tmp/<会话ID>/`，用完执行 `clear-ai-tmp.*` 清理；规范见 `workflow/ai-temp-files.md`。
 - **任务归档**：关单后执行 `python .harness/scripts/archive-task.py <TASK-ID>`，禁止直接 `Move-Item` / `mv`。
+- **资产审核与任务分离**：对 `.harness` 自身的审核走 `audit/`，用 `AU-xxxx` / `AF-xxx` / `IM-xxx` 编号，不占 `TASK` 编号；报告按 `YYYY-MM-DD-<语义名>.md` 命名，整改与复评只在原报告追加，规则见 `audit/README.md`。
 - **实现计划**：`docs/04-implementation-plan.md` 只能经 `plan-edit.py` 编辑（`show` / `start` / `progress` / `finish` / `add-unit` / `leftover-add` / `leftover-close` / `sync` / `check`）；脚本负责同步进度总览、空态说明、完成度自检、`updated` 与变更记录，禁止逐段 `replace_in_file`。
 - 知识条目不超过一屏，且必须带来源与日期。

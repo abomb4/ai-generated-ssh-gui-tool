@@ -46,15 +46,19 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-DEFAULT_PLAN = ROOT / 'docs' / '04-implementation-plan.md'
-TASKS_INDEX = ROOT / '.harness' / 'tasks' / 'INDEX.md'
-ARCHIVE_INDEX = ROOT / '.harness' / 'tasks' / 'archive' / 'INDEX.md'
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import harness_config as cfg  # noqa: E402  —— 路径 / ID 前缀统一从 manifest 读取
+
+MANIFEST = cfg.load_manifest()
+DEFAULT_PLAN = cfg.get_path(MANIFEST, 'implementation_plan')
+TASKS_INDEX = cfg.get_path(MANIFEST, 'tasks_index')
+ARCHIVE_INDEX = cfg.get_path(MANIFEST, 'tasks_archive_index')
 
 HEADING_RE = re.compile(r'^(#{1,6})\s+(.*?)\s*$')
 NUMBER_PREFIX_RE = re.compile(r'^\d+(?:\.\d+)*\s+')
 SEPARATOR_CELL_RE = re.compile(r'^[-: ]+$')
-TASK_ID_RE = re.compile(r'TASK-\d{4}')
-PU_ID_RE = re.compile(r'PU-\d{3}')
+TASK_ID_RE = cfg.id_regex(MANIFEST, 'task', anchored=False)
+PU_ID_RE = cfg.id_regex(MANIFEST, 'plan_unit', anchored=False)
 VERSION_RE = re.compile(r'^\d+\.\d+$')
 CHECKBOX_RE = re.compile(r'^\s*-\s*\[( |x|X)\]\s*(.*)$')
 

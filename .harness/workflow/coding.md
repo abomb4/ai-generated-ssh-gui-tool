@@ -7,7 +7,7 @@ S3 的**唯一流程定义**。五个 `code-generator-*` 技能只负责语言�
 ## 1 前置条件（缺一即停）
 
 1. `docs/01-requirements.md` 状态 `confirmed`（G1 已过）。
-2. `docs/02-architecture-design.md`、对应的 `docs/03-module-design-*.md` 状态 `confirmed`（G2 已过）。
+2. `docs/02-architecture-design.md`、`docs/03-implementation-design.md` 状态 `confirmed`（G2 已过）。
 3. 目标语言已确定，对应 `code-generator-*` 技能可用。
 4. 已按下面顺序读完规范与设计。
 
@@ -17,7 +17,7 @@ S3 的**唯一流程定义**。五个 `code-generator-*` 技能只负责语言�
 
 1. `standards/_common.md` —— 语言无关的通用要求。
 2. `standards/<语言>.md` —— 本语言硬约束与通用条款落地。冲突时以更严格者为准。
-3. 当前模块的 `docs/03-module-design-<组件ID>.md`「接口契约」，逐个 `API-xxx` 对齐。
+3. `docs/03-implementation-design.md` 中当前切片的「接口契约」，逐个 `API-xxx` 对齐。
 4. `docs/02-architecture-design.md` 的组件 `CMP-xxx`、外部接口 `IF-xxx` 与约束落实，确认本模块在整体中的位置。
 
 ## 3 步骤

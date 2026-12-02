@@ -1,0 +1,28 @@
+name: Harness gates
+
+# AI 资产门禁：PR / push 必过。只跑治理校验，不构建、不产出构建物。
+# 需要 Python 3.11+；依赖只用标准库，无需 pip install。
+
+on:
+  push:
+    branches: [master, main]
+  pull_request:
+
+jobs:
+  harness-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: 资产自洽性
+        run: python .harness/scripts/harness-check.py
+      - name: 正式文档合规（门禁模式）
+        run: python .harness/scripts/doc-lint.py --gate
+      - name: 校验脚本自测
+        run: |
+          python .harness/scripts/tests/audit_check_selftest.py
+          python .harness/scripts/tests/doc_lint_selftest.py
+          python .harness/scripts/tests/plan_edit_selftest.py
+          python .harness/scripts/tests/count_lines_selftest.py

@@ -23,9 +23,12 @@
   },
   "source_of_truth": ".harness",
   "stakeholders": {
-    "fixed_id": "OWNER",
+    "mode": "single",
+    "ids": ["OWNER"],
+    "primary": "OWNER",
     "name_recorded": false,
-    "rule": "全仓文档与确认人字段一律写 OWNER，不记真实姓名"
+    "rule": "本项目 mode=single，ids 只有 OWNER，文档与确认人字段一律写标识、不记真实姓名；多人项目改 mode=multi 并在 ids 列出全部干系人标识，roles.md 同步定义承担者与确认责任",
+    "review_independence": "session"
   },
   "skill_links": [
     {
@@ -158,11 +161,19 @@
     "skills": ".harness/skills",
     "knowledge": ".harness/knowledge",
     "tasks_active": ".harness/tasks/active",
+    "tasks_index": ".harness/tasks/INDEX.md",
     "tasks_archive": ".harness/tasks/archive",
+    "tasks_archive_index": ".harness/tasks/archive/INDEX.md",
+    "implementation_plan": "docs/04-implementation-plan.md",
+    "audit": ".harness/audit",
+    "audit_readme": ".harness/audit/README.md",
+    "audit_index": ".harness/audit/INDEX.md",
     "scripts": ".harness/scripts",
     "docs": "docs",
     "docs_readme": "docs/README.md",
+    "knowledge_index": ".harness/knowledge/INDEX.md",
     "ai_temp": ".harness/tmp",
+    "ci_workflow": ".github/workflows/harness-gates.yml",
     "ai_temp_policy": ".harness/workflow/ai-temp-files.md"
   },
   "skills": [
@@ -220,6 +231,11 @@
       "id": "git-commit",
       "stage": "all",
       "path": "skills/git-commit/SKILL.md"
+    },
+    {
+      "id": "harness-auditor",
+      "stage": "governance",
+      "path": "skills/harness-auditor/SKILL.md"
     }
   ],
   "standards": {
@@ -256,12 +272,24 @@
     "implementation_design": ".harness/templates/103-implementation-design.md",
     "implementation_plan": ".harness/templates/104-implementation-plan.md",
     "task": ".harness/templates/201-task.md",
+    "task_lite": ".harness/templates/206-task-lite.md",
     "handoff_context": ".harness/templates/202-handoff-context.md",
     "work_log": ".harness/templates/203-work-log.md",
     "review": ".harness/templates/204-review.md",
+    "audit_report": ".harness/templates/205-audit-report.md",
     "subtask_directory_rule": "单个子任务需独立交接、含 3 个以上可独立验收产物、或产物超过 3 个文件时，建 <子任务ID>/ 目录并复用对应模板"
   },
   "scripts": {
+    "shared_config": {
+      "path": ".harness/scripts/harness_config.py",
+      "purpose": "所有脚本共用的 manifest 读取入口：路径、ID 前缀、干系人标识从这里取，禁止硬编码"
+    },
+    "knowledge_id": {
+      "path": ".harness/scripts/knowledge-id.py",
+      "usage": "python .harness/scripts/knowledge-id.py <D|L|P> [--count N]",
+      "purpose": "按知识索引的最大序号连续分配新条目 ID，禁止人工推测编号",
+      "when": "新增知识条目之前"
+    },
     "number_headings": {
       "path": ".harness/scripts/markdown-number-fix.py",
       "usage": "python .harness/scripts/markdown-number-fix.py <file.md> [--no-backup] [--check]",
@@ -280,8 +308,16 @@
     "check_assets": {
       "path": ".harness/scripts/harness-check.py",
       "usage": "python .harness/scripts/harness-check.py [--quiet]",
-      "purpose": "校验 manifest 路径、技能 frontmatter、规范分层（语言规范两节 + 每种语言有技能承接）、模板字段、知识索引一致性、任务目录完整性、硬引用序号、标题编号、在办任务正式文档的 doc-lint 结果",
-      "when": "提交前、归档后、修改任何 .harness 资产之后"
+      "purpose": "校验 manifest 路径、技能 frontmatter、规范分层（语言规范两节 + 每种语言有技能承接）、模板字段、知识索引一致性、任务目录完整性、审核报告命名与索引、硬引用序号、标题编号、在办任务正式文档的 doc-lint 结果",
+      "when": "提交前、归档后、修改任何 .harness 资产之后",
+      "selftest": ".harness/scripts/tests/audit_check_selftest.py"
+    },
+    "count_lines": {
+      "path": ".harness/scripts/count-lines.py",
+      "usage": "python .harness/scripts/count-lines.py [<dir>] [--ext .rs] [--exclude NAME] [--top N] [--by-file] [--json] [--verbose]",
+      "purpose": "统计有效行数（总行数 - 空行 - 纯注释行）与文档资产行数，并打印统计口径、排除范围与实际剪枝清单",
+      "when": "需要向用户或文档报告代码规模时；口径变更后同步更新自测",
+      "selftest": ".harness/scripts/tests/count_lines_selftest.py"
     },
     "link_skills_windows": ".harness/scripts/link-skills.ps1",
     "link_skills_unix": ".harness/scripts/link-skills.sh",
@@ -310,6 +346,23 @@
     }
   },
   "work_log_order": "newest_first",
+  "task_modes": {
+    "default": "full",
+    "values": ["lite", "full"],
+    "full": {
+      "description": "现行完整流程：task.md + handoff-context.md + work-log.md 三份留痕，按阶段过 G1/G2/G4",
+      "required_files": ["task.md", "handoff-context.md", "work-log.md"]
+    },
+    "lite": {
+      "description": "轻量流程：仅 task.md 一份留痕，交接摘要与工作日志作为其内小节；门禁与验证一律不省",
+      "required_files": ["task.md"],
+      "eligible_when": "任务范围已明确且同时满足：①单一可验收交付物；②预计改动不超过 3 个文件；③不修改已确认需求 / 设计基线，不新增 FR / NFR / API / ADR；④不涉及 G1 / G2 门禁交付物",
+      "ineligible_examples": ["需求或设计文档创建与修改", "新模块或多切片实现", "跨模块接口变更", "安全 / 并发 / 数据模型改动", "无法在 task.md 写清验收标准的任务"],
+      "still_required": ["G4 新会话评审", "standards 逐条自查", "测试与静态检查全绿", "harness-check.py 与 doc-lint.py", "变更记录与追溯 ID"],
+      "exemptions": ["handoff-context.md", "work-log.md 独立文件", "docs/04-implementation-plan.md 单元同步", "知识条目抽取（除非有明确可复用结论）"]
+    },
+    "decision_rule": "S0 建任务时按 eligible_when 判定并在 task.md 的 frontmatter mode 与「模式判定」节写明理由；任一条件不满足或判不准即 full。执行中范围膨胀到不满足条件时立即升 full 并在变更记录说明，不得反之降级以规避门禁。"
+  },
   "task_granularity": "一个任务只承载一个可验收交付物（一份文档 / 一个模块的实现与测试 / 一次评审），不跨阶段；门禁通过即关单归档，下一个交付物另开新任务；原始诉求只在根任务 TASK-0001 保留一份，下游以 related_tasks 单向引用上游",
   "design_doc_identity": "设计文档用独立 doc_id 与 related_tasks 列表，不绑定单一 task_id（多个任务可共同设计/调整/校验）",
   "section_reference_rule": "引用章节一律用标题名或 ID，禁止「第 N 节」（编号由脚本生成，会漂移）",
@@ -331,6 +384,9 @@
     "plan_doc": "PL-0001",
     "plan_unit": "PU-001",
     "review_doc": "RV-0001",
+    "audit_doc": "AU-0001",
+    "audit_finding": "AF-001",
+    "audit_improvement": "IM-001",
     "functional_requirement": "FR-001",
     "nonfunctional_requirement": "NFR-001",
     "scenario": "SC-001",
@@ -376,6 +432,12 @@
       "待确认",
       "已确认",
       "已豁免"
+    ],
+    "audit": [
+      "draft",
+      "review",
+      "remediation",
+      "closed"
     ]
   },
   "docs": {

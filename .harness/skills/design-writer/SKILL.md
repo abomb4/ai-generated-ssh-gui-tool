@@ -85,7 +85,7 @@ python .harness/scripts/markdown-number-fix.py docs/03-implementation-design.md
 python .harness/scripts/doc-lint.py --gate
 ```
 
-0 error 后再置 `review`，向用户呈现架构与实现设计并请求确认。它核对：每条 `FR/NFR/C` 是否被架构覆盖、架构中的每个 `CMP` 是否都在实现设计中出现、每个 ADR 是否有正文、接口引用的错误码是否已登记、表格列是否与模板一致。用户明确确认后改 `confirmed`，`confirmed_by` 填 `OWNER`，记录日期与变更。
+0 error 后再置 `review`，向用户呈现架构与实现设计并请求确认。它核对：每条 `FR/NFR/C` 是否被架构覆盖、架构中的每个 `CMP` 是否都在实现设计中出现、每个 ADR 是否有正文、接口引用的错误码是否已登记、表格列是否与模板一致。用户明确确认后改 `confirmed`，`confirmed_by` 填 `OWNER`（按 `manifest.stakeholders`），用 `git rev-parse --short HEAD` 取提交号填 `confirmed_commit`，记录日期与变更。
 
 ## 5 输出
 

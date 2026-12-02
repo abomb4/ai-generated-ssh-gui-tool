@@ -18,6 +18,9 @@
        docs/ 只放带两位数字前缀的正式文档，约定说明见 docs/README.md
     J. 临时目录：`.harness/tmp/` 下的会话目录名符合工作流白名单（小写字母、数字、连字符，≤64），
        否则清理脚本会拒绝，目录变成残留
+    K. 审核：audit/ 报告命名（YYYY-MM-DD-<语义名>.md）、frontmatter、固定章节与 INDEX 双向一致
+    L. 路径：现行规范里反引号引用的 docs/*.md 必须真实存在（含通配符时须有匹配文件）；
+       audit/ 报告、tasks/archive/ 与 tmp/ 属历史快照，豁免
 
 不做换行检查：换行由 `.gitattributes` 在 add / checkout 时保证（提交进仓库的一律 LF，
 检出时文本为 LF、Windows 脚本为 CRLF），工作区现状不影响仓库内容，无需脚本校验。
@@ -41,9 +44,16 @@ DOC_FILE_RE = re.compile(r'^\d{2}-[A-Za-z0-9][A-Za-z0-9-]*\.md$')
 INDEX_ENTRY_RE = re.compile(r'^## ([A-Z]{1,5}-\d+)[：:]', re.MULTILINE)
 INDEX_ROW_RE = re.compile(r'^\|\s*([A-Z]{1,5}-\d+)\s*\|', re.MULTILINE)
 SECTION_REF_RE = re.compile(r'第\s?\d+\s?节')
-REQUIRED_TASK_FILES = ('task.md', 'handoff-context.md', 'work-log.md')
+DOC_PATH_RE = re.compile(r'`(docs/[A-Za-z0-9][A-Za-z0-9<>*\-]*\.md)`')
+# 历史快照豁免：审核报告是可追溯证据，归档任务与临时目录不参与现行路径校验
+PATH_CHECK_EXEMPT = ('audit', 'tasks/archive', 'tmp')
+DEFAULT_REQUIRED_TASK_FILES = ('task.md', 'handoff-context.md', 'work-log.md')
 TEMP_SESSION_RE = re.compile(r'^[a-z0-9][a-z0-9-]*$')
 MAX_TEMP_SESSION_LENGTH = 64
+AUDIT_DIR = HARNESS / 'audit'
+AUDIT_FILE_RE = re.compile(r'^(\d{4}-\d{2}-\d{2})-[a-z0-9]+(?:-[a-z0-9]+)*\.md$')
+AUDIT_ID_RE = re.compile(r'^AU-\d{4}$')
+AUDIT_SECTIONS = ('审核范围与方式', '评分与发现概览', '维度外发现', '维度详述', '改进建议', '整改台账', '复评记录')
 
 errors = []
 warnings = []
@@ -187,6 +197,17 @@ def check_knowledge():
     index_text = index_path.read_text(encoding='utf-8')
     declared = set(INDEX_ROW_RE.findall(index_text))
 
+    # 索引必须按 ID 数值升序展示，禁止手工插队（XF-002）
+    last_by_prefix = {}
+    for ident in INDEX_ROW_RE.findall(index_text):
+        match = re.match(r'^([A-Z]+)-(\d+)$', ident)
+        if not match:
+            continue
+        prefix, number = match.group(1), int(match.group(2))
+        if prefix in last_by_prefix and number < last_by_prefix[prefix]:
+            fail(f'knowledge/INDEX.md 的 {ident} 排在 {prefix}-{last_by_prefix[prefix]} 之后，索引必须按 ID 升序')
+        last_by_prefix[prefix] = max(number, last_by_prefix.get(prefix, 0))
+
     actual = {}
     for path in sorted((HARNESS / 'knowledge').glob('*.md')):
         if path.name in ('INDEX.md', 'README.md'):
@@ -197,6 +218,13 @@ def check_knowledge():
             block = text.split(f'## {ident}', 1)[1].split('\n## ', 1)[0]
             if '来源' not in block or '日期' not in block:
                 fail(f'{path.name} 的 {ident} 缺少来源或日期')
+            # 新条目必须声明适用范围与失效条件；历史条目（2026-12-02 前）不回溯
+            date_match = re.search(r'日期[**：:]\s*(\d{4}-\d{2}-\d{2})', block)
+            if date_match and date_match.group(1) >= '2026-12-02':
+                if '适用' not in block:
+                    fail(f'{path.name} 的 {ident} 缺少「适用」字段：新条目必须声明适用范围')
+                if '失效' not in block and '替代' not in block:
+                    fail(f'{path.name} 的 {ident} 缺少失效 / 被替代说明（无则写「无」）')
 
     for ident in sorted(set(actual) - declared):
         fail(f'知识条目 {ident}（{actual[ident]}）未登记到 knowledge/INDEX.md')
@@ -204,25 +232,110 @@ def check_knowledge():
         fail(f'knowledge/INDEX.md 登记的 {ident} 在条目文件中不存在')
 
 
-def check_tasks():
+def check_tasks(manifest):
     active_dir = HARNESS / 'tasks' / 'active'
     index_path = HARNESS / 'tasks' / 'INDEX.md'
     index_ids = set(INDEX_ROW_RE.findall(index_path.read_text(encoding='utf-8'))) if index_path.is_file() else set()
+    modes = (manifest or {}).get('task_modes', {})
+    allowed_modes = set(modes.get('values', ('lite', 'full')))
+    required_by_mode = {
+        name: tuple(config.get('required_files', DEFAULT_REQUIRED_TASK_FILES))
+        for name, config in modes.items() if isinstance(config, dict) and 'required_files' in config
+    }
+    default_required = required_by_mode.get(modes.get('default', 'full'), DEFAULT_REQUIRED_TASK_FILES)
 
     for task_dir in sorted(p for p in active_dir.iterdir() if p.is_dir()) if active_dir.is_dir() else []:
         if not re.match(r'^TASK-\d{4}$', task_dir.name):
             fail(f'任务目录命名不合规（应 TASK-0001）：{task_dir.name}')
             continue
-        for required in REQUIRED_TASK_FILES:
-            if not (task_dir / required).is_file():
-                fail(f'{task_dir.name} 缺少 {required}')
         task_card = task_dir / 'task.md'
+        mode = 'full'
         if task_card.is_file():
-            data, _ = parse_frontmatter(task_card)
+            data, text = parse_frontmatter(task_card)
             if data.get('doc_id') != task_dir.name:
                 fail(f'{task_dir.name}/task.md 的 doc_id 与目录名不一致：{data.get("doc_id")}')
+            declared_mode = data.get('mode')
+            if declared_mode:
+                mode = declared_mode
+                if mode not in allowed_modes:
+                    fail(f'{task_dir.name}/task.md 的 mode 不合规（应 {"/".join(sorted(allowed_modes))}）：{mode}')
+                if '模式判定' not in text:
+                    fail(f'{task_dir.name}/task.md 缺少「模式判定」节：定级理由必须落文')
+                if not re.search(r'判定[:：]\s*\S', text):
+                    fail(f'{task_dir.name}/task.md 的「模式判定」未填写理由')
+        for required in required_by_mode.get(mode, default_required):
+            if not (task_dir / required).is_file():
+                fail(f'{task_dir.name}（{mode}）缺少 {required}')
         if task_dir.name not in index_ids:
             fail(f'任务 {task_dir.name} 未登记到 tasks/INDEX.md')
+
+
+def check_audits(manifest):
+    """审核报告：命名、frontmatter、固定章节与索引双向一致。治理结论必须可追溯。"""
+    if not AUDIT_DIR.is_dir():
+        fail('audit/ 目录不存在：AI 资产审核必须有独立治理目录')
+        return
+    index_path = AUDIT_DIR / 'INDEX.md'
+    if not index_path.is_file():
+        fail('audit/INDEX.md 不存在：审核报告必须通过索引发现')
+        return
+
+    index_text = index_path.read_text(encoding='utf-8')
+    declared = {}
+    for line in index_text.splitlines():
+        match = INDEX_ROW_RE.match(line)
+        if not match:
+            continue
+        ident = match.group(1)
+        cells = [cell.strip().strip('`') for cell in line.strip().strip('|').split('|')]
+        if ident in declared:
+            fail(f'audit/INDEX.md 重复登记 {ident}')
+        declared[ident] = cells[2] if len(cells) > 2 else ''
+
+    statuses = set((manifest or {}).get('status_conventions', {}).get('audit', []))
+    actual_docs = set()
+    seen_ids = set()
+    for path in sorted(AUDIT_DIR.glob('*.md')):
+        if path.name in ('README.md', 'INDEX.md'):
+            continue
+        name_match = AUDIT_FILE_RE.match(path.name)
+        if not name_match:
+            fail(f'audit/{path.name} 命名不合规（应 YYYY-MM-DD-<语义名>.md，语义名小写连字符）')
+            continue
+        actual_docs.add(path.name)
+
+        data, text = parse_frontmatter(path)
+        ident = data.get('audit_id', '')
+        if not AUDIT_ID_RE.match(ident):
+            fail(f'audit/{path.name} 的 audit_id 不合规（应 AU-0001）：{ident}')
+        elif ident in seen_ids:
+            fail(f'审核 ID {ident} 重复：{path.name}')
+        seen_ids.add(ident)
+
+        if data.get('doc_type') != 'audit':
+            fail(f'audit/{path.name} 的 doc_type 必须为 audit')
+        date = data.get('date', '')
+        if not re.match(r'^\d{4}-\d{2}-\d{2}$', date):
+            fail(f'audit/{path.name} 的 date 不合规（应 YYYY-MM-DD）：{date}')
+        elif date != name_match.group(1):
+            fail(f'audit/{path.name} 文件名日期 {name_match.group(1)} 与 frontmatter date {date} 不一致')
+        if statuses and data.get('status') not in statuses:
+            fail(f'audit/{path.name} 的 status 不合规：{data.get("status")}')
+        if not data.get('scope') or data['scope'] in ('[]', ''):
+            fail(f'audit/{path.name} 缺少 scope：审核范围必须列到具体路径')
+        if not data.get('auditor'):
+            fail(f'audit/{path.name} 缺少 auditor：审核必须由独立角色执行')
+        for section in AUDIT_SECTIONS:
+            if section not in text:
+                fail(f'audit/{path.name} 缺少「{section}」节：报告必须按 205-audit-report.md 固定结构成文')
+
+    for ident, doc in declared.items():
+        if ident not in seen_ids:
+            fail(f'audit/INDEX.md 登记的 {ident} 没有对应报告文件')
+        if doc and doc not in actual_docs:
+            fail(f'audit/INDEX.md 登记的文档 {doc} 不存在')
+    for doc in sorted(actual_docs - set(declared.values())):
+        fail(f'audit/{doc} 未登记到 audit/INDEX.md')
 
 
 def check_temp_sessions():
@@ -248,6 +361,26 @@ def check_section_refs():
         for number, line in enumerate(path.read_text(encoding='utf-8').splitlines(), 1):
             if SECTION_REF_RE.search(line):
                 fail(f'{path.relative_to(ROOT)}:{number} 使用了硬引用序号「第 N 节」，请改用标题名')
+
+
+def check_doc_paths():
+    """现行规范引用 docs/ 下的路径必须落地；通配符至少命中一个真实文件。"""
+    targets = sorted(HARNESS.rglob('*.md')) + sorted(DOCS.glob('*.md')) + [ROOT / 'AGENTS.md']
+    for path in targets:
+        if not path.is_file() or TEMP_DIR in path.parents:
+            continue
+        rel = path.relative_to(ROOT).as_posix()
+        if any(rel.startswith(prefix + '/') or rel.startswith('.harness/' + prefix + '/')
+               for prefix in PATH_CHECK_EXEMPT):
+            continue
+        for number, line in enumerate(path.read_text(encoding='utf-8').splitlines(), 1):
+            for ref in DOC_PATH_RE.findall(line):
+                if '<' in ref or '*' in ref:
+                    matches = list(DOCS.glob(Path(ref).name))
+                    if not matches:
+                        fail(f'{rel}:{number} 引用的 {ref} 无匹配文件，路径引用已漂移')
+                elif not (ROOT / ref).is_file():
+                    fail(f'{rel}:{number} 引用的 {ref} 不存在，路径引用已漂移')
 
 
 def check_numbering():
@@ -323,10 +456,12 @@ def main():
     check_standards()
     check_templates()
     check_knowledge()
-    check_tasks()
+    check_tasks(manifest)
+    check_audits(manifest)
     check_docs_layout()
     check_temp_sessions()
     check_section_refs()
+    check_doc_paths()
     check_formal_docs()
     check_numbering()
 

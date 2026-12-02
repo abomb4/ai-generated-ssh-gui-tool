@@ -21,6 +21,9 @@ web/coverage/
 # 开发期隔离数据目录（--config-dir .devdata）
 .devdata/
 
+# Python 字节码缓存
+__pycache__/
+
 # AI 临时文件：按会话归拢，内容不入库，只保留占位文件
 .harness/tmp/*
 !.harness/tmp/.gitkeep
