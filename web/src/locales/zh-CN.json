@@ -301,6 +301,11 @@
   "quick.error": "快捷命令加载失败：{reason}",
   "quick.retry": "重试",
 
+  "text.copy": "复制",
+  "text.cut": "剪切",
+  "text.paste": "粘贴",
+  "text.selectAll": "全选",
+
   "transfers.active": "进行中",
   "transfers.history": "历史",
   "transfers.empty": "暂无传输",

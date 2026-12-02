@@ -1,7 +1,7 @@
 ---
 template_version: 1.0
 task_id: TASK-0028
-updated: 2026-12-02 20:05
+updated: 2026-12-02 20:15
 stage: S4
 status: in_progress
 stakeholder: OWNER
@@ -20,7 +20,8 @@ next_action: "复评会话在 RV-0014 追加本批整改的复核记录；OWNER 
 - 工具栏状态、五个动作接线、标题与右键菜单、拖拽换序、锁定、默认停靠底部、28px 紧凑行与展开浮层。
 - `DD-0001` 升至 v1.8：4.3.5 工具栏交互、默认停靠与发送记录可疑标注均已回写。
 - `RV-0014` 的 R-001 至 R-006 整改：动作层 6 条用例、三处追溯修正、右键菜单改由注册表 `submenuItems('toolbar')` 派生、输入区放行原生右键、工具栏常驻挂载（停靠/显隐不丢草稿）、计划剩余判据回写。
-- 验证：tsc / eslint 0 error；vitest 33 文件 385 条通过；build 成功；首屏 120.5KB gzip。
+- OWNER 复验反馈补修：WebView2 默认右键菜单在应用内不可用，发送框右键改为应用自己的复制 / 剪切 / 粘贴 / 全选（`DD-0001` v1.9，新增 `D-004`）。
+- 验证：tsc / eslint 0 error；vitest 34 文件 389 条通过；build 成功；首屏 121.1KB gzip。
 
 ## 3 当前卡点
 
@@ -79,6 +80,7 @@ web/src/styles/shell.css、base.css、tokens.css、web/src/stores/panels.ts。
 - RV-0013 R-001 忙碌期输入与清空边界；R-002 样式追溯；R-003 记录切片用例；R-004 快捷命令加载失败提示。
 - RV-0014 R-001 动作层用例；R-002 三处追溯；R-003 右键菜单第二份清单；R-004 输入区右键；
   R-005 停靠切换或隐藏整行丢草稿；R-006 计划剩余判据回写。
+- 另请判定 D-004：原生右键不可用，改为应用内文本菜单（`web/src/actions/text-menu.ts`、`text-edit.ts`）。
 
 判据：复核后 blocking 仍为 0，结论写成 OWNER 可确认的一句话；G4 与 DD-0001 v1.7 / v1.8 的 G2 增量同批确认。
 产出：在两份 review.md 原文追加「复核记录」，不覆盖初稿；不读 work-log.md 的实现过程日志，复评必须是新会话。

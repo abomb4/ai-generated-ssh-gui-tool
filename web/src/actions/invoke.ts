@@ -15,6 +15,14 @@ import { describeError } from '../ipc/errors';
 import { connDelete, connDuplicate, groupDelete } from '../ipc/gateway';
 import { t } from '../locales';
 import { PANEL_CLOSE_VIEW_ACTION, PANEL_MOVE_VIEW_ACTIONS } from './panel-menu';
+import {
+  TEXT_COPY_ACTION,
+  TEXT_CUT_ACTION,
+  TEXT_PASTE_ACTION,
+  TEXT_SELECT_ALL_ACTION,
+} from './text-menu';
+import { copyOrCutField, pasteField, selectAllField } from './text-edit';
+import type { TextField } from './text-edit';
 import { findGroup, nodeAt, pathTo } from '../shell/layout/tree';
 import type { SplitSide } from '../stores/layout';
 import { useConnectionsStore } from '../stores/connections';
@@ -44,6 +52,8 @@ export interface ActionInvocationContext {
   readonly view?: ViewId;
   /** 该视图所在面板；面板页签右键会带上 */
   readonly panel?: PanelId;
+  /** 被右键的文本控件；文本编辑菜单会带上 */
+  readonly textField?: HTMLTextAreaElement | HTMLInputElement;
 }
 
 /** 一条动作的处理函数；返回 `false` 表示目标缺失、未执行。 */
@@ -235,6 +245,24 @@ function requestDeleteGroup(groupId: string): boolean {
     },
   );
   return true;
+}
+
+/**
+ * 对上下文里的文本控件执行一次编辑操作。
+ *
+ * @param context 动作上下文；文本菜单会带上目标控件
+ * @param action 具体编辑操作
+ * @returns 目标缺失时返回 `false`
+ */
+function withTextField(
+  context: ActionInvocationContext,
+  action: (field: TextField) => boolean,
+): boolean {
+  const field = context.textField;
+  if (field === undefined) {
+    return false;
+  }
+  return action(field);
 }
 
 /** 已接线的动作；不在表内的动作在渲染层置灰。 */
@@ -509,6 +537,12 @@ const HANDLERS: ReadonlyMap<string, ActionHandler> = new Map<string, ActionHandl
   [PANEL_MOVE_VIEW_ACTIONS.right, (context) => movePanelView(context, 'right')],
   [PANEL_MOVE_VIEW_ACTIONS.bottom, (context) => movePanelView(context, 'bottom')],
   [PANEL_CLOSE_VIEW_ACTION, (context) => closePanelView(context)],
+
+  // 文本输入右键：参数化操作，目标控件由菜单上下文传入（DD-0001 4.3.5）
+  [TEXT_COPY_ACTION, (context) => withTextField(context, (field) => copyOrCutField(field, false))],
+  [TEXT_CUT_ACTION, (context) => withTextField(context, (field) => copyOrCutField(field, true))],
+  [TEXT_PASTE_ACTION, (context) => withTextField(context, (field) => pasteField(field))],
+  [TEXT_SELECT_ALL_ACTION, (context) => withTextField(context, (field) => selectAllField(field))],
 
   [
     'app.quick-commands',

@@ -8,6 +8,7 @@
 import { useState } from 'react';
 import type { FocusEvent, JSX, KeyboardEvent } from 'react';
 
+import { textMenuEntries } from '../actions/text-menu';
 import { sessionSendText } from '../ipc/gateway';
 import { describeError } from '../ipc/errors';
 import { t } from '../locales';
@@ -16,6 +17,7 @@ import { useSendLogStore } from '../stores/sendlog';
 import type { SendScope } from '../stores/sendlog';
 import { tabLabel, useSessionsStore } from '../stores/sessions';
 import type { ToolbarDock } from '../stores/panels';
+import { useMenuStore } from './menu/menu';
 import { focusTabKey } from './panels/views/models';
 import { aggregateSend, notReadyReason, planSend } from './send';
 import type { SendAttempt, SendPlan } from './send';
@@ -47,6 +49,7 @@ export function SendBar({ dock }: SendBarProps): JSX.Element {
   const tabs = useSessionsStore((state) => state.tabs);
   const root = useLayoutStore((state) => state.root);
   const focusGroupId = useLayoutStore((state) => state.focusGroupId);
+  const openMenu = useMenuStore((state) => state.openMenu);
 
   const focusKey = focusTabKey(root, focusGroupId);
   const plan = planSend(tabs, scope, focusKey);
@@ -127,6 +130,16 @@ export function SendBar({ dock }: SendBarProps): JSX.Element {
           aria-label={t('send.placeholder')}
           onChange={(event) => setText(event.target.value)}
           onKeyDown={onKeyDown}
+          onContextMenu={(event) => {
+            event.preventDefault();
+            event.stopPropagation();
+            const field = event.currentTarget;
+            field.focus();
+            const hasSelection = field.selectionStart !== field.selectionEnd;
+            openMenu(event.clientX, event.clientY, textMenuEntries(hasSelection), {
+              textField: field,
+            });
+          }}
         />
       </div>
       <button

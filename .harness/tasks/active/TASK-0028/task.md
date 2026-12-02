@@ -73,6 +73,9 @@ related_tasks: ["TASK-0001", "TASK-0027"]
 | S3 | `web/src/shell/SendBar.tsx` | done |
 | S3 | `web/src/shell/QuickBar.tsx` | done |
 | S3 | `web/src/shell/Shell.tsx` | done |
+| S3 | `web/src/actions/text-menu.ts` | done |
+| S3 | `web/src/actions/text-edit.ts` | done |
+| S3 | `web/src/actions/text-menu.test.ts` | done |
 | S3 | `web/src/styles/tokens.css` | done |
 | S3 | `web/src/styles/shell.css` | done |
 | S3 | `web/src/locales/zh-CN.json` | done |
@@ -109,6 +112,7 @@ related_tasks: ["TASK-0001", "TASK-0027"]
 | 2026-12-02 | 实现完成：工具栏状态与五个动作接线、标题与右键菜单、拖拽排序与锁定、默认停靠底部、发送框紧凑化与展开浮层；`DD-0001` 升至 v1.7；tsc/eslint/vitest/build/check:size 全绿 | code-generator-js-ts |
 | 2026-12-02 | 真机复验补修：通用 `textarea` 的 48px 最小高度撑破 28px 工具栏行，`.sendbar-input` 显式 `min-height: 0` | code-generator-js-ts |
 | 2026-12-02 | 按 `RV-0014` R-001 至 R-006 整改：动作层用例、三处追溯、右键菜单改为注册表派生、输入区放行原生右键、工具栏常驻挂载不丢草稿、计划剩余判据回写 | code-generator-js-ts |
+| 2026-12-02 | 按 OWNER 复验反馈补修：WebView2 默认右键菜单在应用内不可用，发送框右键改为应用内复制 / 剪切 / 粘贴 / 全选；`DD-0001` 升至 v1.9 | code-generator-js-ts |
 
 ## 11 模板变更记录
 
@@ -123,3 +127,4 @@ related_tasks: ["TASK-0001", "TASK-0027"]
 | D-001 | `DD-0001` 4.3.5 原写「默认停靠顶部」，按 OWNER 2026-12-02 真机指令改为默认停靠底部，并同步变更记录 | 需 OWNER 在 G2 变更上确认 |
 | D-002 | 展开浮层为本次新增交互，设计与测试要点原先没有；回写 4.3.5 后按新文本验收 | 需 OWNER 在 G2 变更上确认 |
 | D-003 | 计划 `PU-021` 落点写 `web/src/shell/Toolbar.tsx`，设计 2.2 使用 `ToolbarHost.tsx`，本任务沿用设计命名 | 待评审确认 |
+| D-004 | `RV-0014` R-004 建议放行 WebView2 原生右键菜单；实测应用内该菜单不可用，改为应用自己的复制 / 剪切 / 粘贴 / 全选四条（`DD-0001` v1.9 已回写） | 待复评确认 |
