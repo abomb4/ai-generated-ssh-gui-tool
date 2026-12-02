@@ -1,5 +1,6 @@
-// 快捷命令栏：一排紧凑按钮，点击把内容原样写入当前聚焦会话。
+// 快捷命令栏内容：一排紧凑按钮，点击把内容原样写入当前聚焦会话。
 // Ref: TASK-0027 / FR-026、DD-0001 4.3.5「快捷命令的发送语义」、API-019、TP-060
+// Ref: TASK-0028 / FR-026（行容器、标题与拖拽归 ToolbarHost）
 //
 // 与命令发送栏刻意不共用分支：这里不追加换行，要执行由命令内容自带换行；
 // 会话不在 `ready` 时按钮禁用并说明原因，不发送任何字节。
@@ -95,7 +96,7 @@ export function QuickBar(): JSX.Element {
   };
 
   return (
-    <div className="toolbar-row quickbar" data-focus-area="toolbar">
+    <div className="quickbar">
       {commands.length === 0 ? (
         <span className="quickbar-empty">{t('quick.empty')}</span>
       ) : (

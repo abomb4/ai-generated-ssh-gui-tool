@@ -3,6 +3,7 @@
 // Ref: TASK-0021 / FR-028、FR-029（命令面板打开；对话框打开期间不抢占焦点）
 // Ref: TASK-0023 / FR-035（三面板显隐与视图切换）
 // Ref: TASK-0024 / FR-025、FR-038（快捷命令入口；对话框判空改读状态，见 RV-0011 R-002）
+// Ref: TASK-0028 / FR-026（工具栏显隐、锁定与停靠）
 //
 // 一个动作只有一处实现；入口（菜单、右键、后续的命令面板与快捷键）只给动作标识。
 // 目前落地的能力限于标签、分屏、终端与连接库的既有命令，其余动作在渲染层置灰，
@@ -467,6 +468,41 @@ const HANDLERS: ReadonlyMap<string, ActionHandler> = new Map<string, ActionHandl
   ['view.show-sendlog', () => showPanelView('sendlog')],
   ['view.show-transfers', () => showPanelView('transfers')],
   ['view.show-notices', () => showPanelView('notices')],
+  [
+    'view.toolbar-send',
+    () => {
+      usePanelStore.getState().toggleToolbar('send');
+      return true;
+    },
+  ],
+  [
+    'view.toolbar-quick',
+    () => {
+      usePanelStore.getState().toggleToolbar('quick');
+      return true;
+    },
+  ],
+  [
+    'view.toolbar-lock',
+    () => {
+      usePanelStore.getState().toggleToolbarLock();
+      return true;
+    },
+  ],
+  [
+    'view.dock-top',
+    () => {
+      usePanelStore.getState().setToolbarDock('top');
+      return true;
+    },
+  ],
+  [
+    'view.dock-bottom',
+    () => {
+      usePanelStore.getState().setToolbarDock('bottom');
+      return true;
+    },
+  ],
 
   // 面板页签右键：参数化操作，不属于动作注册表（DD-0001 4.3.5）
   [PANEL_MOVE_VIEW_ACTIONS.left, (context) => movePanelView(context, 'left')],

@@ -1,14 +1,15 @@
 /*
  * 外壳骨架：菜单栏、工具栏、窗格区、状态栏四段。
  * Ref: TASK-0004、TASK-0014 / FR-059、FR-060、DD-0001 4.3.1「应用外壳与状态切片」、4.3.5「状态栏」
- * Ref: TASK-0027 / FR-023、FR-026（工具栏位于菜单栏与工作台之间）
+ * Ref: TASK-0028 / FR-026（工具栏可停靠顶部或底部，隐藏时整段收缩）
  *
- * 工具栏段高度由行内容决定，隐藏某一行时该段自动收缩，不挤压窗格区。
+ * 外壳用纵向弹性布局：工具栏按停靠边插入第二段或倒数第二段，
+ * 两行都隐藏时该节点不渲染，窗格区自动占满剩余空间。
  */
 
 .shell {
-  display: grid;
-  grid-template-rows: var(--bar-h) auto 1fr var(--status-h);
+  display: flex;
+  flex-direction: column;
   height: 100%;
   background: var(--bg-0);
 }
@@ -17,6 +18,8 @@
   display: flex;
   align-items: center;
   gap: var(--sp-1);
+  flex: none;
+  height: var(--bar-h);
   padding: 0 var(--sp-3);
   background: var(--bg-1);
   border-bottom: var(--bd-w) solid var(--bd);
@@ -155,6 +158,8 @@
   display: flex;
   align-items: center;
   gap: var(--sp-4);
+  flex: none;
+  height: var(--status-h);
   padding: 0 var(--sp-3);
   background: var(--bg-1);
   border-top: var(--bd-w) solid var(--bd);
@@ -201,29 +206,85 @@
 }
 
 /* ==========================================================================
- * 工具栏：命令发送与快捷命令两行（TASK-0027 / FR-023、FR-026）
+ * 工具栏：命令发送与快捷命令两行（TASK-0028 / FR-026、DD-0001 4.3.5）
+ *
+ * 行高 28px、控件 20px；标题在左，解锁后拖标题换序。展开的输入区是浮层，
+ * 向上或向下越出工具栏，不改变终端尺寸。
  * ========================================================================== */
 
 .toolbar-host {
   display: flex;
   flex-direction: column;
   flex: none;
+  position: relative;
+  z-index: 30;
   background: var(--bg-1);
+}
+
+.toolbar-host--top {
   border-bottom: var(--bd-w) solid var(--bd);
+}
+
+.toolbar-host--bottom {
+  border-top: var(--bd-w) solid var(--bd);
 }
 
 .toolbar-row {
   display: flex;
   align-items: center;
-  gap: var(--sp-2);
-  height: var(--bar-h);
+  gap: var(--sp-1);
+  height: var(--toolbar-h);
   padding: 0 var(--sp-2);
   min-width: 0;
-  overflow: hidden;
 }
 
 .toolbar-row + .toolbar-row {
   border-top: var(--bd-w) solid var(--bd);
+}
+
+.toolbar-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  flex: none;
+  color: var(--fg-3);
+  font-size: var(--fs-xs);
+  user-select: none;
+  white-space: nowrap;
+}
+
+.toolbar-title--draggable {
+  cursor: grab;
+}
+
+.toolbar-title--draggable:active {
+  cursor: grabbing;
+}
+
+.toolbar-grip {
+  opacity: 0.6;
+}
+
+.toolbar-title-text {
+  max-width: calc(84px * var(--ui-zoom));
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sendbar,
+.quickbar {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+  flex: 1;
+  min-width: 0;
+}
+
+.sendbar-field {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-width: 0;
 }
 
 .sendbar-scope {
@@ -232,12 +293,13 @@
 }
 
 .scope-btn {
-  height: var(--ctl-h);
-  padding: 0 var(--sp-2);
+  height: var(--toolbar-ctl);
+  padding: 0 var(--sp-1);
   border: var(--bd-w) solid var(--bd);
   background: transparent;
   color: var(--fg-3);
   font-size: var(--fs-xs);
+  line-height: var(--toolbar-ctl);
   cursor: pointer;
 }
 
@@ -257,8 +319,9 @@
 
 .sendbar-input {
   flex: 1;
+  width: 100%;
   min-width: 0;
-  height: var(--ctl-h);
+  height: var(--toolbar-ctl);
   padding: 0 var(--sp-2);
   border: var(--bd-w) solid var(--bd);
   border-radius: var(--r);
@@ -266,19 +329,48 @@
   color: var(--fg);
   font-family: var(--mono);
   font-size: var(--fs-sm);
+  line-height: calc(var(--toolbar-ctl) - 4px);
   resize: none;
   overflow-y: auto;
 }
 
+.sendbar-input--expanded {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: var(--sendbar-expanded);
+  padding: var(--sp-2);
+  line-height: 1.45;
+  z-index: 40;
+  border-color: var(--ac);
+  background: var(--bg-1);
+  box-shadow: var(--shadow);
+}
+
+.toolbar-host[data-dock='bottom'] .sendbar-input--expanded {
+  bottom: calc(100% + var(--sp-1));
+}
+
+.toolbar-host[data-dock='top'] .sendbar-input--expanded {
+  top: calc(100% + var(--sp-1));
+}
+
+.sendbar-expand {
+  flex: none;
+  width: var(--toolbar-ctl);
+  height: var(--toolbar-ctl);
+  font-size: var(--fs-xs);
+}
+
 .sendbar-go {
   flex: none;
-  height: var(--ctl-h);
-  padding: 0 var(--sp-3);
+  height: var(--toolbar-ctl);
+  padding: 0 var(--sp-2);
   border: var(--bd-w) solid var(--ac);
   border-radius: var(--r);
   background: var(--ac-soft);
   color: var(--fg);
-  font-size: var(--fs-sm);
+  font-size: var(--fs-xs);
   cursor: pointer;
 }
 
@@ -300,7 +392,7 @@
 
 .quick-btn {
   flex: none;
-  height: var(--ctl-h);
+  height: var(--toolbar-ctl);
   padding: 0 var(--sp-2);
   border: var(--bd-w) solid var(--bd);
   border-radius: var(--r);
@@ -322,6 +414,7 @@
 }
 
 .quickbar-empty {
+  flex: none;
   color: var(--fg-3);
   font-size: var(--fs-xs);
   overflow: hidden;

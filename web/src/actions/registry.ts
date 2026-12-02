@@ -17,7 +17,7 @@ import { hasSelectionInFocus } from '../shell/terminal/controllers';
 import { hasMessage } from '../locales';
 import { useLayoutStore } from '../stores/layout';
 import { isViewActive, usePanelStore } from '../stores/panels';
-import type { PanelId, ViewId } from '../stores/panels';
+import type { PanelId, ToolbarDock, ToolbarId, ViewId } from '../stores/panels';
 import { usePrefsStore } from '../stores/prefs';
 import { useSessionsStore } from '../stores/sessions';
 import type { SessionTab } from '../stores/sessions';
@@ -166,6 +166,27 @@ function panelVisible(panel: PanelId): boolean {
 /** 视图是否为可见面板的激活视图；`view.show-*` 的勾选态。 */
 function viewActive(view: ViewId): boolean {
   return isViewActive(usePanelStore.getState(), view);
+}
+
+/** 一条工具栏是否显示；`view.toolbar-send/quick` 的勾选态。 */
+function toolbarShown(id: ToolbarId): boolean {
+  return usePanelStore.getState().toolbar.visible[id];
+}
+
+/** 至少一条工具栏显示；锁定与停靠动作的启用条件。 */
+function anyToolbarShown(): boolean {
+  const visible = usePanelStore.getState().toolbar.visible;
+  return visible.send || visible.quick;
+}
+
+/** 工具栏是否锁定；`view.toolbar-lock` 的勾选态。 */
+function toolbarLocked(): boolean {
+  return usePanelStore.getState().toolbar.locked;
+}
+
+/** 工具栏是否停靠在指定边；`view.dock-*` 的勾选态。 */
+function toolbarDocked(dock: ToolbarDock): boolean {
+  return usePanelStore.getState().toolbar.dock === dock;
 }
 
 /** 当前窗口的焦点分屏；布局尚未建好时为 `null`。 */
@@ -485,11 +506,44 @@ export const ACTION_DESCRIPTORS: readonly ActionDescriptor[] = Object.freeze([
     menu: inMenu('view', 'panels'),
     checkedWhen: () => viewActive('notices'),
   }),
-  action({ id: 'view.toolbar-send', domain: 'view', scope: 'global', menu: inMenu('view', 'toolbar') }),
-  action({ id: 'view.toolbar-quick', domain: 'view', scope: 'global', menu: inMenu('view', 'toolbar') }),
-  action({ id: 'view.toolbar-lock', domain: 'view', scope: 'global', menu: inMenu('view', 'toolbar') }),
-  action({ id: 'view.dock-top', domain: 'view', scope: 'global', menu: inMenu('view', 'toolbar') }),
-  action({ id: 'view.dock-bottom', domain: 'view', scope: 'global', menu: inMenu('view', 'toolbar') }),
+  action({
+    id: 'view.toolbar-send',
+    domain: 'view',
+    scope: 'global',
+    menu: inMenu('view', 'toolbar'),
+    checkedWhen: () => toolbarShown('send'),
+  }),
+  action({
+    id: 'view.toolbar-quick',
+    domain: 'view',
+    scope: 'global',
+    menu: inMenu('view', 'toolbar'),
+    checkedWhen: () => toolbarShown('quick'),
+  }),
+  action({
+    id: 'view.toolbar-lock',
+    domain: 'view',
+    scope: 'global',
+    menu: inMenu('view', 'toolbar'),
+    enabledWhen: () => anyToolbarShown(),
+    checkedWhen: () => toolbarLocked(),
+  }),
+  action({
+    id: 'view.dock-top',
+    domain: 'view',
+    scope: 'global',
+    menu: inMenu('view', 'toolbar'),
+    enabledWhen: () => anyToolbarShown(),
+    checkedWhen: () => toolbarDocked('top'),
+  }),
+  action({
+    id: 'view.dock-bottom',
+    domain: 'view',
+    scope: 'global',
+    menu: inMenu('view', 'toolbar'),
+    enabledWhen: () => anyToolbarShown(),
+    checkedWhen: () => toolbarDocked('bottom'),
+  }),
   action({
     id: 'view.theme-light',
     domain: 'view',

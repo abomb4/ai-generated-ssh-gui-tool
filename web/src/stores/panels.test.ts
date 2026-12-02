@@ -1,17 +1,24 @@
 // Ref: TASK-0023 / FR-035、TP-037、TP-062、DD-0001 4.3.5
+// Ref: TASK-0028 / FR-026（工具栏显隐、排序、锁定与停靠）
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import {
   clampPanelSize,
   createDefaultPanels,
+  createDefaultToolbar,
   DEFAULT_HOMES,
   isViewActive,
   panelOfView,
+  reorderToolbars,
   usePanelStore,
 } from './panels';
 
 function reset(): void {
-  usePanelStore.setState({ ...createDefaultPanels(), homes: DEFAULT_HOMES });
+  usePanelStore.setState({
+    ...createDefaultPanels(),
+    homes: DEFAULT_HOMES,
+    toolbar: createDefaultToolbar(),
+  });
 }
 
 function state(): ReturnType<typeof usePanelStore.getState> {
@@ -171,3 +178,60 @@ describe('面板切片：可见性与尺寸', () => {
     expect(clampPanelSize('bottom', 601)).toBe(600);
   });
 });
+
+describe('面板切片：工具栏', () => {
+  beforeEach(reset);
+
+  it('shouldStartBottomDockedLockedWithSendFirst', () => {
+    const toolbar = state().toolbar;
+    expect(toolbar.dock).toBe('bottom');
+    expect(toolbar.locked).toBe(true);
+    expect(toolbar.order).toEqual(['send', 'quick']);
+    expect(toolbar.visible).toEqual({ send: true, quick: true });
+  });
+
+  it('shouldToggleEachRowIndependently', () => {
+    state().toggleToolbar('quick');
+    expect(state().toolbar.visible.quick).toBe(false);
+    expect(state().toolbar.visible.send).toBe(true);
+
+    state().toggleToolbar('quick');
+    expect(state().toolbar.visible.quick).toBe(true);
+  });
+
+  it('shouldSwapOrderWhenDroppedOnOtherRow', () => {
+    state().reorderToolbars('send', 'quick');
+    expect(state().toolbar.order).toEqual(['quick', 'send']);
+
+    state().reorderToolbars('quick', 'send');
+    expect(state().toolbar.order).toEqual(['send', 'quick']);
+  });
+
+  it('shouldKeepOrderWhenDropIsNoOp', () => {
+    expect(reorderToolbars(['send', 'quick'], 'send', 'send')).toEqual(['send', 'quick']);
+  });
+
+  it('shouldSwitchDockAndLock', () => {
+    state().setToolbarDock('top');
+    expect(state().toolbar.dock).toBe('top');
+
+    state().toggleToolbarLock();
+    expect(state().toolbar.locked).toBe(false);
+  });
+
+  it('shouldRestoreToolbarOnReset', () => {
+    state().toggleToolbar('send');
+    state().setToolbarDock('top');
+    state().reorderToolbars('send', 'quick');
+
+    state().reset();
+
+    expect(state().toolbar).toEqual({
+      visible: { send: true, quick: true },
+      order: ['send', 'quick'],
+      dock: 'bottom',
+      locked: true,
+    });
+  });
+});
+

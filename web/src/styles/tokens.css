@@ -26,6 +26,9 @@
   --r: calc(6px * var(--ui-zoom));
   --r-lg: calc(10px * var(--ui-zoom));
   --ctl-h: calc(24px * var(--ui-zoom));
+  --toolbar-h: calc(28px * var(--ui-zoom));
+  --toolbar-ctl: calc(20px * var(--ui-zoom));
+  --sendbar-expanded: calc(150px * var(--ui-zoom));
   --bd-w: 1px;
   --focus-ring: 0 0 0 3px var(--ac-soft);
   --opacity-disabled: 0.5;

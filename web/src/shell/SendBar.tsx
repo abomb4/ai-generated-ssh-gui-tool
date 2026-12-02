@@ -1,11 +1,12 @@
-// 命令发送栏：范围二选一、Enter 发送、Shift+Enter 换行，批量发送结果聚合成一条记录。
-// Ref: TASK-0027 / FR-023、FR-024、DD-0001 4.3.5「工具栏」「快捷命令的发送语义」、API-019、TP-057
+// 命令发送栏内容：范围二选一、Enter 发送、Shift+Enter 换行，末尾可展开编辑。
+// Ref: TASK-0027 / FR-023、FR-024、API-019、TP-057
+// Ref: TASK-0028 / FR-026、DD-0001 4.3.5「工具栏」
 //
-// 范围与文本只按运行期记忆，不落盘。只有 `ready` 会话写入；非 `ready` 会话不写，
-// 只进失败明细，因此「发送」不会因为某个会话掉线而半途中断其余会话。
+// 标题、右键菜单、拖拽与停靠由 `ToolbarHost` 承担，本组件只渲染输入区。
+// 展开是浮层：不改变终端尺寸；焦点离开本组件或按 Esc 即收回，文本不丢。
 
 import { useState } from 'react';
-import type { JSX, KeyboardEvent } from 'react';
+import type { FocusEvent, JSX, KeyboardEvent } from 'react';
 
 import { sessionSendText } from '../ipc/gateway';
 import { describeError } from '../ipc/errors';
@@ -14,6 +15,7 @@ import { useLayoutStore } from '../stores/layout';
 import { useSendLogStore } from '../stores/sendlog';
 import type { SendScope } from '../stores/sendlog';
 import { tabLabel, useSessionsStore } from '../stores/sessions';
+import type { ToolbarDock } from '../stores/panels';
 import { focusTabKey } from './panels/views/models';
 import { aggregateSend, notReadyReason, planSend } from './send';
 import type { SendAttempt, SendPlan } from './send';
@@ -26,15 +28,22 @@ function blockedText(plan: Extract<SendPlan, { kind: 'blocked' }>): string {
   return notReadyReason(plan.phase, t);
 }
 
+interface SendBarProps {
+  /** 当前停靠边；决定展开浮层的方向 */
+  readonly dock: ToolbarDock;
+}
+
 /**
- * 渲染命令发送栏。
+ * 渲染命令发送栏的输入区。
  *
- * @returns 工具栏中的发送行；范围与输入只在本组件内按运行期记忆
+ * @param props 停靠边，用于决定展开方向
+ * @returns 发送栏内容节点
  */
-export function SendBar(): JSX.Element {
+export function SendBar({ dock }: SendBarProps): JSX.Element {
   const [scope, setScope] = useState<SendScope>('current');
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
+  const [expanded, setExpanded] = useState(false);
   const tabs = useSessionsStore((state) => state.tabs);
   const root = useLayoutStore((state) => state.root);
   const focusGroupId = useLayoutStore((state) => state.focusGroupId);
@@ -43,6 +52,7 @@ export function SendBar(): JSX.Element {
   const plan = planSend(tabs, scope, focusKey);
   const blocked = plan.kind === 'blocked' ? blockedText(plan) : null;
   const canSend = plan.kind === 'send' && text.trim() !== '' && !busy;
+  const expandUp = dock === 'bottom';
 
   const send = async (): Promise<void> => {
     if (plan.kind !== 'send' || text.trim() === '' || busy) {
@@ -73,6 +83,7 @@ export function SendBar(): JSX.Element {
     useSendLogStore.getState().append(aggregateSend(activeScope, command, attempts));
     setBusy(false);
     setText('');
+    setExpanded(false);
   };
 
   const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>): void => {
@@ -86,18 +97,45 @@ export function SendBar(): JSX.Element {
     void send();
   };
 
+  const onBlur = (event: FocusEvent<HTMLDivElement>): void => {
+    const next = event.relatedTarget;
+    if (next instanceof Node && event.currentTarget.contains(next)) {
+      return;
+    }
+    setExpanded(false);
+  };
+
+  const onEscape = (event: KeyboardEvent<HTMLDivElement>): void => {
+    if (event.key !== 'Escape' || !expanded) {
+      return;
+    }
+    event.preventDefault();
+    setExpanded(false);
+  };
+
   return (
-    <div className="toolbar-row sendbar" data-focus-area="toolbar">
+    <div className="sendbar" onBlur={onBlur} onKeyDown={onEscape}>
       <ScopeSwitch scope={scope} onChange={setScope} />
-      <textarea
-        className="sendbar-input"
-        rows={1}
-        value={text}
-        placeholder={t('send.placeholder')}
-        aria-label={t('send.placeholder')}
-        onChange={(event) => setText(event.target.value)}
-        onKeyDown={onKeyDown}
-      />
+      <div className="sendbar-field">
+        <textarea
+          className={expanded ? 'sendbar-input sendbar-input--expanded' : 'sendbar-input'}
+          rows={1}
+          value={text}
+          placeholder={t('send.placeholder')}
+          aria-label={t('send.placeholder')}
+          onChange={(event) => setText(event.target.value)}
+          onKeyDown={onKeyDown}
+        />
+      </div>
+      <button
+        type="button"
+        className="icon-btn sendbar-expand"
+        aria-expanded={expanded}
+        title={t(expanded ? 'send.collapse' : 'send.expand')}
+        onClick={() => setExpanded((value) => !value)}
+      >
+        {expandUp === expanded ? '⌄' : '⌃'}
+      </button>
       <button
         type="button"
         className="sendbar-go"

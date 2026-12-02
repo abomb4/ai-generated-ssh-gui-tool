@@ -15,6 +15,7 @@ import { t } from '../locales';
 import { markShellReady } from '../startup';
 import { useKeymapStore } from '../stores/keymap';
 import { initMemEvents } from '../stores/mem';
+import { usePanelStore } from '../stores/panels';
 import { usePrefsStore } from '../stores/prefs';
 import { initSessionEvents } from '../stores/sessions';
 import { useToastStore } from '../stores/toasts';
@@ -42,6 +43,7 @@ const FALLBACK_DARK = true;
 
 export function Shell({ info }: ShellProps): JSX.Element {
   const dark = usePrefsStore((state) => state.snapshot?.effective.dark ?? FALLBACK_DARK);
+  const toolbarDock = usePanelStore((state) => state.toolbar.dock);
   const userBindings = useKeymapStore((state) => state.userBindings);
   const overridden = useMemo(() => overriddenActionIds(userBindings), [userBindings]);
 
@@ -111,10 +113,11 @@ export function Shell({ info }: ShellProps): JSX.Element {
   return (
     <div className="shell">
       <MenuBar />
-      <ToolbarHost />
+      {toolbarDock === 'top' ? <ToolbarHost /> : null}
       <div className="shell-body">
         <PanelHost />
       </div>
+      {toolbarDock === 'bottom' ? <ToolbarHost /> : null}
       <StatusBar info={info} />
       <ContextMenu />
       <ConnectionsDialogs />

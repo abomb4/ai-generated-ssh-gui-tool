@@ -38,6 +38,27 @@ export const PANEL_HEIGHT_MIN = 120;
 /** 底部面板高度上限。 */
 export const PANEL_HEIGHT_MAX = 600;
 
+/** 工具栏标识；顺序也是默认的上下顺序，命令发送在上。 */
+export type ToolbarId = 'send' | 'quick';
+
+/** 工具栏停靠边：菜单栏下方或状态栏上方。 */
+export type ToolbarDock = 'top' | 'bottom';
+
+/** 两条工具栏的固定标识。 */
+export const TOOLBAR_IDS: readonly ToolbarId[] = ['send', 'quick'];
+
+/** 工具栏的运行期状态。 */
+export interface ToolbarState {
+  /** 每行是否显示；两行都隐藏时整块工具栏收缩为零高 */
+  readonly visible: Readonly<Record<ToolbarId, boolean>>;
+  /** 上下顺序，首项在最上 */
+  readonly order: readonly ToolbarId[];
+  /** 停靠边 */
+  readonly dock: ToolbarDock;
+  /** 锁定后标题不可拖拽 */
+  readonly locked: boolean;
+}
+
 /** 单块面板的运行期状态。 */
 export interface PanelState {
   /** 是否可见；视图为空时必须为假 */
@@ -66,6 +87,16 @@ export const DEFAULT_HOMES: Readonly<Record<ViewId, PanelId>> = Object.freeze({
 interface PanelStoreState extends PanelMap {
   /** 每个视图最近一次归属的面板；关闭视图不清除，用于恢复 */
   readonly homes: Readonly<Record<ViewId, PanelId>>;
+  /** 两条工具栏的显隐、顺序、锁定与停靠 */
+  readonly toolbar: ToolbarState;
+  /** 显示或隐藏一条工具栏 */
+  readonly toggleToolbar: (id: ToolbarId) => void;
+  /** 把一条工具栏拖到另一条的位置，交换上下顺序 */
+  readonly reorderToolbars: (from: ToolbarId, to: ToolbarId) => void;
+  /** 整块工具栏停靠到顶部或底部 */
+  readonly setToolbarDock: (dock: ToolbarDock) => void;
+  /** 切换锁定；锁定后标题不再可拖 */
+  readonly toggleToolbarLock: () => void;
   /** 显示并激活一个视图；面板隐藏时一并显示 */
   readonly showView: (view: ViewId) => void;
   /** 显示或隐藏一块面板；无视图的面板保持隐藏 */
@@ -112,6 +143,57 @@ export function createDefaultPanels(): PanelMap {
       size: 180,
     },
   };
+}
+
+/**
+ * 出厂工具栏状态，见 `DD-0001` 4.3.5「默认布局」。
+ *
+ * @returns 新的工具栏快照；两行可见、锁定、停靠底部
+ */
+export function createDefaultToolbar(): ToolbarState {
+  return {
+    visible: { send: true, quick: true },
+    order: ['send', 'quick'],
+    dock: 'bottom',
+    locked: true,
+  };
+}
+
+/**
+ * 判断字符串是否为工具栏标识；拖拽载荷来自 DOM，必须运行时收窄。
+ *
+ * @param value 待判定字符串
+ * @returns 是两条工具栏之一时为 `true`
+ */
+export function isToolbarId(value: string): value is ToolbarId {
+  return value === 'send' || value === 'quick';
+}
+
+/**
+ * 把一条工具栏移到另一条的位置；找不到或原地不动时返回原顺序的副本。
+ *
+ * @param order 当前上下顺序
+ * @param from 被拖动的工具栏
+ * @param to 落点工具栏，拖动项插到它的位置
+ * @returns 新的上下顺序
+ */
+export function reorderToolbars(
+  order: readonly ToolbarId[],
+  from: ToolbarId,
+  to: ToolbarId,
+): ToolbarId[] {
+  const fromIndex = order.indexOf(from);
+  const toIndex = order.indexOf(to);
+  if (fromIndex < 0 || toIndex < 0) {
+    return [...order];
+  }
+  if (fromIndex === toIndex) {
+    return [...order];
+  }
+  const next = [...order];
+  next.splice(fromIndex, 1);
+  next.splice(toIndex, 0, from);
+  return next;
 }
 
 /**
@@ -232,6 +314,30 @@ function withView(panel: PanelState, view: ViewId): PanelState {
 export const usePanelStore = create<PanelStoreState>()((set, get) => ({
   ...createDefaultPanels(),
   homes: DEFAULT_HOMES,
+  toolbar: createDefaultToolbar(),
+
+  toggleToolbar: (id) => {
+    set((state) => ({
+      toolbar: {
+        ...state.toolbar,
+        visible: { ...state.toolbar.visible, [id]: !state.toolbar.visible[id] },
+      },
+    }));
+  },
+
+  reorderToolbars: (from, to) => {
+    set((state) => ({
+      toolbar: { ...state.toolbar, order: reorderToolbars(state.toolbar.order, from, to) },
+    }));
+  },
+
+  setToolbarDock: (dock) => {
+    set((state) => ({ toolbar: { ...state.toolbar, dock } }));
+  },
+
+  toggleToolbarLock: () => {
+    set((state) => ({ toolbar: { ...state.toolbar, locked: !state.toolbar.locked } }));
+  },
 
   showView: (view) => {
     const state = get();
@@ -312,6 +418,6 @@ export const usePanelStore = create<PanelStoreState>()((set, get) => ({
   },
 
   reset: () => {
-    set({ ...createDefaultPanels(), homes: DEFAULT_HOMES });
+    set({ ...createDefaultPanels(), homes: DEFAULT_HOMES, toolbar: createDefaultToolbar() });
   },
 }));

@@ -14,6 +14,7 @@ created: 2026-12-02
 
 ## 2 日志
 
+- [2026-12-02 17:45] [S3] [code-generator-js-ts] 动作：按 OWNER 真机反馈在 TASK-0028 重构工具栏容器，`SendBar.tsx` 改为内容组件并压到 28px 行高、补展开浮层；结果：本任务代码随 TASK-0028 一并变更，两个任务合并待审，评审提示词移到 `TASK-0028/handoff-context.md`；下一步：OWNER 真机走查后合并评审
 - [2026-12-02 17:06] [S3] [code-generator-js-ts] 动作：收尾验证；结果：`tsc --noEmit` 0 error、`eslint .` 0 error、`vitest run` 32 文件 370 条通过（本单元 `send.test.ts` 11 条）、`npm run build` 成功且主包 gzip 111.66KB、`check:size` 首屏合计 119.1KB（预算 500KB）；下一步：新会话按 `handoff-context.md` 的评审提示词做 G4
 - [2026-12-02 16:58] [S3] [code-generator-js-ts] 动作：实现 `S3-01` 至 `S3-04`——`session_send_text` 封装、`send.ts` 纯函数、发送栏、快捷命令栏、`ToolbarHost` 最小挂载、发送记录可疑标注与范围筛选、文案与样式；结果：只有 `ready` 会话写入，非 `ready` 进失败明细，`suspect` 计入送达并标注，快捷命令不追加换行；下一步：补 `send.test.ts` 并跑全套检查
 - [2026-12-02 16:55] [S0] [task-coordinator] 动作：更正任务编号；结果：`plan-edit.py start` 按活跃索引最大序号自动领号并回执 `TASK-0027`，任务目录、任务卡、交接摘要与活跃索引统一改为 `TASK-0027`，原 `TASK-0026` 留空不复用；下一步：实现 S3-01

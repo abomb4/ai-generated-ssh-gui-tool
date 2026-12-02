@@ -292,6 +292,10 @@
   "send.blocked.notReady": "当前会话未就绪，暂不能发送",
   "send.blocked.noReady": "没有已连接会话，暂不能发送",
   "send.reason.notReady": "会话未就绪（{state}）",
+  "send.expand": "展开输入区",
+  "send.collapse": "收起输入区",
+  "toolbar.lockedHint": "工具栏已锁定，解锁后可拖动标题调整顺序",
+  "toolbar.dragHint": "拖动标题可调整两条工具栏的上下顺序",
   "quick.empty": "还没有快捷命令，可在「快捷命令管理…」中添加",
 
   "transfers.active": "进行中",
