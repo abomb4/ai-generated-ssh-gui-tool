@@ -1,5 +1,11 @@
 # Lithium Terminal
 
+尝试 ai 生成一个相对完整一点的项目是一种什么体验而做的玩具项目。
+
+目前主要使用 codebuddy / workbuddy + deepseek-flash 生成，少量免费版 hy4-flash，全程薅羊毛领的积分。
+
+---------
+
 跨平台桌面 SSH 终端客户端（简称 LithTerm）。目标是替代 Xshell / WindTerm 一类工具，具备连接管理、隧道、SFTP、多标签分屏、命令面板与明暗主题，内存与启动开销显著低于 Electron 方案。
 
 当前状态：S2 连接库（连接与分组的增删改查、搜索、凭据引用、左侧连接清单与编辑器）。功能按 `docs/03-implementation-design.md` 的交付切片逐段推进。
