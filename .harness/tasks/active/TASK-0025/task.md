@@ -3,7 +3,7 @@ template_version: 1.1
 doc_id: TASK-0025
 title: "修复标签拖拽到终端区无法分屏"
 status: in_progress
-stage: S3
+stage: S4
 owner: code-generator-js-ts
 stakeholder: OWNER
 priority: P0
@@ -46,7 +46,7 @@ related_tasks: [TASK-0007, TASK-0023, TASK-0024]
 | 阶段 | 状态 | 门禁 | 确认人 / 日期 |
 | --- | --- | --- | --- |
 | S3 编码 | done | G4 待评审 |  |
-| S4 评审 | 未开始 | G4 待评审 |  |
+| S4 评审 | done | G4 待 `OWNER` 确认 |  |
 
 ## 7 关联产物
 
@@ -54,6 +54,7 @@ related_tasks: [TASK-0007, TASK-0023, TASK-0024]
 | --- | --- | --- |
 | S3 | `web/src/shell/layout/SlotView.tsx` | done |
 | S3 | `.harness/knowledge/lessons-learned.md`（`L-028`） | done |
+| S4 | `.harness/tasks/active/TASK-0025/review.md`（`RV-0012` v0.1） | done |
 
 ## 8 任务分解
 
@@ -62,6 +63,7 @@ related_tasks: [TASK-0007, TASK-0023, TASK-0024]
 | TASK-0025/S3-01 | S3 | 无头浏览器复现并定位根因 | — | done | 临时调试页与 CDP 驱动（未入库） | 修复前 `splits=0`、无 `drop` |
 | TASK-0025/S3-02 | S3 | 改为宿主容器原生捕获监听并验证 | S3-01 | done | `SlotView.tsx` | 修复后 `splits=1`、分组为 `g1:t2` 与 `g2:t1` |
 | TASK-0025/S3-03 | S3 | 自检与留痕 | S3-02 | done | 本文件、`work-log.md`、`L-028` | tsc/eslint 0 error、356 条用例通过、首屏 117.3KB |
+| TASK-0025/S4-01 | S4 | 新会话评审拖拽接线 | S3-03 | done | `review.md`（`RV-0012` v0.1） | 2026-12-02 blocking 0、minor 4，结论通过 |
 
 ## 9 验证记录
 
@@ -79,3 +81,4 @@ related_tasks: [TASK-0007, TASK-0023, TASK-0024]
 | 日期 | 变更内容 | 作者 |
 | --- | --- | --- |
 | 2026-12-02 | 初始建任务：定位标签拖拽分屏回归根因并完成修复与自检，转 S4 | code-generator-js-ts |
+| 2026-12-02 | S4 评审完成（`RV-0012` v0.1，blocking 0、minor 4，结论通过），待 `OWNER` 确认 G4 并真机走查 | code-reviewer |
