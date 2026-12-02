@@ -5,15 +5,15 @@
 // 视图页签可拖到另一块面板完成迁移；隐藏非激活视图而非卸载，保留视图内部运行期状态。
 
 import { useEffect, useRef, useState } from 'react';
-import type { CSSProperties, DragEvent, JSX, RefObject } from 'react';
+import type { CSSProperties, DragEvent, JSX, MouseEvent, RefObject } from 'react';
 
+import { panelTabMenuEntries } from '../../actions/panel-menu';
 import { t } from '../../locales';
 import { isViewId, PANEL_IDS, usePanelStore, VIEW_IDS } from '../../stores/panels';
 import type { PanelId, ViewId } from '../../stores/panels';
-import { PanelViewBody, viewIcon, viewTitle } from './views';
-
-/** 面板拖拽携带的视图标识；只接受本应用写入的值。 */
-const VIEW_MIME = 'application/x-lithterm-view';
+import { useMenuStore } from '../menu/menu';
+import { PanelTabs, VIEW_MIME } from './PanelTabs';
+import { PanelViewBody, viewTitle } from './views';
 
 /** 面板名称文案键；头部菜单的「移动到哪里」使用。 */
 const PANEL_TITLE_KEYS: Readonly<Record<PanelId, string>> = {
@@ -142,6 +142,7 @@ export function Panel({ side }: { readonly side: PanelId }): JSX.Element | null 
   const activateView = usePanelStore((state) => state.activateView);
   const moveView = usePanelStore((state) => state.moveView);
   const hidePanel = usePanelStore((state) => state.hidePanel);
+  const openMenuAt = useMenuStore((state) => state.openMenu);
   const [menuOpen, setMenuOpen] = useState(false);
   const [dropActive, setDropActive] = useState(false);
   const menuRef = useRef<HTMLDivElement | null>(null);
@@ -178,9 +179,11 @@ export function Panel({ side }: { readonly side: PanelId }): JSX.Element | null 
   const sizeStyle: CSSProperties = side === 'bottom' ? { height: panel.size } : { width: panel.size };
   const className = dropActive ? `panel panel-${side} drop-active` : `panel panel-${side}`;
 
-  const startDrag = (event: DragEvent<HTMLButtonElement>, view: ViewId): void => {
-    event.dataTransfer.setData(VIEW_MIME, view);
-    event.dataTransfer.effectAllowed = 'move';
+  const showTabMenu = (event: MouseEvent<HTMLButtonElement>, view: ViewId): void => {
+    event.preventDefault();
+    event.stopPropagation();
+    const entries = panelTabMenuEntries({ view, panel: side });
+    openMenuAt(event.clientX, event.clientY, entries, { view, panel: side });
   };
 
   const acceptDrop = (event: DragEvent<HTMLElement>): void => {
@@ -214,27 +217,14 @@ export function Panel({ side }: { readonly side: PanelId }): JSX.Element | null 
       onDrop={dropView}
     >
       <header className="panel-head">
-        <div className="panel-tabs" role="tablist">
-          {panel.views.map((view) => (
-            <button
-              key={view}
-              type="button"
-              role="tab"
-              aria-selected={view === active}
-              className={view === active ? 'pv-tab active' : 'pv-tab'}
-              draggable
-              onDragStart={(event) => {
-                startDrag(event, view);
-              }}
-              onClick={() => {
-                activateView(side, view);
-              }}
-            >
-              <span className="pv-icon">{viewIcon(view)}</span>
-              <span>{viewTitle(view)}</span>
-            </button>
-          ))}
-        </div>
+        <PanelTabs
+          views={panel.views}
+          active={active}
+          onActivate={(view) => {
+            activateView(side, view);
+          }}
+          onContextMenu={showTabMenu}
+        />
         <div className="panel-acts">
           <button
             type="button"

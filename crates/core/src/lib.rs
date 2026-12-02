@@ -13,11 +13,12 @@ pub mod ssh;
 pub mod util;
 
 pub use config::{
-    resolve_connection, AuthConfig, AuthKind, BindingScope, ConfigSnapshot, ConfigStore,
-    ConnChangeKind, ConnChanged, Connection, ConnectionOverrides, ConnectionView, ConnectionsFile,
-    CredentialKind, EffectiveConnection, GlobalSessionDefaults, HostKeyPolicy, Keybinding,
-    KeybindingsFile, KeymapLoadOutcome, KeymapStore, TunnelKind, TunnelRule,
-    CURRENT_SCHEMA_VERSION, MAX_COMBOS_PER_ACTION,
+    danger_tags, is_dangerous, resolve_connection, AuthConfig, AuthKind, BindingScope,
+    ConfigProblem, ConfigSnapshot, ConfigStore, ConnChangeKind, ConnChanged, Connection,
+    ConnectionOverrides, ConnectionView, ConnectionsFile, CredentialKind, EffectiveConnection,
+    GlobalSessionDefaults, HostKeyPolicy, Keybinding, KeybindingsFile, KeymapLoadOutcome,
+    KeymapStore, QuickCommand, SnippetLoadOutcome, SnippetStore, SnippetsFile, TunnelKind,
+    TunnelRule, CURRENT_SCHEMA_VERSION, MAX_COMBOS_PER_ACTION,
 };
 pub use credential::{CredentialService, MemoryVault, Vault};
 pub use error::{AppError, ErrorCategory, ErrorCode};

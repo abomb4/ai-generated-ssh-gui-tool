@@ -67,6 +67,8 @@ interface UiState {
   readonly paletteRecent: readonly string[];
   /** 快捷键一览是否打开 */
   readonly keysDialogOpen: boolean;
+  /** 快捷命令管理是否打开 */
+  readonly snippetsOpen: boolean;
   /** 是否正在录制组合键；录制期间全局按键路由暂停 */
   readonly keysRecording: boolean;
   /** 打开连接编辑器 */
@@ -103,6 +105,10 @@ interface UiState {
   readonly closeKeysDialog: () => void;
   /** 进入或退出组合键录制态 */
   readonly setKeysRecording: (recording: boolean) => void;
+  /** 打开快捷命令管理 */
+  readonly openSnippets: () => void;
+  /** 关闭快捷命令管理 */
+  readonly closeSnippets: () => void;
 }
 
 export const useUiStore = create<UiState>()((set) => ({
@@ -114,6 +120,7 @@ export const useUiStore = create<UiState>()((set) => ({
   paletteRecent: [],
   keysDialogOpen: false,
   keysRecording: false,
+  snippetsOpen: false,
   openConnectionEditor: (target) => {
     set({ connectionEditor: target });
   },
@@ -176,5 +183,11 @@ export const useUiStore = create<UiState>()((set) => ({
   },
   setKeysRecording: (recording) => {
     set({ keysRecording: recording });
+  },
+  openSnippets: () => {
+    set({ snippetsOpen: true });
+  },
+  closeSnippets: () => {
+    set({ snippetsOpen: false });
   },
 }));

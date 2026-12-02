@@ -1,12 +1,18 @@
-// 面板视图注册：视图标题、图标与内容。内容按切片分单元接入。
-// Ref: TASK-0023 / FR-035、DD-0001 4.3.5「六类视图与标识」
+// 面板视图注册：视图标题、图标与内容。
+// Ref: TASK-0024 / FR-035、DD-0001 4.3.5「六类视图与标识」、4.3.8「原型映射」
 //
-// 连接清单沿用 S2 的组件；其余五个视图的内容由 PU-019 接入，本单元先给空态。
+// 六个视图按出厂归属挂到面板；内容各自独立，面板容器只负责页签与显隐。
+// 连接清单视图沿用 S2 的组件，其余五类在本目录内实现。
 
-import { t } from '../../locales';
+import { t } from '../../../locales';
 import type { JSX } from 'react';
-import type { ViewId } from '../../stores/panels';
-import { ConnectionsPanel } from '../connections/ConnectionsPanel';
+import type { ViewId } from '../../../stores/panels';
+import { ConnectionsPanel } from '../../connections/ConnectionsPanel';
+import { FilesView } from './Files';
+import { NoticesView } from './Notices';
+import { SendLogView } from './SendLog';
+import { SessionsView } from './Sessions';
+import { TransfersView } from './Transfers';
 
 /** 视图标题文案键；页签与面板头部菜单共用。 */
 const VIEW_TITLE_KEYS: Readonly<Record<ViewId, string>> = {
@@ -55,8 +61,18 @@ export function viewIcon(view: ViewId): string {
  * @returns 视图内容节点
  */
 export function PanelViewBody({ view }: { readonly view: ViewId }): JSX.Element {
-  if (view === 'connections') {
-    return <ConnectionsPanel />;
+  switch (view) {
+    case 'connections':
+      return <ConnectionsPanel />;
+    case 'sessions':
+      return <SessionsView />;
+    case 'files':
+      return <FilesView />;
+    case 'sendlog':
+      return <SendLogView />;
+    case 'transfers':
+      return <TransfersView />;
+    case 'notices':
+      return <NoticesView />;
   }
-  return <p className="panel-placeholder">{t('panel.placeholder')}</p>;
 }

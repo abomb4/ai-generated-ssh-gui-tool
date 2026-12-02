@@ -1,5 +1,6 @@
 // Ref: TASK-0018 / FR-034、FR-038「四类入口同源，点选按动作标识分发」
 // Ref: TASK-0023 / FR-035（面板显隐与视图切换）
+// Ref: TASK-0024 / FR-025、FR-035（快捷命令入口与面板页签的参数化操作）
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { collectGroups, findGroup } from '../shell/layout/tree';
@@ -9,6 +10,7 @@ import { createDefaultPanels, DEFAULT_HOMES, usePanelStore } from '../stores/pan
 import { useSessionsStore } from '../stores/sessions';
 import { useUiStore } from '../stores/ui';
 import { isActionWired, invokeAction } from './invoke';
+import { PANEL_CLOSE_VIEW_ACTION, PANEL_MOVE_VIEW_ACTIONS } from './panel-menu';
 
 function reset(): void {
   useUiStore.setState({
@@ -19,6 +21,7 @@ function reset(): void {
     paletteRecent: [],
     keysDialogOpen: false,
     keysRecording: false,
+    snippetsOpen: false,
   });
   useSessionsStore.setState({ tabs: [], activeKey: null, pending: new Map() });
   useLayoutStore.setState(createDefaultLayout());
@@ -72,6 +75,41 @@ describe('invokeAction：面板与视图', () => {
   it('shouldReportViewActionsAsWired', () => {
     expect(isActionWired('view.show-files')).toBe(true);
     expect(isActionWired('view.layout-left')).toBe(true);
+  });
+
+  it('shouldMovePanelViewWhenPanelTabMenuInvoked', () => {
+    expect(invokeAction(PANEL_MOVE_VIEW_ACTIONS.right, { view: 'sessions' })).toBe(true);
+    expect(usePanelStore.getState().right.views).toContain('sessions');
+    expect(usePanelStore.getState().left.views).not.toContain('sessions');
+  });
+
+  it('shouldClosePanelViewWhenPanelTabMenuInvoked', () => {
+    expect(invokeAction(PANEL_CLOSE_VIEW_ACTION, { view: 'sessions' })).toBe(true);
+    expect(usePanelStore.getState().left.views).not.toContain('sessions');
+  });
+
+  it('shouldReportFalseWhenPanelTabActionHasNoView', () => {
+    expect(invokeAction(PANEL_CLOSE_VIEW_ACTION)).toBe(false);
+  });
+});
+
+describe('invokeAction：快捷命令管理', () => {
+  it('shouldOpenSnippetsDialogWhenInvoked', () => {
+    expect(invokeAction('app.quick-commands')).toBe(true);
+    expect(useUiStore.getState().snippetsOpen).toBe(true);
+  });
+
+  it('shouldIgnoreWhenSnippetsDialogAlreadyOpen', () => {
+    useUiStore.setState({ snippetsOpen: true });
+    expect(invokeAction('app.quick-commands')).toBe(false);
+  });
+
+  it('shouldOpenSnippetsAfterPaletteClosed', () => {
+    useUiStore.getState().openPalette();
+    expect(invokeAction('app.quick-commands')).toBe(false);
+    useUiStore.getState().closePalette();
+    expect(invokeAction('app.quick-commands')).toBe(true);
+    expect(useUiStore.getState().snippetsOpen).toBe(true);
   });
 });
 

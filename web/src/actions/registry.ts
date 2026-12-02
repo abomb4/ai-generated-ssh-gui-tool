@@ -1,7 +1,8 @@
-// 动作注册表：72 条动作的声明、动作域到菜单的映射与声明级校验。
+// 动作注册表：73 条动作的声明、动作域到菜单的映射与声明级校验。
 // Ref: TASK-0017 / FR-034、FR-038、DD-0001 4.3.4
 // Ref: TASK-0018 / FR-038（`contexts` 右键归属、`term.copy` 启用条件、退出顺序）
 // Ref: TASK-0023 / FR-035（面板显隐与视图切换的菜单勾选态）
+// Ref: TASK-0024 / FR-025、FR-038（快捷命令管理入口与面板页签右键目标）
 //
 // 这里是动作清单的唯一来源：菜单、右键菜单、命令面板与快捷键都从本文件取数据，
 // 不各自维护条目。动作标识发布后只增不改；标题键统一为 `action.<动作 ID>`。
@@ -49,10 +50,17 @@ export type SubmenuId = 'tabs' | 'panels' | 'toolbar' | 'theme' | 'zoom' | 'spli
 /**
  * 右键菜单的目标类型。
  *
- * 标签、分屏、终端、连接行与分组行已落地；`file` 为 S8 的文件列表预置，
- * 面板页签、工具栏与会话节点随后续切片加入。
+ * 标签、分屏、终端、连接行、分组行与面板页签已落地；`file` 为 S8 的文件列表预置。
+ * `panel-tab` 的成员是参数化操作（移动 / 关闭视图），不注册为动作，见 `actions/panel-menu.ts`。
  */
-export type ContextTarget = 'tab' | 'split' | 'terminal' | 'connection' | 'group' | 'file';
+export type ContextTarget =
+  | 'tab'
+  | 'split'
+  | 'terminal'
+  | 'connection'
+  | 'group'
+  | 'panel-tab'
+  | 'file';
 
 /** 组合键按平台注入时使用的平台分组。 */
 export type PlatformId = 'windows' | 'macos' | 'linux';
@@ -651,6 +659,14 @@ export const ACTION_DESCRIPTORS: readonly ActionDescriptor[] = Object.freeze([
   action({ id: 'sftp.chmod', domain: 'sftp', scope: 'panel', menu: null, contexts: ['file'] }),
   action({ id: 'sftp.chown', domain: 'sftp', scope: 'panel', menu: null, contexts: ['file'] }),
   action({ id: 'sftp.follow-focus', domain: 'sftp', scope: 'panel', menu: inMenu('file', 'transfer') }),
+
+  // 快捷命令管理：工具栏的「＋ 新建」与右键编辑共用同一对话框（PU-019）
+  action({
+    id: 'app.quick-commands',
+    domain: 'app',
+    scope: 'global',
+    menu: inMenu('file'),
+  }),
 
   // 偏好与配置
   action({

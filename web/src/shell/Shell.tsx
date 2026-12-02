@@ -25,6 +25,7 @@ import { ContextMenu } from './menu/ContextMenu';
 import { MenuBar } from './MenuBar';
 import { PanelHost } from './panels/PanelHost';
 import { Palette } from './palette/Palette';
+import { SnippetsDialog } from './snippets/SnippetsDialog';
 import { StatusBar } from './StatusBar';
 import { initSessionPrompts } from './terminal/prompts';
 import { Toasts } from './Toasts';
@@ -116,6 +117,7 @@ export function Shell({ info }: ShellProps): JSX.Element {
       <ConnectionsDialogs />
       <Palette />
       <KeysDialog />
+      <SnippetsDialog />
       <WindowCloseGuard />
       <Toasts />
     </div>

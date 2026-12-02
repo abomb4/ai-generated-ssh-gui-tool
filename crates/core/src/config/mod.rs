@@ -9,6 +9,7 @@ pub mod group;
 pub mod keymap;
 pub mod migrate;
 pub mod model;
+pub mod snippet;
 pub mod store;
 pub mod validate;
 
@@ -36,6 +37,11 @@ pub use keymap::{KeymapLoadOutcome, KeymapStore, MAX_COMBOS_PER_ACTION};
 pub use model::{
     AuthConfig, AuthKind, BindingScope, ConfigSnapshot, ConnChangeKind, ConnChanged, Connection,
     ConnectionOverrides, ConnectionView, ConnectionsFile, CredentialKind, HostKeyPolicy,
-    Keybinding, KeybindingsFile, TunnelKind, TunnelRule, CURRENT_SCHEMA_VERSION,
+    Keybinding, KeybindingsFile, QuickCommand, SnippetsFile, TunnelKind, TunnelRule,
+    CURRENT_SCHEMA_VERSION,
+};
+pub use snippet::{
+    danger_tags, is_dangerous, SnippetLoadOutcome, SnippetStore, SNIPPET_BACKUP_NAME,
+    SNIPPET_FILE_NAME,
 };
 pub use store::{ConfigProblem, ConfigStore, LoadOutcome, BACKUP_NAME, FILE_NAME};

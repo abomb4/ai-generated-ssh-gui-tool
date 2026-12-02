@@ -1721,4 +1721,337 @@
   margin-right: auto;
 }
 
+/* ==========================================================================
+ * 面板视图：会话 / 文件 / 发送记录 / 传输 / 通知（TASK-0024）
+ * ========================================================================== */
+
+.view-sessions,
+.view-files,
+.view-sendlog,
+.view-transfers,
+.view-notices {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+
+.list-empty {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  padding: var(--sp-5) var(--sp-3);
+}
+
+.list-empty p {
+  margin: 0;
+  color: var(--fg-2);
+  font-size: var(--fs-ui);
+}
+
+.list-empty .empty-hint {
+  padding: 0;
+  text-align: left;
+}
+
+.session-list {
+  list-style: none;
+  margin: 0;
+  padding: 0 var(--sp-2) var(--sp-2);
+  overflow: auto;
+  flex: 1;
+  min-height: 0;
+}
+
+.session-row {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  grid-template-areas:
+    'dot name state'
+    '. user tunnels';
+  gap: var(--sp-1) var(--sp-2);
+  width: 100%;
+  padding: var(--sp-1) var(--sp-2);
+  border-radius: var(--r);
+  text-align: left;
+}
+
+.session-row:hover {
+  background: var(--bg-3);
+}
+
+.session-row.active {
+  background: var(--bg-3);
+  box-shadow: inset calc(2 * var(--bd-w)) 0 0 var(--ac);
+}
+
+.session-row .tab-dot {
+  grid-area: dot;
+}
+
+.session-name {
+  grid-area: name;
+  color: var(--fg);
+  font-size: var(--fs-ui);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.session-user {
+  grid-area: user;
+  color: var(--fg-3);
+  font-size: var(--fs-xs);
+}
+
+.session-state {
+  grid-area: state;
+  color: var(--fg-3);
+  font-size: var(--fs-xs);
+}
+
+.session-tunnels {
+  grid-area: tunnels;
+  color: var(--fg-3);
+  font-size: var(--fs-xs);
+}
+
+.view-note {
+  padding: var(--sp-3);
+}
+
+.view-note-title {
+  display: flex;
+  gap: var(--sp-1);
+  margin: 0 0 var(--sp-2);
+  color: var(--fg-3);
+  font-size: var(--fs-sm);
+}
+
+.view-note-value {
+  color: var(--fg);
+}
+
+.view-note .empty-hint {
+  padding: 0;
+  text-align: left;
+}
+
+.send-log {
+  list-style: none;
+  margin: 0;
+  padding: 0 var(--sp-3) var(--sp-2);
+  overflow: auto;
+  flex: 1;
+  min-height: 0;
+}
+
+.sl-row {
+  display: grid;
+  grid-template-columns: auto auto 1fr auto;
+  grid-template-areas:
+    'time scope command result'
+    'fail fail fail fail';
+  gap: var(--sp-1) var(--sp-2);
+  padding: var(--sp-1) 0;
+  border-bottom: var(--bd-w) solid var(--bd);
+  font-size: var(--fs-xs);
+}
+
+.sl-time {
+  grid-area: time;
+  color: var(--fg-3);
+  font-family: var(--mono);
+}
+
+.sl-scope {
+  grid-area: scope;
+  color: var(--fg-2);
+}
+
+.sl-command {
+  grid-area: command;
+  color: var(--fg);
+  font-family: var(--mono);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sl-result {
+  grid-area: result;
+  display: flex;
+  gap: var(--sp-2);
+}
+
+.sl-ok {
+  color: var(--ok);
+}
+
+.sl-err {
+  color: var(--err);
+}
+
+.sl-failures {
+  grid-area: fail;
+  margin: 0;
+  padding: 0 0 0 var(--sp-4);
+  list-style: none;
+  color: var(--err);
+  font-size: var(--fs-xs);
+}
+
+.xfer-section {
+  padding: var(--sp-2) var(--sp-3);
+  border-bottom: var(--bd-w) solid var(--bd);
+}
+
+.xfer-title {
+  margin: 0 0 var(--sp-1);
+  color: var(--fg-2);
+  font-size: var(--fs-sm);
+}
+
+.xfer-empty {
+  margin: 0;
+  color: var(--fg-3);
+  font-size: var(--fs-xs);
+}
+
+.xfer-hint {
+  padding: var(--sp-3);
+  text-align: left;
+}
+
+.log-list {
+  list-style: none;
+  margin: 0;
+  padding: 0 var(--sp-3) var(--sp-2);
+  overflow: auto;
+  flex: 1;
+  min-height: 0;
+}
+
+.log-row {
+  display: flex;
+  gap: var(--sp-2);
+  padding: var(--sp-1) 0;
+  border-bottom: var(--bd-w) solid var(--bd);
+  font-size: var(--fs-xs);
+}
+
+.log-time {
+  flex: none;
+  color: var(--fg-3);
+  font-family: var(--mono);
+}
+
+.log-text {
+  color: var(--fg-2);
+}
+
+/* 快捷命令管理 */
+
+.snippets {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  gap: var(--sp-4);
+  min-height: 0;
+}
+
+.snippets-list {
+  min-height: 0;
+  max-height: 52vh;
+  overflow: auto;
+  border: var(--bd-w) solid var(--bd);
+  border-radius: var(--r);
+  padding: var(--sp-2);
+}
+
+.snippets-empty {
+  margin: 0;
+  padding: var(--sp-3);
+  color: var(--fg-3);
+  font-size: var(--fs-sm);
+  text-align: center;
+}
+
+.snippets-group + .snippets-group {
+  margin-top: var(--sp-2);
+}
+
+.snippets-group-name {
+  margin: 0 0 var(--sp-1);
+  padding: 0 var(--sp-1);
+  color: var(--fg-3);
+  font-size: var(--fs-xs);
+}
+
+.snippets-row {
+  display: flex;
+  align-items: center;
+}
+
+.snippets-item {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+  flex: 1;
+  min-width: 0;
+  padding: var(--sp-1) var(--sp-2);
+  border-radius: var(--r);
+  color: var(--fg-2);
+  font-size: var(--fs-ui);
+  text-align: left;
+}
+
+.snippets-item:hover {
+  background: var(--bg-3);
+}
+
+.snippets-item.active {
+  background: var(--bg-3);
+  color: var(--fg);
+  box-shadow: inset calc(2 * var(--bd-w)) 0 0 var(--ac);
+}
+
+.snippets-danger {
+  flex: none;
+  color: var(--warn);
+}
+
+.snippets-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.snippets-move {
+  display: flex;
+  flex: none;
+}
+
+.snippets-form {
+  min-width: 0;
+}
+
+.snippets-content textarea {
+  font-family: var(--mono);
+  resize: vertical;
+}
+
+.field-warn {
+  margin: 0;
+  padding: var(--sp-2) var(--sp-3);
+  border-radius: var(--r);
+  background: var(--bg-2);
+  border-left: calc(3 * var(--bd-w)) solid var(--warn);
+  color: var(--warn);
+  font-size: var(--fs-sm);
+}
+
+.modal-spacer {
+  margin-right: auto;
+}
+
 

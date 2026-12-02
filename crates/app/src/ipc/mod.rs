@@ -11,6 +11,7 @@ pub mod dialog;
 pub mod key;
 pub mod pref;
 pub mod session;
+pub mod snippet;
 
 pub use app::{app_info, AppInfo};
 pub use pref::pref_snapshot;

@@ -1,5 +1,6 @@
 // 命令网关：唯一的 IPC 入口，调用后立即做边界校验。
 // Ref: TASK-0004、TASK-0006、TASK-0014 / FR-014、FR-015、FR-059、FR-060、DD-0001 5.1、5.2 API-114、API-116
+// Ref: TASK-0024 / FR-025、FR-027（`snippet_*` 四条命令）
 //
 // 命令名与 Rust 侧的 `#[tauri::command]` 一一对应；入参键用 camelCase，
 // Tauri 会映射到 Rust 的 snake_case 参数。
@@ -22,6 +23,7 @@ import type { ConnectionView } from '../types/generated/ConnectionView';
 import type { CredentialKind } from '../types/generated/CredentialKind';
 import type { Keybinding } from '../types/generated/Keybinding';
 import type { PrefsSnapshot } from '../types/generated/PrefsSnapshot';
+import type { QuickCommand } from '../types/generated/QuickCommand';
 import {
   parseAppInfo,
   parseAppMem,
@@ -30,6 +32,7 @@ import {
   parseConnectionViews,
   parseKeybindings,
   parsePrefsSnapshot,
+  parseQuickCommands,
 } from './parse';
 
 /** API-001：只读诊断信息。 */
@@ -109,6 +112,34 @@ export async function keySave(binding: Keybinding): Promise<void> {
 /** API-063：删除指定动作的绑定；传空数组表示全部重置。 */
 export async function keyReset(actionIds: readonly string[]): Promise<void> {
   await invoke('key_reset', { actionIds });
+}
+
+/** API-054：快捷命令数组，可按分组过滤；`group` 为 `null` 取全部。 */
+export async function snippetList(group: string | null): Promise<QuickCommand[]> {
+  return parseQuickCommands(await invoke<unknown>('snippet_list', { group }));
+}
+
+/** API-055：新建或保存快捷命令，返回命令标识。 */
+export async function snippetSave(command: QuickCommand, isNew: boolean): Promise<string> {
+  const id = await invoke<unknown>('snippet_save', { command, isNew });
+  if (typeof id !== 'string') {
+    throw new TypeError('snippet_save 必须返回字符串标识');
+  }
+  return id;
+}
+
+/** API-056：删除快捷命令；标识不存在视为成功。 */
+export async function snippetDelete(id: string): Promise<void> {
+  await invoke('snippet_delete', { id });
+}
+
+/** API-057：把命令移动到目标分组的指定位置。 */
+export async function snippetReorder(
+  id: string,
+  group: string | null,
+  index: number,
+): Promise<void> {
+  await invoke('snippet_reorder', { id, group, index });
 }
 
 /** API-050：新建分组，返回分组标识。 */

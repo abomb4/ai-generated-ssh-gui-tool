@@ -1,6 +1,7 @@
-//! 连接库数据模型（CMP-011）。
+//! 连接库与快捷命令数据模型（CMP-011）。
 //!
 //! Ref: DD-0001 3.1「领域模型」、3.4「标识与不变量」、6.3「连接级覆盖项」
+//! Ref: TASK-0024 / FR-025（`QuickCommand`、`SnippetsFile` 模型与 ts-rs 导出）
 //!
 //! 模型是唯一真相：`connections.json`、`cfg_read` 的返回值与生成的 TS 类型都来自这里。
 //! 字段名与配置键一致，序列化后的键名不得改写。
@@ -413,4 +414,47 @@ pub struct KeybindingsFile {
     /// 用户绑定，按动作各一条
     #[serde(default)]
     pub bindings: Vec<Keybinding>,
+}
+
+/// 快捷命令；`danger` 在保存时按危险模式表计算，不读用户输入。
+///
+/// `content` 按原样保留换行与制表符，读写都不做换行归一；
+/// `group` 为空表示未分组，同一分组内名称不重复。
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct QuickCommand {
+    /// UUIDv4；新建时由核心层生成
+    #[serde(default)]
+    pub id: String,
+    /// 显示名，非空；同一分组内不重名
+    #[serde(default)]
+    pub name: String,
+    /// 命令全文，可多行
+    #[serde(default)]
+    pub content: String,
+    /// 分组名；`None` 为未分组
+    #[serde(default)]
+    pub group: Option<String>,
+    /// 同一分组内的排序，从 0 起连续
+    #[serde(default)]
+    #[ts(type = "number")]
+    pub order: i64,
+    /// 是否命中危险模式；保存时重算，不由用户输入
+    #[serde(default)]
+    pub danger: bool,
+}
+
+/// `snippets.json` 的文件载荷。
+///
+/// 手工编辑只写命令条目即可：缺 `schema_version` 按 0 处理，
+/// 加载后重新计算危险标记并归一排序，下次写入时落盘。
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct SnippetsFile {
+    /// 结构版本；缺失按 0 处理
+    #[serde(default)]
+    pub schema_version: u32,
+    /// 快捷命令
+    #[serde(default)]
+    pub commands: Vec<QuickCommand>,
 }

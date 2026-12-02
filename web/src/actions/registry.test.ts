@@ -45,8 +45,8 @@ function withAllMenus(descriptors: readonly ActionDescriptor[]): readonly Action
 }
 
 describe('ACTION_DESCRIPTORS', () => {
-  it('shouldDeclareSeventyTwoActionsWhenLoaded', () => {
-    expect(ACTION_DESCRIPTORS).toHaveLength(72);
+  it('shouldDeclareSeventyThreeActionsWhenLoaded', () => {
+    expect(ACTION_DESCRIPTORS).toHaveLength(73);
   });
 
   it('shouldHaveUniqueIdsWhenDeclared', () => {

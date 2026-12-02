@@ -1,5 +1,6 @@
 // 边界校验：把 IPC 返回的 unknown 收窄成内部类型。
 // Ref: TASK-0004、TASK-0014 / FR-059、FR-060、API-116、ARCH-0001 8.3「类型契约」、.harness/standards/js-ts.md
+// Ref: TASK-0024 / FR-025（快捷命令的逐字段边界校验）
 //
 // 类型只存在于编译期，跨进程回来的 JSON 必须先运行时校验再当内部类型使用。
 
@@ -13,6 +14,7 @@ import type { Group } from '../types/generated/Group';
 import type { HostKeyPolicy } from '../types/generated/HostKeyPolicy';
 import type { Keybinding } from '../types/generated/Keybinding';
 import type { MemorySnapshot } from '../types/generated/MemorySnapshot';
+import type { QuickCommand } from '../types/generated/QuickCommand';
 import type { TunnelRule } from '../types/generated/TunnelRule';
 import type { EffectivePrefs } from '../types/generated/EffectivePrefs';
 import type { PrefValue } from '../types/generated/PrefValue';
@@ -340,5 +342,29 @@ export function parseKeybinding(value: unknown, where = 'keybinding'): Keybindin
 export function parseKeybindings(value: unknown): Keybinding[] {
   return asArray(value, 'key_list').map((item, index) =>
     parseKeybinding(item, `key_list[${index}]`),
+  );
+}
+
+// ---------------------------------------------------------------------------
+// 快捷命令（CMP-011）：snippet_list 的边界校验
+// ---------------------------------------------------------------------------
+
+/** 校验并收窄一条快捷命令。 */
+export function parseQuickCommand(value: unknown, where = 'snippet'): QuickCommand {
+  const record = asRecord(value, where);
+  return {
+    id: asString(record.id, `${where}.id`),
+    name: asString(record.name, `${where}.name`),
+    content: asString(record.content, `${where}.content`),
+    group: asStringOrNull(record.group, `${where}.group`),
+    order: asNumber(record.order, `${where}.order`),
+    danger: asBoolean(record.danger, `${where}.danger`),
+  };
+}
+
+/** 校验并收窄 `snippet_list` 的返回值。 */
+export function parseQuickCommands(value: unknown): QuickCommand[] {
+  return asArray(value, 'snippet_list').map((item, index) =>
+    parseQuickCommand(item, `snippet_list[${index}]`),
   );
 }

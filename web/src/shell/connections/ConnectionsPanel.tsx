@@ -4,6 +4,7 @@
 //
 // 单击选中、双击打开会话；右键菜单由动作注册表生成，编辑器与对话框目标放在 `ui` 切片，
 // 由壳层的 `ConnectionsDialogs` 统一渲染，切换页签或隐藏面板不会把对话框埋在隐藏节点里。
+// Ref: TASK-0024 / RV-0010 R-013（事件订阅失败必须提示，不允许悬空拒绝）
 
 import { useEffect, useMemo, useState } from 'react';
 import type { JSX, MouseEvent } from 'react';
@@ -14,9 +15,11 @@ import {
   buildGroupContextModel,
   contextMenuEntries,
 } from '../../actions/context';
+import { describeError } from '../../ipc/errors';
 import { t } from '../../locales';
 import { useConnectionsStore } from '../../stores/connections';
 import { useLayoutStore } from '../../stores/layout';
+import { useToastStore } from '../../stores/toasts';
 import { useMenuStore } from '../menu/menu';
 import type { ConnectionView } from '../../types/generated/ConnectionView';
 import { useUiStore } from '../../stores/ui';
@@ -35,7 +38,7 @@ export function ConnectionsPanel(): JSX.Element {
   const query = useConnectionsStore((state) => state.query);
   const loading = useConnectionsStore((state) => state.loading);
   const error = useConnectionsStore((state) => state.error);
-  const load = useConnectionsStore((state) => state.load);
+  const ensureLoaded = useConnectionsStore((state) => state.ensureLoaded);
   const refresh = useConnectionsStore((state) => state.refresh);
   const search = useConnectionsStore((state) => state.search);
 
@@ -49,16 +52,30 @@ export function ConnectionsPanel(): JSX.Element {
   const tree = useMemo(() => buildConnectionTree(groups, rows), [groups, rows]);
 
   useEffect(() => {
-    void load();
-    const unlisten = listen('conn:changed', () => {
+    void ensureLoaded();
+    let cancelled = false;
+    let dispose: (() => void) | null = null;
+    listen('conn:changed', () => {
       void refresh();
-    });
-    return () => {
-      void unlisten.then((dispose) => {
-        dispose();
+    })
+      .then((unlisten) => {
+        if (cancelled) {
+          unlisten();
+          return;
+        }
+        dispose = unlisten;
+      })
+      .catch((cause: unknown) => {
+        // 订阅失败只影响实时刷新，提示一次即可；列表仍可手动刷新
+        useToastStore.getState().push(describeError(cause, t));
       });
+    return () => {
+      cancelled = true;
+      if (dispose !== null) {
+        dispose();
+      }
     };
-  }, [load, refresh]);
+  }, [ensureLoaded, refresh]);
 
   const toggle = (id: string): void => {
     setCollapsed((previous) => {

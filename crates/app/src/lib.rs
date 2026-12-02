@@ -1,6 +1,7 @@
 //! 宿主层装配：启动序列、状态注入与 Tauri 运行时。
 //!
 //! Ref: TASK-0004、TASK-0014 / FR-059、FR-060、DD-0001 4.2「宿主层」、ARCH-0001 4.3「实例模型与配置隔离」
+//! Ref: TASK-0024 / FR-025（快捷命令仓储装载与 `HostState` 注入）
 
 pub mod diag;
 pub mod ipc;
@@ -15,7 +16,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use lithterm_core::{
-    AppError, ConfigStore, CredentialService, ErrorCode, KeymapStore, PrefsSnapshot,
+    AppError, ConfigStore, CredentialService, ErrorCode, KeymapStore, PrefsSnapshot, SnippetStore,
 };
 use serde::Serialize;
 use tauri::{Listener, Manager};
@@ -51,6 +52,7 @@ pub struct HostState {
     prefs: PrefsSnapshot,
     config: Arc<ConfigStore>,
     keymap: Arc<KeymapStore>,
+    snippets: Arc<SnippetStore>,
     credentials: Arc<CredentialService>,
     sessions: Arc<ipc::session::SessionManager>,
 }
@@ -62,6 +64,7 @@ impl HostState {
         prefs: PrefsSnapshot,
         config: Arc<ConfigStore>,
         keymap: Arc<KeymapStore>,
+        snippets: Arc<SnippetStore>,
         credentials: Arc<CredentialService>,
     ) -> Self {
         Self {
@@ -69,6 +72,7 @@ impl HostState {
             prefs,
             config,
             keymap,
+            snippets,
             credentials,
             sessions: Arc::new(ipc::session::SessionManager::new()),
         }
@@ -92,6 +96,11 @@ impl HostState {
     /// 快捷键绑定仓储
     pub fn keymap(&self) -> &KeymapStore {
         &self.keymap
+    }
+
+    /// 快捷命令仓储
+    pub fn snippets(&self) -> &SnippetStore {
+        &self.snippets
     }
 
     /// 凭据服务
@@ -189,6 +198,24 @@ pub fn run(args: Vec<OsString>) -> Result<(), AppError> {
     let keymap = keymap.store;
     startup::mark("keymap_loaded");
 
+    // 4.8 加载快捷命令：损坏时回退空集并保留备份，问题只记日志，不阻断启动
+    let snippets = SnippetStore::load(&paths.config_dir).inspect_err(|error| {
+        tracing::error!(
+            detail = error.detail.as_deref().unwrap_or_default(),
+            "快捷命令配置加载失败"
+        );
+    })?;
+    for problem in &snippets.problems {
+        tracing::warn!(
+            code = %problem.code,
+            message = problem.message,
+            backup = problem.backup.as_ref().map(|path| path.display().to_string()),
+            "快捷命令配置启动检查"
+        );
+    }
+    let snippets = snippets.store;
+    startup::mark("snippets_loaded");
+
     // 4.6 凭据服务：本轮走内存降级（DD 4.1.6 第 4 条）
     let credentials = CredentialService::degraded();
     let retried = credentials.flush_pending();
@@ -241,6 +268,7 @@ pub fn run(args: Vec<OsString>) -> Result<(), AppError> {
                 prefs,
                 Arc::new(config),
                 Arc::new(keymap),
+                Arc::new(snippets),
                 Arc::new(credentials),
             ));
             app.manage(instance);
@@ -267,6 +295,10 @@ pub fn run(args: Vec<OsString>) -> Result<(), AppError> {
             ipc::key::key_list,
             ipc::key::key_save,
             ipc::key::key_reset,
+            ipc::snippet::snippet_list,
+            ipc::snippet::snippet_save,
+            ipc::snippet::snippet_delete,
+            ipc::snippet::snippet_reorder,
             ipc::cred::cred_store,
             ipc::cred::cred_delete,
             ipc::cred::cred_exists,

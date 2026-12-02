@@ -2,6 +2,7 @@
 // Ref: TASK-0018 / FR-034、FR-038、DD-0001 4.3.4
 // Ref: TASK-0021 / FR-028、FR-029（命令面板打开；对话框打开期间不抢占焦点）
 // Ref: TASK-0023 / FR-035（三面板显隐与视图切换）
+// Ref: TASK-0024 / FR-025、FR-038（快捷命令入口；对话框判空改读状态，见 RV-0011 R-002）
 //
 // 一个动作只有一处实现；入口（菜单、右键、后续的命令面板与快捷键）只给动作标识。
 // 目前落地的能力限于标签、分屏、终端与连接库的既有命令，其余动作在渲染层置灰，
@@ -12,6 +13,7 @@ import { getCurrentWindow } from '@tauri-apps/api/window';
 import { describeError } from '../ipc/errors';
 import { connDelete, connDuplicate, groupDelete } from '../ipc/gateway';
 import { t } from '../locales';
+import { PANEL_CLOSE_VIEW_ACTION, PANEL_MOVE_VIEW_ACTIONS } from './panel-menu';
 import { findGroup, nodeAt, pathTo } from '../shell/layout/tree';
 import type { SplitSide } from '../stores/layout';
 import { useConnectionsStore } from '../stores/connections';
@@ -37,6 +39,10 @@ export interface ActionInvocationContext {
   readonly groupId?: string;
   /** 被点选的连接标识；连接右键会带上 */
   readonly connectionId?: string;
+  /** 被右键的面板视图；面板页签右键会带上 */
+  readonly view?: ViewId;
+  /** 该视图所在面板；面板页签右键会带上 */
+  readonly panel?: PanelId;
 }
 
 /** 一条动作的处理函数；返回 `false` 表示目标缺失、未执行。 */
@@ -67,19 +73,20 @@ function resolveController(context: ActionInvocationContext): TerminalController
   return focused === null ? null : focused.controller;
 }
 
-/** 对话框标记；面板、编辑器与设置都带这个角色。 */
-const DIALOG_SELECTOR = '[role="dialog"]';
-
 /**
- * 是否已有对话框打开。
+ * 是否已有应用级对话框打开。
  *
- * @returns 有对话框为 `true`；无 DOM 环境（单测）视为没有
+ * 依据 `ui` 切片判断而非 DOM：命令面板会先关闭自身再执行条目，
+ * 用 DOM 会把刚关闭的面板算作仍打开的对话框。
+ *
+ * @returns 任一对话框打开即为 `true`
  */
-function hasOpenDialog(): boolean {
-  if (typeof document === 'undefined') {
-    return false;
+function dialogOpen(): boolean {
+  const ui = useUiStore.getState();
+  if (ui.connectionEditor !== null || ui.groupDialog !== null || ui.paletteOpen) {
+    return true;
   }
-  return document.querySelector(DIALOG_SELECTOR) !== null;
+  return ui.keysDialogOpen || ui.snippetsOpen;
 }
 
 /** 关闭当前窗口；关闭确认由窗口关闭守卫统一处理，失败时提示而不是静默。 */
@@ -181,6 +188,24 @@ function showPanelView(view: ViewId): boolean {
   return true;
 }
 
+/** 移动面板视图到目标面板；参数来自页签右键菜单。 */
+function movePanelView(context: ActionInvocationContext, target: PanelId): boolean {
+  if (context.view === undefined) {
+    return false;
+  }
+  usePanelStore.getState().moveView(context.view, target);
+  return true;
+}
+
+/** 关闭一个面板视图；视图本身仍可用 `view.show-*` 恢复。 */
+function closePanelView(context: ActionInvocationContext): boolean {
+  if (context.view === undefined) {
+    return false;
+  }
+  usePanelStore.getState().closeView(context.view);
+  return true;
+}
+
 /** 显示或隐藏一块面板；无视图的面板保持隐藏。 */
 function togglePanel(panel: PanelId): boolean {
   usePanelStore.getState().togglePanel(panel);
@@ -217,7 +242,7 @@ const HANDLERS: ReadonlyMap<string, ActionHandler> = new Map<string, ActionHandl
   [
     'app.command-palette',
     () => {
-      if (hasOpenDialog()) {
+      if (dialogOpen()) {
         return false;
       }
       useUiStore.getState().openPalette();
@@ -228,7 +253,7 @@ const HANDLERS: ReadonlyMap<string, ActionHandler> = new Map<string, ActionHandl
   [
     'help.keys',
     () => {
-      if (useUiStore.getState().keysDialogOpen || hasOpenDialog()) {
+      if (dialogOpen()) {
         return false;
       }
       useUiStore.getState().openKeysDialog();
@@ -442,6 +467,23 @@ const HANDLERS: ReadonlyMap<string, ActionHandler> = new Map<string, ActionHandl
   ['view.show-sendlog', () => showPanelView('sendlog')],
   ['view.show-transfers', () => showPanelView('transfers')],
   ['view.show-notices', () => showPanelView('notices')],
+
+  // 面板页签右键：参数化操作，不属于动作注册表（DD-0001 4.3.5）
+  [PANEL_MOVE_VIEW_ACTIONS.left, (context) => movePanelView(context, 'left')],
+  [PANEL_MOVE_VIEW_ACTIONS.right, (context) => movePanelView(context, 'right')],
+  [PANEL_MOVE_VIEW_ACTIONS.bottom, (context) => movePanelView(context, 'bottom')],
+  [PANEL_CLOSE_VIEW_ACTION, (context) => closePanelView(context)],
+
+  [
+    'app.quick-commands',
+    () => {
+      if (dialogOpen()) {
+        return false;
+      }
+      useUiStore.getState().openSnippets();
+      return true;
+    },
+  ],
 ]);
 
 /**
