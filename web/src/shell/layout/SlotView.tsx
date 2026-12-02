@@ -1,6 +1,7 @@
 // 分屏：一条标签条 + 终端区，内缘 22% 为切分区。
 // Ref: TASK-0007 / FR-013、DD-0001 4.3.1「组件树」、4.3.2「拖拽落点」
 // Ref: TASK-0021 / FR-013、DD-0001 4.3.5「焦点归属」（点击终端即聚焦本分屏）
+// Ref: TASK-0025 / FR-013、DD-0001 4.3.2「布局树」操作 6（拖拽落点改为宿主容器原生捕获）
 //
 // 终端视图由 `TerminalLayer` 通过 portal 渲染进宿主容器，本组件只负责把宿主
 // 挂到当前分屏的 DOM 上；拖拽期间只画预览，不改布局树。
@@ -122,7 +123,8 @@ export function SlotView({ group, focused, hosts }: SlotViewProps): JSX.Element 
 
   // 终端由 portal 挂进分屏，宿主节点及其内部不是 React 创建的 DOM；以它们为目标的
   // dragover / drop 不会进入 React 的委托派发，所以拖拽一律挂在宿主容器上用原生
-  // 捕获监听，先于终端自身的处理拿到事件（RV-0012 R-001）。
+  // 捕获监听，先于终端自身的处理拿到事件（TASK-0025 / FR-013、DD-0001 4.3.2
+  // 「布局树」操作 6）。
   const tabCount = tabs.length;
   useEffect(() => {
     const node = bodyRef.current;
@@ -148,12 +150,13 @@ export function SlotView({ group, focused, hosts }: SlotViewProps): JSX.Element 
       setPreview(null);
     };
     const handleDrop = (event: DragEvent): void => {
+      // 预览先清：取不到标签数据时也不能让上一次 dragover 画的预览残留
+      event.preventDefault();
+      setPreview(null);
       const tabKey = event.dataTransfer?.getData(TAB_DRAG_TYPE) ?? '';
       if (tabKey === '') {
         return;
       }
-      event.preventDefault();
-      setPreview(null);
       const side = hitSide(node.getBoundingClientRect(), event.clientX, event.clientY);
       const effective: DropSide = tabCount === 0 ? 'center' : (side ?? 'center');
       dropTab(tabKey, group.id, effective, tabCount);

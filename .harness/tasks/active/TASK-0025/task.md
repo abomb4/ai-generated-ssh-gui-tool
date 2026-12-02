@@ -45,8 +45,9 @@ related_tasks: [TASK-0007, TASK-0023, TASK-0024]
 
 | 阶段 | 状态 | 门禁 | 确认人 / 日期 |
 | --- | --- | --- | --- |
-| S3 编码 | done | G4 待评审 |  |
+| S3 编码 | done | G4 待复评 |  |
 | S4 评审 | done | G4 待 `OWNER` 确认 |  |
+| S4 整改 | done | 复评通过（`RV-0012` v0.2） |  |
 
 ## 7 关联产物
 
@@ -54,7 +55,9 @@ related_tasks: [TASK-0007, TASK-0023, TASK-0024]
 | --- | --- | --- |
 | S3 | `web/src/shell/layout/SlotView.tsx` | done |
 | S3 | `.harness/knowledge/lessons-learned.md`（`L-028`） | done |
-| S4 | `.harness/tasks/active/TASK-0025/review.md`（`RV-0012` v0.1） | done |
+| S4 | `.harness/tasks/active/TASK-0025/review.md`（`RV-0012` v0.2） | done |
+| S4 | `web/src/shell/layout/SlotView.test.ts`（组件级拖拽接线用例） | done |
+| S4 | `web/package.json`、`web/pnpm-lock.yaml`（新增 `jsdom` 31.0.1） | done |
 
 ## 8 任务分解
 
@@ -64,6 +67,9 @@ related_tasks: [TASK-0007, TASK-0023, TASK-0024]
 | TASK-0025/S3-02 | S3 | 改为宿主容器原生捕获监听并验证 | S3-01 | done | `SlotView.tsx` | 修复后 `splits=1`、分组为 `g1:t2` 与 `g2:t1` |
 | TASK-0025/S3-03 | S3 | 自检与留痕 | S3-02 | done | 本文件、`work-log.md`、`L-028` | tsc/eslint 0 error、356 条用例通过、首屏 117.3KB |
 | TASK-0025/S4-01 | S4 | 新会话评审拖拽接线 | S3-03 | done | `review.md`（`RV-0012` v0.1） | 2026-12-02 blocking 0、minor 4，结论通过 |
+| TASK-0025/S4-02 | S4 | 按 `RV-0012` 整改 R-001、R-002、R-004 | S4-01 | done | `SlotView.tsx` | 注释改引任务与设计；空数据落点先清预览 |
+| TASK-0025/S4-03 | S4 | 补宿主容器原生拖拽的组件级用例（R-003） | S4-02 | done | `SlotView.test.ts`、`package.json`（`jsdom` 31.0.1） | 右缘 drop、取消拖拽、空数据 drop 三条 |
+| TASK-0025/S4-04 | S4 | 新会话复评 `RV-0012` 的整改 | S4-03 | done | `review.md`（`RV-0012` v0.2） | 2026-12-02 四条 minor 全关闭、无新增，结论维持通过 |
 
 ## 9 验证记录
 
@@ -71,6 +77,9 @@ related_tasks: [TASK-0007, TASK-0023, TASK-0024]
   - 修复前：`dragstart` 触发；`dragover` 目标为 `xterm-screen`；`defaultPrevented=false`；无 `drop`；`splits=0`。
   - 修复后：`dragover` 在同一路径被 `preventDefault`；产生 `drop`；`splits=1`，分组 `g1:t2` 与 `g2:t1`。
 - 静态检查：`tsc --noEmit` 0 error；`eslint` 0 error；`vitest` 30 文件 356 条通过；生产构建首屏 117.3KB gzip（预算 500KB）。
+- 整改后静态检查：`tsc --noEmit` 0 error；`eslint` 0 error；`vitest` 31 文件 359 条通过（新增 3 条）；生产构建与体积预算通过，合计 117.3KB gzip（`index` 107.5KB、`css` 5.5KB、`vendor` 4.3KB，预算 500KB）。
+- 组件级用例（`jsdom` 31.0.1）：向 `.slot-body` 派发原生 `dragover` / `drop`，指针在右缘时 `dropTab(tabKey, groupId, 'right', 1)`；`dragleave` 与空数据 `drop` 后预览均清除，且空数据不派发 `dropTab`。
+- 复评复核（`RV-0012` v0.2）：`tsc` / `eslint` 0 error、31 文件 359 条通过、`npm run build` 与 `check:size` 通过、`harness-check` 0 error / 0 warning；`OWNER` 真机确认 tab 拖拽可用。
 
 ## 10 阻塞项
 
@@ -82,3 +91,5 @@ related_tasks: [TASK-0007, TASK-0023, TASK-0024]
 | --- | --- | --- |
 | 2026-12-02 | 初始建任务：定位标签拖拽分屏回归根因并完成修复与自检，转 S4 | code-generator-js-ts |
 | 2026-12-02 | S4 评审完成（`RV-0012` v0.1，blocking 0、minor 4，结论通过），待 `OWNER` 确认 G4 并真机走查 | code-reviewer |
+| 2026-12-02 | 按 `RV-0012` v0.1 完成 minor 整改（R-001、R-002、R-004）并补组件级用例（R-003），待新会话复评 | code-generator-js-ts |
+| 2026-12-02 | 复评完成（`RV-0012` v0.2）：四条 minor 全部关闭、无新增问题，结论维持通过；`OWNER` 真机确认可用，待确认 G4 | code-reviewer |
