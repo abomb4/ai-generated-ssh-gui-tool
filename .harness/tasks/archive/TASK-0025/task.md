@@ -2,7 +2,7 @@
 template_version: 1.1
 doc_id: TASK-0025
 title: "修复标签拖拽到终端区无法分屏"
-status: in_progress
+status: archived
 stage: S4
 owner: code-generator-js-ts
 stakeholder: OWNER
@@ -46,7 +46,7 @@ related_tasks: [TASK-0007, TASK-0023, TASK-0024]
 | 阶段 | 状态 | 门禁 | 确认人 / 日期 |
 | --- | --- | --- | --- |
 | S3 编码 | done | G4 待复评 |  |
-| S4 评审 | done | G4 待 `OWNER` 确认 |  |
+| S4 评审 | done | G4 已确认 | OWNER（2026-12-02） |
 | S4 整改 | done | 复评通过（`RV-0012` v0.2） |  |
 
 ## 7 关联产物
@@ -93,3 +93,4 @@ related_tasks: [TASK-0007, TASK-0023, TASK-0024]
 | 2026-12-02 | S4 评审完成（`RV-0012` v0.1，blocking 0、minor 4，结论通过），待 `OWNER` 确认 G4 并真机走查 | code-reviewer |
 | 2026-12-02 | 按 `RV-0012` v0.1 完成 minor 整改（R-001、R-002、R-004）并补组件级用例（R-003），待新会话复评 | code-generator-js-ts |
 | 2026-12-02 | 复评完成（`RV-0012` v0.2）：四条 minor 全部关闭、无新增问题，结论维持通过；`OWNER` 真机确认可用，待确认 G4 | code-reviewer |
+| 2026-12-02 | `OWNER` 确认 G4，`RV-0012` 升 1.0；任务关单并归档，无遗留项 | OWNER |

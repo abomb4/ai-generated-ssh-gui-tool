@@ -3,7 +3,7 @@ template_version: 1.0
 doc_id: RV-0012
 doc_type: review
 stage: S4
-status: review
+status: confirmed
 stakeholder: OWNER
 related_tasks: ["TASK-0025"]
 reviewed_scope:
@@ -17,7 +17,7 @@ reviewed_scope:
   - "web/package.json"
 based_on: ["REQ-0001", "ARCH-0001", "DD-0001"]
 reviewer: "code-reviewer"
-version: 0.2
+version: 1.0
 updated: 2026-12-02
 ---
 
@@ -86,7 +86,7 @@ updated: 2026-12-02
 - blocking 问题数：0
 - minor 问题数：4（全部关闭，无新增）
 - 遗留项处理：无遗留。R-003 通过落地 `jsdom` 组件级用例解决，未采用「另开任务」的兜底；`jsdom` 仅进 devDependencies，不进构建产物。
-- 请 `OWNER` 确认的一句话：`TASK-0025` 的拖拽分屏回归已修复并通过复评——`RV-0012` 的 4 条 minor 全部整改落地（追溯行与注释改引任务/设计、落点先清预览、补 3 条 jsdom 组件级用例），`tsc` 与 `eslint` 0 error、前端 31 文件 359 条用例通过、生产构建与体积预算通过、`harness-check` 0 error，您已真机确认 tab 拖拽可用，因此可以确认 `G4`。
+- `G4` 确认：`OWNER` 于 2026-12-02 真机验证 tab 拖拽可用并确认 `G4`；本文件升 1.0 作基线。
 
 ## 6 复核记录
 
@@ -130,6 +130,7 @@ blocking 0、minor 4 全部关闭、无新增问题；结论维持通过，待 `
 | --- | --- | --- | --- |
 | 0.1 | 2026-12-02 | 初稿（基于模板 v1.0）：评审 `1ab2bec` 的 `SlotView` 拖拽接线，blocking 0、minor 4，结论通过 | code-reviewer |
 | 0.2 | 2026-12-02 | 复评：R-001 至 R-004 逐条核对关闭，新增 `SlotView.test.ts` 纳入范围；复核命令全绿，结论维持通过，待 `OWNER` 确认 `G4` | code-reviewer |
+| 1.0 | 2026-12-02 | `OWNER` 真机验证 tab 拖拽可用并确认 `G4`，升 1.0 作基线 | OWNER |
 
 ## 8 模板变更记录
 

@@ -1,19 +1,19 @@
 ---
 template_version: 1.0
 task_id: TASK-0025
-updated: 2026-12-02 14:56
+updated: 2026-12-02 15:15
 stage: S4
-status: in_progress
+status: archived
 stakeholder: OWNER
-resume_from: "S4/G4 待确认"
-next_action: "请 OWNER 确认 G4；确认后把 review.md 升 1.0 并用 archive-task.py 归档"
+resume_from: "已关单"
+next_action: "任务已归档；下一个交付物按计划开 PU-020、PU-021、PU-025"
 ---
 
 # 交接摘要：修复标签拖拽到终端区无法分屏
 
 ## 1 一句话现状
 
-`FR-013` 的标签拖拽分屏回归已修复、整改并通过复评（`RV-0012` v0.2，blocking 0、minor 4 全关闭），`OWNER` 已真机确认拖拽可用，只差 `G4` 一句确认。
+`FR-013` 的标签拖拽分屏回归已修复、整改、复评通过并确认 `G4`（`RV-0012` v1.0），`OWNER` 真机确认拖拽可用，任务已关单归档。
 
 ## 2 已完成
 
@@ -27,14 +27,13 @@ next_action: "请 OWNER 确认 G4；确认后把 review.md 升 1.0 并用 archiv
 
 ## 3 当前卡点
 
-`G4` 未确认。技术上无阻塞，只等 `OWNER` 一句话。
+无。`G4` 已由 `OWNER` 于 2026-12-02 确认。
 
 ## 4 下一步（具体到动作）
 
-1. `OWNER` 确认 `G4` 后，把 `review.md` 的 `version` 升 1.0、`status` 置 `confirmed`，并在变更记录写明确认日期。
-2. `task.md` 置 `status: done`，在 `work-log.md` 最前面写关单记录。
-3. 运行 `python .harness/scripts/archive-task.py TASK-0025`，登记 `archive/INDEX.md`，最后跑 `harness-check.py`。
-4. 本轮为回归修复，未占用 `docs/04-implementation-plan.md` 的 `PU` 单元，关单无需同步计划。
+1. 本任务已关单归档，无需续做。
+2. 后续按计划开 `PU-020`、`PU-021`、`PU-025` 的实现任务。
+3. 本轮为回归修复，未占用 `docs/04-implementation-plan.md` 的 `PU` 单元，计划无需同步。
 
 ## 5 必须继承的关键决策
 
@@ -61,7 +60,7 @@ next_action: "请 OWNER 确认 G4；确认后把 review.md 升 1.0 并用 archiv
 | --- | --- | --- |
 | G1 需求 | 已确认 | OWNER（`REQ-0001` 的 `FR-013`） |
 | G2 设计 | 已确认 | OWNER（`DD-0001` 4.3.2 操作 6） |
-| G4 评审 | 复评通过，待确认 |  |
+| G4 评审 | 已确认 | OWNER（2026-12-02） |
 
 ## 9 评审提示词
 
