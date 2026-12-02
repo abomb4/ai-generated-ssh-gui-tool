@@ -6,7 +6,7 @@
 // 挂到当前分屏的 DOM 上；拖拽期间只画预览，不改布局树。
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { CSSProperties, DragEvent, JSX } from 'react';
+import type { CSSProperties, JSX } from 'react';
 
 import { t } from '../../locales';
 import { usePrefsStore } from '../../stores/prefs';
@@ -120,42 +120,53 @@ export function SlotView({ group, focused, hosts }: SlotViewProps): JSX.Element 
     [hosts],
   );
 
-  const dropSideAt = (event: DragEvent<HTMLDivElement>): DropSide | null => {
-    const rect = event.currentTarget.getBoundingClientRect();
-    return hitSide(rect, event.clientX, event.clientY);
-  };
-
-  const handleDragOver = (event: DragEvent<HTMLDivElement>): void => {
-    event.preventDefault();
-    event.dataTransfer.dropEffect = 'move';
-    const side = dropSideAt(event);
-    if (side === null) {
+  // 终端由 portal 挂进分屏，宿主节点及其内部不是 React 创建的 DOM；以它们为目标的
+  // dragover / drop 不会进入 React 的委托派发，所以拖拽一律挂在宿主容器上用原生
+  // 捕获监听，先于终端自身的处理拿到事件（RV-0012 R-001）。
+  const tabCount = tabs.length;
+  useEffect(() => {
+    const node = bodyRef.current;
+    if (node === null) {
+      return;
+    }
+    const handleDragOver = (event: DragEvent): void => {
+      const transfer = event.dataTransfer;
+      if (transfer === null || !transfer.types.includes(TAB_DRAG_TYPE)) {
+        return;
+      }
+      event.preventDefault();
+      transfer.dropEffect = 'move';
+      const side = hitSide(node.getBoundingClientRect(), event.clientX, event.clientY);
+      // 空分屏没有内容可切分，统一按并入处理
+      setPreview(tabCount === 0 ? 'center' : (side ?? 'center'));
+    };
+    const handleDragLeave = (event: DragEvent): void => {
+      const next = event.relatedTarget;
+      if (next instanceof Node && node.contains(next)) {
+        return;
+      }
       setPreview(null);
-      return;
-    }
-    // 空分屏没有内容可切分，统一按并入处理
-    setPreview(tabs.length === 0 ? 'center' : side);
-  };
-
-  const handleDragLeave = (event: DragEvent<HTMLDivElement>): void => {
-    const next = event.relatedTarget;
-    if (next instanceof Node && event.currentTarget.contains(next)) {
-      return;
-    }
-    setPreview(null);
-  };
-
-  const handleDrop = (event: DragEvent<HTMLDivElement>): void => {
-    event.preventDefault();
-    setPreview(null);
-    const tabKey = event.dataTransfer.getData(TAB_DRAG_TYPE);
-    if (tabKey === '') {
-      return;
-    }
-    const side = dropSideAt(event);
-    const effective: DropSide = tabs.length === 0 ? 'center' : (side ?? 'center');
-    dropTab(tabKey, group.id, effective, tabs.length);
-  };
+    };
+    const handleDrop = (event: DragEvent): void => {
+      const tabKey = event.dataTransfer?.getData(TAB_DRAG_TYPE) ?? '';
+      if (tabKey === '') {
+        return;
+      }
+      event.preventDefault();
+      setPreview(null);
+      const side = hitSide(node.getBoundingClientRect(), event.clientX, event.clientY);
+      const effective: DropSide = tabCount === 0 ? 'center' : (side ?? 'center');
+      dropTab(tabKey, group.id, effective, tabCount);
+    };
+    node.addEventListener('dragover', handleDragOver, true);
+    node.addEventListener('dragleave', handleDragLeave, true);
+    node.addEventListener('drop', handleDrop, true);
+    return () => {
+      node.removeEventListener('dragover', handleDragOver, true);
+      node.removeEventListener('dragleave', handleDragLeave, true);
+      node.removeEventListener('drop', handleDrop, true);
+    };
+  }, [dropTab, group.id, tabCount]);
 
   return (
     <section
@@ -172,13 +183,7 @@ export function SlotView({ group, focused, hosts }: SlotViewProps): JSX.Element 
         showClose={showClose}
         canCloseGroup={groupCount > 1}
       />
-      <div
-        className="slot-body"
-        ref={bodyRef}
-        onDragOver={handleDragOver}
-        onDragLeave={handleDragLeave}
-        onDrop={handleDrop}
-      >
+      <div className="slot-body" ref={bodyRef}>
         {tabs.map((tab) => (
           <div
             key={tab.key}
