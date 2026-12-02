@@ -14,6 +14,7 @@ created: 2026-12-02
 
 ## 2 日志
 
+- [2026-12-02 20:55] [S4] [task-coordinator] 动作：OWNER 确认 G4 与 `DD-0001` v1.7 至 v1.9 的 G2；结果：`RV-0013` 复核 blocking 0、4 条 minor 全部关闭，任务关单待归档；下一步：归档并同步双索引
 - [2026-12-02 20:05] [S3] [code-generator-js-ts] 动作：按 `RV-0013` 的 4 条 minor 整改；结果：`SendBar` 忙碌期 `readOnly`、范围按钮禁用、只清空已提交文本；`shell.css` 补 `TASK-0027` 追溯；新增 `sendlog.test.ts` 3 条；`QuickBar` 区分加载中 / 加载失败 / 无命令并提供重试；tsc/eslint 0 error、vitest 33 文件 385 条通过、build 与 check:size 通过；下一步：复评后请 OWNER 确认 G4 与 G2
 - [2026-12-02 19:35] [S4] [code-reviewer] 动作：新会话按评审提示词与 TASK-0028 合并评审同一变更集，产出 RV-0013 并对齐 4.3.5、API-019、TP-057、TP-060；结果：结论通过、blocking 0、minor 4（R-001 忙碌期输入与清空边界、R-002 样式追溯行、R-003 记录切片用例、R-004 快捷命令加载失败提示），重跑 tsc/eslint 0 error、vitest 32 文件 376 条通过；下一步：请 OWNER 确认 G4，R-001 与 R-003 建议同批修，其余按批次登记
 - [2026-12-02 17:45] [S3] [code-generator-js-ts] 动作：按 OWNER 真机反馈在 TASK-0028 重构工具栏容器，`SendBar.tsx` 改为内容组件并压到 28px 行高、补展开浮层；结果：本任务代码随 TASK-0028 一并变更，两个任务合并待审，评审提示词移到 `TASK-0028/handoff-context.md`；下一步：OWNER 真机走查后合并评审

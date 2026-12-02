@@ -3,7 +3,7 @@ template_version: 1.2
 doc_id: TASK-0028
 title: "S7 工具栏容器与状态栏（PU-021）"
 mode: full
-status: in_progress
+status: archived
 stage: S3
 owner: code-generator-js-ts
 stakeholder: OWNER
@@ -85,7 +85,7 @@ related_tasks: ["TASK-0001", "TASK-0027"]
 
 | 阶段 | 状态 | 门禁 | 确认人 / 日期 |
 | --- | --- | --- | --- |
-| S3 编码 | in_progress | G4 待确认 |  |
+| S3 编码 | done | G4 已确认（RV-0014 复核 blocking 0） | OWNER / 2026-12-02 |
 
 ## 8 任务分解
 
@@ -115,6 +115,7 @@ related_tasks: ["TASK-0001", "TASK-0027"]
 | 2026-12-02 | 按 OWNER 复验反馈补修：WebView2 默认右键菜单在应用内不可用，发送框右键改为应用内复制 / 剪切 / 粘贴 / 全选；`DD-0001` 升至 v1.9 | code-generator-js-ts |
 | 2026-12-02 | 复验补修：展开输入区点选右键菜单时不再收回，菜单操作后焦点回交输入框 | code-generator-js-ts |
 | 2026-12-02 | 按 `RV-0014` 复核记录 RR-01 修正菜单分组键：由 `actionId.split('.')[1]` 改为按 `view.dock-` / `view.toolbar-lock` 语义归组，分隔线恢复为三组；菜单派生抽到 `actions/toolbar-menu.ts` 并补 2 条用例 | code-generator-js-ts |
+| 2026-12-02 | OWNER 确认 G4（`RV-0014` 复核 blocking 0、RR-01 已关闭）与 `DD-0001` v1.7 至 v1.9 的 G2（含 `D-004`）；任务关单待归档 | OWNER |
 
 ## 11 模板变更记录
 

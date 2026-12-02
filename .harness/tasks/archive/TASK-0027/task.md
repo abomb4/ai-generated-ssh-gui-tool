@@ -3,7 +3,7 @@ template_version: 1.2
 doc_id: TASK-0027
 title: "S7 发送栏与发送记录（PU-020）"
 mode: full
-status: in_progress
+status: archived
 stage: S3
 owner: code-generator-js-ts
 stakeholder: OWNER
@@ -77,7 +77,7 @@ related_tasks: ["TASK-0001", "TASK-0024"]
 
 | 阶段 | 状态 | 门禁 | 确认人 / 日期 |
 | --- | --- | --- | --- |
-| S3 编码 | in_progress | G4 待确认 |  |
+| S3 编码 | done | G4 已确认（RV-0013 复核 blocking 0） | OWNER / 2026-12-02 |
 
 ## 8 任务分解
 
@@ -104,6 +104,7 @@ related_tasks: ["TASK-0001", "TASK-0024"]
 | 2026-12-02 | 任务号由 `TASK-0026` 更正为 `TASK-0027`：`plan-edit.py start` 按活跃索引最大序号自动领号，回执为 `TASK-0027`，留痕统一改为脚本分配值 | task-coordinator |
 | 2026-12-02 | 实现完成：`S3-01` 至 `S3-05` 全部 done，tsc / eslint / vitest / build / check:size 全绿，待新会话 G4 评审 | code-generator-js-ts |
 | 2026-12-02 | 按 `RV-0013` R-001 至 R-004 整改：忙碌期输入只读且范围不可切、只清空已提交文本、`shell.css` 补追溯、新增 `sendlog.test.ts`（可疑透传/上限/清空）、快捷命令加载失败与空态区分并可重试 | code-generator-js-ts |
+| 2026-12-02 | OWNER 确认 G4（`RV-0013` 复核 blocking 0）与 `DD-0001` v1.7 至 v1.9 的 G2；任务关单待归档 | OWNER |
 
 ## 11 模板变更记录
 

@@ -14,8 +14,8 @@ version: 1.9
 updated: 2026-12-02
 author: code-generator-js-ts
 confirmed_by: OWNER
-confirmed_commit: 4407541a2a8c94c29dec1f6284273cf86821b66d
-confirmed_at: 2026-12-01
+confirmed_commit: 9b8d94b1539433117d1f6c1879e44d31a3eb2530
+confirmed_at: 2026-12-02
 ---
 
 # 实现设计：Lithium Terminal（LithTerm）—— 跨平台 SSH 终端客户端

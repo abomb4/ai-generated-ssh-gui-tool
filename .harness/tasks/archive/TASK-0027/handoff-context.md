@@ -3,7 +3,7 @@ template_version: 1.0
 task_id: TASK-0027
 updated: 2026-12-02 20:05
 stage: S4
-status: in_progress
+status: archived
 stakeholder: OWNER
 resume_from: "S4/复评完成（blocking 0），待 OWNER 确认"
 next_action: "OWNER 一句确认同时覆盖 G4 与 DD-0001 v1.7 / v1.8 / v1.9 的 G2；随后随 PU-021 一起归档"
