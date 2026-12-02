@@ -321,6 +321,8 @@
   flex: 1;
   width: 100%;
   min-width: 0;
+  /* 覆盖 base.css 给通用 textarea 的 48px 下限，否则会撑破 28px 的工具栏行 */
+  min-height: 0;
   height: var(--toolbar-ctl);
   padding: 0 var(--sp-2);
   border: var(--bd-w) solid var(--bd);

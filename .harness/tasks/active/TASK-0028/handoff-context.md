@@ -22,6 +22,7 @@ next_action: "OWNER 按真机走查清单验收 TASK-0028；随后新开会话�
 - `ToolbarHost`：标题、右键菜单、拖拽换序、两行全隐藏时整块收缩；停靠顶部/底部两处挂载。
 - `SendBar`：28px 行高、首行不再裁切、末尾展开浮层（向上/向下、焦点移出或 `Esc` 收回）。
 - `DD-0001` 升至 v1.7：4.3.5 默认停靠改底部，工具栏交互与展开浮层回写。
+- 真机复验补修：通用 `textarea` 的 48px 最小高度撑破 28px 行，`.sendbar-input` 显式 `min-height: 0`。
 - 验证：tsc / eslint 0 error；vitest 32 文件 376 条通过（本单元新增 6 条）；build 成功；首屏 120.3KB gzip。
 
 ## 3 当前卡点
