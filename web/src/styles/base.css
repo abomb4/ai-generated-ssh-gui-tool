@@ -80,6 +80,7 @@ input[type='number'] {
 
 textarea {
   resize: vertical;
+  /* 多行表单的默认下限；单行场景（如工具栏发送框）需在组件样式里显式覆盖 */
   min-height: calc(var(--sp-5) * 3);
 }
 

@@ -82,7 +82,8 @@ export function SendBar({ dock }: SendBarProps): JSX.Element {
     }
     useSendLogStore.getState().append(aggregateSend(activeScope, command, attempts));
     setBusy(false);
-    setText('');
+    // 只清空已提交的那份文本；忙碌期间若出现新内容则保留，避免误删
+    setText((current) => (current === command ? '' : current));
     setExpanded(false);
   };
 
@@ -115,12 +116,13 @@ export function SendBar({ dock }: SendBarProps): JSX.Element {
 
   return (
     <div className="sendbar" onBlur={onBlur} onKeyDown={onEscape}>
-      <ScopeSwitch scope={scope} onChange={setScope} />
+      <ScopeSwitch scope={scope} onChange={setScope} disabled={busy} />
       <div className="sendbar-field">
         <textarea
           className={expanded ? 'sendbar-input sendbar-input--expanded' : 'sendbar-input'}
           rows={1}
           value={text}
+          readOnly={busy}
           placeholder={t('send.placeholder')}
           aria-label={t('send.placeholder')}
           onChange={(event) => setText(event.target.value)}
@@ -154,10 +156,12 @@ interface ScopeSwitchProps {
   readonly scope: SendScope;
   /** 切换范围 */
   readonly onChange: (scope: SendScope) => void;
+  /** 发送期间禁用，避免记录范围与界面不一致 */
+  readonly disabled: boolean;
 }
 
 /** 发送范围的选择器；两个互斥按钮，当前项高亮。 */
-function ScopeSwitch({ scope, onChange }: ScopeSwitchProps): JSX.Element {
+function ScopeSwitch({ scope, onChange, disabled }: ScopeSwitchProps): JSX.Element {
   const options: ReadonlyArray<{ readonly value: SendScope; readonly key: string }> = [
     { value: 'current', key: 'sendlog.scope.current' },
     { value: 'all', key: 'sendlog.scope.all' },
@@ -170,6 +174,7 @@ function ScopeSwitch({ scope, onChange }: ScopeSwitchProps): JSX.Element {
           type="button"
           className={option.value === scope ? 'scope-btn active' : 'scope-btn'}
           aria-pressed={option.value === scope}
+          disabled={disabled}
           onClick={() => onChange(option.value)}
         >
           {t(option.key)}

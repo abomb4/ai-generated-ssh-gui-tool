@@ -1,6 +1,12 @@
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 
 import { hasMessage } from '../locales';
+import {
+  createDefaultPanels,
+  createDefaultToolbar,
+  DEFAULT_HOMES,
+  usePanelStore,
+} from '../stores/panels';
 import {
   ACTION_DESCRIPTORS,
   ActionRegistryError,
@@ -303,3 +309,55 @@ describe('assertRegistry', () => {
     expect(() => assertRegistry(ACTION_DESCRIPTORS, hasMessage)).not.toThrow();
   });
 });
+
+/** 按标识取一条内置动作声明；用例只读其勾选与启用条件。 */
+function descriptorOf(id: string): ActionDescriptor {
+  const found = ACTION_DESCRIPTORS.find((descriptor) => descriptor.id === id);
+  if (found === undefined) {
+    throw new Error(`注册表缺少动作：${id}`);
+  }
+  return found;
+}
+
+describe('工具栏动作：勾选与启用', () => {
+  beforeEach(() => {
+    usePanelStore.setState({
+      ...createDefaultPanels(),
+      homes: DEFAULT_HOMES,
+      toolbar: createDefaultToolbar(),
+    });
+  });
+
+  it('shouldCheckCurrentDock', () => {
+    expect(descriptorOf('view.dock-bottom').checkedWhen?.()).toBe(true);
+    expect(descriptorOf('view.dock-top').checkedWhen?.()).toBe(false);
+
+    usePanelStore.getState().setToolbarDock('top');
+
+    expect(descriptorOf('view.dock-bottom').checkedWhen?.()).toBe(false);
+    expect(descriptorOf('view.dock-top').checkedWhen?.()).toBe(true);
+  });
+
+  it('shouldCheckRowVisibilityAndLock', () => {
+    expect(descriptorOf('view.toolbar-send').checkedWhen?.()).toBe(true);
+    expect(descriptorOf('view.toolbar-lock').checkedWhen?.()).toBe(true);
+
+    usePanelStore.getState().toggleToolbar('send');
+    usePanelStore.getState().toggleToolbarLock();
+
+    expect(descriptorOf('view.toolbar-send').checkedWhen?.()).toBe(false);
+    expect(descriptorOf('view.toolbar-lock').checkedWhen?.()).toBe(false);
+  });
+
+  it('shouldDisableLockAndDockWhenNoToolbarVisible', () => {
+    expect(descriptorOf('view.toolbar-lock').enabledWhen?.()).toBe(true);
+
+    usePanelStore.getState().toggleToolbar('send');
+    usePanelStore.getState().toggleToolbar('quick');
+
+    expect(descriptorOf('view.toolbar-lock').enabledWhen?.()).toBe(false);
+    expect(descriptorOf('view.dock-top').enabledWhen?.()).toBe(false);
+    expect(descriptorOf('view.dock-bottom').enabledWhen?.()).toBe(false);
+  });
+});
+

@@ -1,6 +1,7 @@
 /*
  * 设计令牌：唯一允许出现具体视觉值的文件。
  * Ref: TASK-0004 / DD-0001 4.3.7「样式与令牌」
+ * Ref: TASK-0028 / FR-026（工具栏行高、控件尺寸与展开高度）
  *
  * 基线取自 docs/prototype/ui-prototype.html 的 :root；两套主题在同一文件内定义，
  * 切换只改根节点的 data-theme。界面缩放只改 --ui-zoom 一处倍率，组件不写死数值；

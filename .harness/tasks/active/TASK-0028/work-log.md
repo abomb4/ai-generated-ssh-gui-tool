@@ -14,6 +14,8 @@ created: 2026-12-02
 
 ## 2 日志
 
+- [2026-12-02 20:05] [S3] [code-generator-js-ts] 动作：按 `RV-0014` 的 6 条 minor 整改；结果：动作层补 6 条用例、`panels.ts`/`tokens.css`/`Shell.tsx` 追溯修正、右键菜单改由注册表 `submenuItems('toolbar')` 派生、输入区放行原生右键、工具栏改常驻挂载并用 flex order 切停靠（隐藏单行只改 CSS，草稿与范围不丢）、计划 `PU-021` 剩余判据回写六条反馈；tsc/eslint 0 error、vitest 33 文件 385 条通过、build 与 check:size 通过（首屏 120.5KB gzip）；下一步：复评后请 OWNER 同批确认 G4 与 G2
+- [2026-12-02 19:35] [S4] [code-reviewer] 动作：新会话按评审提示词与 TASK-0027 合并评审同一变更集，产出 RV-0014 并逐条核对六条真机反馈与回写后的 4.3.5、API-111、五条工具栏动作；结果：结论通过、blocking 0、minor 6（R-001 动作层用例、R-002 追溯行、R-003 右键菜单第二份清单、R-004 输入区右键被吞、R-005 停靠切换丢草稿、R-006 计划判据未回写），重跑 tsc/eslint 0 error、vitest 32 文件 376 条通过；下一步：请 OWNER 把 G4 与 4.3.5 v1.7 的 G2 增量同批确认，R-005 建议归档前修，R-006 用 plan-edit.py 回写
 - [2026-12-02 18:00] [S3] [OWNER] 动作：真机复验工具栏；结果：停靠、隐藏、拖拽、解锁四项通过；默认输入框被通用 `textarea` 最小高度撑高，已按截图修复并提交 `d9ef359`；下一步：重验输入框后送审
 - [2026-12-02 17:55] [S3] [code-generator-js-ts] 动作：按 OWNER 截图修复默认输入框样式；结果：`base.css` 给通用 `textarea` 的 48px 最小高度把 28px 行内的输入撑破，`.sendbar-input` 显式 `min-height: 0`，输入框回到 20px；build 与 check:size 通过（首屏 120.3KB gzip）；下一步：OWNER 重验输入框后送审
 - [2026-12-02 17:45] [S3] [code-generator-js-ts] 动作：收尾验证；结果：tsc 与 eslint 0 error、vitest 32 文件 376 条通过（本单元新增 6 条）、build 成功、首屏 120.3KB gzip；`DD-0001` v1.7 的 4.3.5 回写待 OWNER 确认 G2；下一步：OWNER 真机走查后新会话评审

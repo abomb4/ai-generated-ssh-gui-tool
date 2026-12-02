@@ -107,8 +107,8 @@ author: task-coordinator
 
 | 单元 | 切片 | 承载任务 | 当前进度 | 剩余判据 | 下一步 |
 | --- | --- | --- | --- | --- | --- |
-| PU-020 | S7 面板与工具栏 | `TASK-0027` | TASK-0027 实现与验证完成，待 G4 评审 | 只向 `ready` 会话写入，非 `ready` 列入失败明细；成功与失败聚合成一条记录（TP-057、TP-060） | 新会话按评审提示词做 G4 |
-| PU-021 | S7 面板与工具栏 | `TASK-0028` | TASK-0028 实现与验证完成，待 OWNER 真机走查与 G4 | 工具栏溢出后可横向滚动；状态栏字段按设计顺序显示 | OWNER 真机走查后新会话合并评审 |
+| PU-020 | S7 面板与工具栏 | `TASK-0027` | TASK-0027 评审通过（RV-0013，blocking 0），minor 已整改，待 OWNER 确认 G4 | 只向 `ready` 会话写入，非 `ready` 列入失败明细；成功与失败聚合成一条记录（TP-057、TP-060） | OWNER 同批确认 G4 与 DD-0001 v1.8 的 G2 增量后归档 |
+| PU-021 | S7 面板与工具栏 | `TASK-0028` | TASK-0028 评审通过（RV-0014，blocking 0），minor 已整改，待 OWNER 确认 G4 | 七条真机验收：默认底部与顺序、右键显隐与恢复、解锁拖拽换序、停靠切换不丢顺序与显隐、28px 行高与首行、展开与收回、状态栏不变；归档前 G2 与 G4 同批确认 | OWNER 同批确认 G4 与 DD-0001 v1.8 的 G2 增量后归档 |
 
 ### 4.3 待开始
 
@@ -337,6 +337,8 @@ author: task-coordinator
 | 0.17 | 2026-12-02 | PU-020 实现完成，等待 G4 评审 | task-coordinator |
 | 0.17 | 2026-12-02 | PU-021 开工，登记 TASK-0028 并移入进行中 | task-coordinator |
 | 0.17 | 2026-12-02 | PU-021 实现完成，等待真机走查与 G4 | task-coordinator |
+| 0.17 | 2026-12-02 | PU-020 落点以 DD-0001 2.2 为准（web/src/shell/SendBar.tsx） | task-coordinator |
+| 0.17 | 2026-12-02 | PU-021 验收判据按 OWNER 2026-12-02 六条真机反馈更新；落点以 DD-0001 2.2 为准（web/src/shell/ToolbarHost.tsx） | task-coordinator |
 
 ## 9 模板变更记录
 

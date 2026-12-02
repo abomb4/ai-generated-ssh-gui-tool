@@ -68,6 +68,7 @@ related_tasks: ["TASK-0001", "TASK-0024"]
 | S3 | `web/src/shell/ToolbarHost.tsx` | done |
 | S3 | `web/src/shell/panels/views/SendLog.tsx` | done |
 | S3 | `web/src/stores/sendlog.ts` | done |
+| S3 | `web/src/stores/sendlog.test.ts` | done |
 | S3 | `web/src/locales/zh-CN.json` | done |
 | S3 | `web/src/styles/shell.css` | done |
 | S3 | `web/src/shell/send.test.ts` | done |
@@ -102,6 +103,7 @@ related_tasks: ["TASK-0001", "TASK-0024"]
 | 2026-12-02 | 初始建任务（基于模板 v1.2），承载 `PU-020` | task-coordinator |
 | 2026-12-02 | 任务号由 `TASK-0026` 更正为 `TASK-0027`：`plan-edit.py start` 按活跃索引最大序号自动领号，回执为 `TASK-0027`，留痕统一改为脚本分配值 | task-coordinator |
 | 2026-12-02 | 实现完成：`S3-01` 至 `S3-05` 全部 done，tsc / eslint / vitest / build / check:size 全绿，待新会话 G4 评审 | code-generator-js-ts |
+| 2026-12-02 | 按 `RV-0013` R-001 至 R-004 整改：忙碌期输入只读且范围不可切、只清空已提交文本、`shell.css` 补追溯、新增 `sendlog.test.ts`（可疑透传/上限/清空）、快捷命令加载失败与空态区分并可重试 | code-generator-js-ts |
 
 ## 11 模板变更记录
 

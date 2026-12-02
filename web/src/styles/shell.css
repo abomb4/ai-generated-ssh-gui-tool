@@ -1,10 +1,11 @@
 /*
  * 外壳骨架：菜单栏、工具栏、窗格区、状态栏四段。
  * Ref: TASK-0004、TASK-0014 / FR-059、FR-060、DD-0001 4.3.1「应用外壳与状态切片」、4.3.5「状态栏」
+ * Ref: TASK-0027 / FR-023、FR-024（发送栏、快捷命令栏与发送记录样式）
  * Ref: TASK-0028 / FR-026（工具栏可停靠顶部或底部，隐藏时整段收缩）
  *
- * 外壳用纵向弹性布局：工具栏按停靠边插入第二段或倒数第二段，
- * 两行都隐藏时该节点不渲染，窗格区自动占满剩余空间。
+ * 外壳用纵向弹性布局：工具栏常驻一个节点，停靠边只改 flex order，
+ * 切换停靠或隐藏单行都不重建输入框；两行都隐藏时该节点收缩为零高。
  */
 
 .shell {
@@ -19,6 +20,7 @@
   align-items: center;
   gap: var(--sp-1);
   flex: none;
+  order: 0;
   height: var(--bar-h);
   padding: 0 var(--sp-3);
   background: var(--bg-1);
@@ -159,6 +161,7 @@
   align-items: center;
   gap: var(--sp-4);
   flex: none;
+  order: 4;
   height: var(--status-h);
   padding: 0 var(--sp-3);
   background: var(--bg-1);
@@ -216,9 +219,14 @@
   display: flex;
   flex-direction: column;
   flex: none;
+  order: 1;
   position: relative;
   z-index: 30;
   background: var(--bg-1);
+}
+
+.shell[data-dock='bottom'] .toolbar-host {
+  order: 3;
 }
 
 .toolbar-host--top {
@@ -229,6 +237,10 @@
   border-top: var(--bd-w) solid var(--bd);
 }
 
+.toolbar-host--empty {
+  display: none;
+}
+
 .toolbar-row {
   display: flex;
   align-items: center;
@@ -236,6 +248,10 @@
   height: var(--toolbar-h);
   padding: 0 var(--sp-2);
   min-width: 0;
+}
+
+.toolbar-row--hidden {
+  display: none;
 }
 
 .toolbar-row + .toolbar-row {
@@ -432,6 +448,7 @@
   display: flex;
   flex: 1;
   min-height: 0;
+  order: 2;
   overflow: hidden;
 }
 

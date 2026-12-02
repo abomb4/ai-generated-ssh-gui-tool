@@ -297,6 +297,9 @@
   "toolbar.lockedHint": "工具栏已锁定，解锁后可拖动标题调整顺序",
   "toolbar.dragHint": "拖动标题可调整两条工具栏的上下顺序",
   "quick.empty": "还没有快捷命令，可在「快捷命令管理…」中添加",
+  "quick.loading": "正在加载快捷命令…",
+  "quick.error": "快捷命令加载失败：{reason}",
+  "quick.retry": "重试",
 
   "transfers.active": "进行中",
   "transfers.history": "历史",

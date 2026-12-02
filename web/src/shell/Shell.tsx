@@ -3,7 +3,7 @@
 // Ref: TASK-0020 / FR-033、DD-0001 4.3.4「按键解析顺序」
 // Ref: TASK-0022 / FR-032、DD-0001 4.1.5「默认绑定合并」
 // Ref: TASK-0023 / FR-035、DD-0001 4.3.5「面板、视图与工具栏」
-// Ref: TASK-0027 / FR-023、FR-026（工具栏挂载在菜单栏与工作台之间）
+// Ref: TASK-0027、TASK-0028 / FR-023、FR-026（工具栏常驻挂载，位置随停靠边切换）
 
 import { useEffect, useLayoutEffect, useMemo } from 'react';
 import type { JSX } from 'react';
@@ -111,13 +111,12 @@ export function Shell({ info }: ShellProps): JSX.Element {
   }, []);
 
   return (
-    <div className="shell">
+    <div className="shell" data-dock={toolbarDock}>
       <MenuBar />
-      {toolbarDock === 'top' ? <ToolbarHost /> : null}
+      <ToolbarHost />
       <div className="shell-body">
         <PanelHost />
       </div>
-      {toolbarDock === 'bottom' ? <ToolbarHost /> : null}
       <StatusBar info={info} />
       <ContextMenu />
       <ConnectionsDialogs />

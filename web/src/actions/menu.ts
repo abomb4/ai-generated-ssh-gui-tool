@@ -2,6 +2,7 @@
 // Ref: TASK-0017 / FR-034、FR-038、DD-0001 4.3.4
 // Ref: TASK-0020 / FR-033（按键归属与平台值来源）
 // Ref: TASK-0022 / FR-032（快捷键提示读生效表）
+// Ref: TASK-0028 / FR-026（工具栏右键复用 view › toolbar 子菜单）
 //
 // 模型只描述结构与状态，不渲染、不执行动作；菜单栏与右键菜单在 PU-016 消费它。
 // 直接条目排在二级子菜单之前，子菜单按在注册表中首次出现的顺序排列。
@@ -104,6 +105,22 @@ function buildMenu(menu: MenuId, platform: PlatformId): MenuModel {
 /** 按固定顺序构建六个菜单；状态在调用时读取一次。 */
 export function buildMenuModel(platform: PlatformId = currentPlatform()): readonly MenuModel[] {
   return MENU_ORDER.map((menu) => buildMenu(menu, platform));
+}
+
+/**
+ * 取一个二级子菜单的条目；供只列一组动作的入口（如工具栏右键）复用注册表。
+ *
+ * @param submenu 二级子菜单标识
+ * @param platform 目标平台；缺省取当前平台
+ * @returns 该子菜单下的动作条目，顺序与注册表一致；子菜单为空时返回空数组
+ */
+export function submenuItems(
+  submenu: SubmenuId,
+  platform: PlatformId = currentPlatform(),
+): readonly MenuActionModel[] {
+  return ACTION_DESCRIPTORS.filter(
+    (descriptor) => descriptor.menu !== null && descriptor.menu.submenu === submenu,
+  ).map((descriptor) => toMenuItem(descriptor, platform));
 }
 
 /** macOS 上修饰键的显示符号；存储形式不变，只影响显示。 */

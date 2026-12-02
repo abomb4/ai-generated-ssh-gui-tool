@@ -70,6 +70,8 @@ async function sendCommand(
  */
 export function QuickBar(): JSX.Element {
   const commands = useSnippetsStore((state) => state.commands);
+  const loading = useSnippetsStore((state) => state.loading);
+  const error = useSnippetsStore((state) => state.error);
   const load = useSnippetsStore((state) => state.load);
   const tabs = useSessionsStore((state) => state.tabs);
   const root = useLayoutStore((state) => state.root);
@@ -95,10 +97,23 @@ export function QuickBar(): JSX.Element {
     void sendCommand(command, targetSessionId, tabLabel(target), target.suspect);
   };
 
+  if (commands.length === 0 && error !== null) {
+    return (
+      <div className="quickbar">
+        <span className="quickbar-empty" title={error}>
+          {t('quick.error').replace('{reason}', error)}
+        </span>
+        <button type="button" className="quick-btn" onClick={() => void load()}>
+          {t('quick.retry')}
+        </button>
+      </div>
+    );
+  }
+
   return (
     <div className="quickbar">
       {commands.length === 0 ? (
-        <span className="quickbar-empty">{t('quick.empty')}</span>
+        <span className="quickbar-empty">{loading ? t('quick.loading') : t('quick.empty')}</span>
       ) : (
         <div className="quickbar-list">
           {commands.map((command) => (

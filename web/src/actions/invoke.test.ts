@@ -6,7 +6,12 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { collectGroups, findGroup } from '../shell/layout/tree';
 import { registerTerminalController } from '../shell/terminal/controllers';
 import { createDefaultLayout, useLayoutStore } from '../stores/layout';
-import { createDefaultPanels, DEFAULT_HOMES, usePanelStore } from '../stores/panels';
+import {
+  createDefaultPanels,
+  createDefaultToolbar,
+  DEFAULT_HOMES,
+  usePanelStore,
+} from '../stores/panels';
 import { useSessionsStore } from '../stores/sessions';
 import { useUiStore } from '../stores/ui';
 import { isActionWired, invokeAction } from './invoke';
@@ -25,7 +30,11 @@ function reset(): void {
   });
   useSessionsStore.setState({ tabs: [], activeKey: null, pending: new Map() });
   useLayoutStore.setState(createDefaultLayout());
-  usePanelStore.setState({ ...createDefaultPanels(), homes: DEFAULT_HOMES });
+  usePanelStore.setState({
+    ...createDefaultPanels(),
+    homes: DEFAULT_HOMES,
+    toolbar: createDefaultToolbar(),
+  });
 }
 
 function root() {
@@ -296,3 +305,27 @@ describe('invokeAction：连接与窗口', () => {
     expect(invokeAction('win.close-window')).toBe(true);
   });
 });
+
+describe('invokeAction：工具栏', () => {
+  it('shouldToggleRowVisibility', () => {
+    expect(invokeAction('view.toolbar-send')).toBe(true);
+    expect(usePanelStore.getState().toolbar.visible.send).toBe(false);
+
+    expect(invokeAction('view.toolbar-quick')).toBe(true);
+    expect(usePanelStore.getState().toolbar.visible.quick).toBe(false);
+  });
+
+  it('shouldToggleLock', () => {
+    expect(invokeAction('view.toolbar-lock')).toBe(true);
+    expect(usePanelStore.getState().toolbar.locked).toBe(false);
+  });
+
+  it('shouldSwitchDock', () => {
+    expect(invokeAction('view.dock-top')).toBe(true);
+    expect(usePanelStore.getState().toolbar.dock).toBe('top');
+
+    expect(invokeAction('view.dock-bottom')).toBe(true);
+    expect(usePanelStore.getState().toolbar.dock).toBe('bottom');
+  });
+});
+

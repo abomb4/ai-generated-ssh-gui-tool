@@ -1,118 +1,87 @@
 ---
 template_version: 1.0
 task_id: TASK-0028
-updated: 2026-12-02 17:45
-stage: S3
+updated: 2026-12-02 20:05
+stage: S4
 status: in_progress
 stakeholder: OWNER
-resume_from: "S3/编码完成，输入框样式复验后送审"
-next_action: "OWNER 复验发送框高度与首行；随后新开会话按本文评审提示词对 TASK-0027 与 TASK-0028 做 G4"
+resume_from: "S4/评审通过，minor 已整改，待复评复核与 OWNER 确认"
+next_action: "复评会话在 RV-0014 追加本批整改的复核记录；OWNER 同批确认 G4 与 DD-0001 v1.7/v1.8 的 G2 增量后归档"
 ---
 
 # 交接摘要：S7 工具栏容器与状态栏（PU-021）
 
 ## 1 一句话现状
 
-工具栏默认停靠底部、带标题与右键菜单、可拖拽排序与锁定，停靠/隐藏/拖拽/解锁已由 OWNER 真机确认；输入框样式已修复，待复验后送审。
+`RV-0014` 给出通过（blocking 0，minor 6）；6 条 minor 已全批整改并通过全量检查，待复评追加复核记录与 OWNER 同批确认 G4 / G2。
 
 ## 2 已完成
 
-- `usePanelStore.toolbar`：显隐、顺序、锁定、停靠与默认值（底部、锁定、命令发送在上）。
-- 五个工具栏动作接线：`view.toolbar-send`、`view.toolbar-quick`、`view.toolbar-lock`、`view.dock-top`、`view.dock-bottom`，菜单勾选与启用条件齐全。
-- `ToolbarHost`：标题、右键菜单、拖拽换序、两行全隐藏时整块收缩；停靠顶部/底部两处挂载。
-- `SendBar`：28px 行高、首行不再裁切、末尾展开浮层（向上/向下、焦点移出或 `Esc` 收回）。
-- `DD-0001` 升至 v1.7：4.3.5 默认停靠改底部，工具栏交互与展开浮层回写。
-- 真机复验补修：通用 `textarea` 的 48px 最小高度撑破 28px 行，`.sendbar-input` 显式 `min-height: 0`。
-- OWNER 2026-12-02 真机确认：停靠、隐藏、拖拽、解锁可用；输入框样式修复待复验。
-- 验证：tsc / eslint 0 error；vitest 32 文件 376 条通过（本单元新增 6 条）；build 成功；首屏 120.3KB gzip。
+- 工具栏状态、五个动作接线、标题与右键菜单、拖拽换序、锁定、默认停靠底部、28px 紧凑行与展开浮层。
+- `DD-0001` 升至 v1.8：4.3.5 工具栏交互、默认停靠与发送记录可疑标注均已回写。
+- `RV-0014` 的 R-001 至 R-006 整改：动作层 6 条用例、三处追溯修正、右键菜单改由注册表 `submenuItems('toolbar')` 派生、输入区放行原生右键、工具栏常驻挂载（停靠/显隐不丢草稿）、计划剩余判据回写。
+- 验证：tsc / eslint 0 error；vitest 33 文件 385 条通过；build 成功；首屏 120.5KB gzip。
 
 ## 3 当前卡点
 
-`DD-0001` 4.3.5 的默认停靠与展开浮层是本轮新增的设计口径，需 OWNER 在 G2 变更上确认。
+`DD-0001` v1.7 / v1.8 的增量尚未由 OWNER 确认 G2；按 `RV-0014` 结论，G4 与 G2 必须同批确认，否则不得归档。
 
 ## 4 下一步（具体到动作）
 
-1. OWNER 按 `task.md` 的「目标与验收标准」逐条真机验收（回复中附同一份走查清单）。
-2. 新开会话，按「评审提示词」节对 TASK-0027 与 TASK-0028 一并做 G4。
-3. blocking 清零后请 OWNER 确认 G4，更新实现计划并归档两个任务。
+1. 复评会话按「评审提示词」在 `RV-0013` 与 `RV-0014` 追加复核记录。
+2. OWNER 回执「G4 与设计变更确认」。
+3. 用 `plan-edit.py finish` 关单 `PU-020` / `PU-021`，再 `archive-task.py` 归档两个任务。
 
 ## 5 必须继承的关键决策
 
-- 工具栏状态归 `usePanelStore`，只按运行期记忆，不落盘。
-- 默认停靠底部、锁定、顺序为命令发送在上、快捷命令在下。
-- 右键菜单与「视图 › 工具栏」共用注册表动作，隐藏后从任一入口恢复。
-- 展开浮层不改变终端尺寸；焦点离开输入区或按 `Esc` 收回，文本保留。
-- 锁定时标题不可拖；解锁后拖标题互换上下顺序。
+- 工具栏状态归 `usePanelStore`，只按运行期记忆；两行常驻挂载，隐藏与停靠只改 CSS。
+- 右键菜单由注册表 `view › toolbar` 派生，与菜单栏同源。
+- 默认停靠底部、锁定、顺序为命令发送在上。
+- 展开浮层不改变终端尺寸，焦点离开或 `Esc` 收回。
+- 发送栏忙碌期只读，只清空已提交文本。
 
 ## 6 不要做的事
 
-- 不做工具栏状态落盘与重启恢复。
-- 不改状态栏字段顺序与总内存行为。
-- 不改面板与视图迁移逻辑。
-- 不引入 DOM 组件测试库。
+- 不把工具栏状态落盘。
+- 不改状态栏字段顺序。
+- 不重复评审整个特性，只复核本批整改点。
 
 ## 7 必读文件（按顺序）
 
 1. `AGENTS.md`
 2. `.harness/workflow/handoff.md`
 3. `task.md`
-4. `docs/01-requirements.md`（`FR-026`、`FR-037`）
-5. `docs/03-implementation-design.md`（4.3.5 工具栏与状态栏、`API-111`）
-6. `work-log.md`
+4. `docs/03-implementation-design.md`（4.3.5、v1.8 变更记录）
+5. `review.md`（`RV-0014`，含 6 条 minor）
+6. `work-log.md`（最新若干条）
 
 ## 8 门禁状态
 
 | 门禁 | 状态 | 确认人 / 日期 |
 | --- | --- | --- |
 | G1 需求 | 已确认 | OWNER |
-| G2 设计 | 待确认（`DD-0001` v1.7 的 4.3.5 变更） |  |
-| G4 评审 | 未确认 |  |
+| G2 设计 | 待确认（`DD-0001` v1.7 / v1.8 增量） |  |
+| G4 评审 | 通过待确认（`RV-0014`，blocking 0） |  |
 
 ## 9 评审提示词
 
 ```text
-按 code-reviewer 技能对 TASK-0027 与 TASK-0028 一并做 S4 评审，模板用 .harness/templates/204-review.md，两个任务各产出一份 review.md。
+按 code-reviewer 技能对 TASK-0027 与 TASK-0028 的整改批次做复评，不重开评审。
 
-任务 A：TASK-0027 发送栏与发送记录（PU-020）。
-任务 B：TASK-0028 工具栏容器与状态栏（PU-021），含 OWNER 2026-12-02 真机反馈的六条改动。
-两个任务的代码改动连在一起、未分别评审，按同一变更集评审，结论分别写入各自任务目录。
+输入：.harness/tasks/active/TASK-0027/review.md（RV-0013）与 .harness/tasks/active/TASK-0028/review.md（RV-0014）、
+两个任务的 task.md 与 handoff-context.md、docs/03-implementation-design.md 的 4.3.5 与 v1.7 / v1.8 变更记录、
+本批改动：web/src/shell/SendBar.tsx、QuickBar.tsx、ToolbarHost.tsx、Shell.tsx、
+web/src/actions/menu.ts、registry.ts、invoke.ts、web/src/stores/sendlog.test.ts、
+web/src/actions/registry.test.ts、web/src/actions/invoke.test.ts、
+web/src/styles/shell.css、base.css、tokens.css、web/src/stores/panels.ts。
 
-评审范围（只评审这些路径）：
-- web/src/ipc/gateway.ts（sessionSendText，API-019）
-- web/src/shell/send.ts（planSend / notReadyReason / aggregateSend / filterRecords）
-- web/src/shell/SendBar.tsx（发送编排、展开浮层、首行与紧凑尺寸）
-- web/src/shell/QuickBar.tsx（快捷命令发送语义与禁用态）
-- web/src/shell/ToolbarHost.tsx（标题、右键菜单、拖拽排序、停靠渲染）
-- web/src/shell/Shell.tsx（工具栏挂载位置）
-- web/src/shell/panels/views/SendLog.tsx（可疑标注与范围筛选）
-- web/src/stores/sendlog.ts（suspects 字段）
-- web/src/stores/panels.ts（工具栏状态与 reorderToolbars）
-- web/src/stores/panels.test.ts（工具栏状态用例）
-- web/src/actions/registry.ts（五条工具栏动作的勾选与启用条件）
-- web/src/actions/invoke.ts（五个处理器）
-- web/src/locales/zh-CN.json（send.*、sendlog.*、toolbar.*、quick.empty）
-- web/src/styles/tokens.css（--toolbar-h、--toolbar-ctl、--sendbar-expanded）
-- web/src/styles/shell.css（外壳弹性布局与工具栏段）
-- web/src/shell/send.test.ts
+逐条复核并给出「已关闭 / 未关闭」：
+- RV-0013 R-001 忙碌期输入与清空边界；R-002 样式追溯；R-003 记录切片用例；R-004 快捷命令加载失败提示。
+- RV-0014 R-001 动作层用例；R-002 三处追溯；R-003 右键菜单第二份清单；R-004 输入区右键；
+  R-005 停靠切换或隐藏整行丢草稿；R-006 计划剩余判据回写。
 
-必读输入：两个任务的 task.md 与 handoff-context.md、
-docs/01-requirements.md 的 FR-023 / FR-024 / FR-026 / FR-037、
-docs/03-implementation-design.md 的 4.3.5「面板、视图与工具栏」「工具栏」「快捷命令的发送语义」、API-019、API-111、TP-057、TP-060、
-.harness/standards/_common.md 与 .harness/standards/js-ts.md。
-不读 work-log.md 的实现过程日志；实现与评审必须是不同会话。
-
-G4 判据：两个任务 blocking 均为 0，结论各写成 OWNER 可确认的一句话。
-
-已登记的偏离与待确认项，请逐条判定是否接受：
-- TASK-0027 D-001 落点按 DD-0001 2.2 放在 web/src/shell/（计划表写 panels/）。
-- TASK-0027 D-002 发送成功后清空输入框，设计与测试要点未规定。
-- TASK-0027 发送记录新增 suspects 字段，用于 TP-057 / TP-060 的可疑标注。
-- TASK-0028 D-001 默认停靠由顶部改为底部，依据 OWNER 2026-12-02 真机指令，DD-0001 4.3.5 已回写，待 OWNER 确认 G2 变更。
-- TASK-0028 D-002 展开浮层为新增交互，已回写 4.3.5，待 OWNER 确认 G2 变更。
-- TASK-0028 D-003 计划落点写 Toolbar.tsx，实际沿用 DD-0001 2.2 的 ToolbarHost.tsx。
-- 单测环境为 node，无 DOM 组件测试；拖拽、右键菜单、展开浮层的交互部分只由代码走查覆盖，真机走查由 OWNER 执行。
-
-产出：.harness/tasks/active/TASK-0027/review.md 与 .harness/tasks/active/TASK-0028/review.md；复评在原文追加复核记录，不覆盖。
+判据：复核后 blocking 仍为 0，结论写成 OWNER 可确认的一句话；G4 与 DD-0001 v1.7 / v1.8 的 G2 增量同批确认。
+产出：在两份 review.md 原文追加「复核记录」，不覆盖初稿；不读 work-log.md 的实现过程日志，复评必须是新会话。
 ```
 
 ## 10 模板变更记录

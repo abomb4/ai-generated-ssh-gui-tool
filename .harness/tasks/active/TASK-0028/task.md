@@ -108,6 +108,7 @@ related_tasks: ["TASK-0001", "TASK-0027"]
 | 2026-12-02 | 初始建任务（基于模板 v1.2），承载 `PU-021` 与 OWNER 真机反馈 | task-coordinator |
 | 2026-12-02 | 实现完成：工具栏状态与五个动作接线、标题与右键菜单、拖拽排序与锁定、默认停靠底部、发送框紧凑化与展开浮层；`DD-0001` 升至 v1.7；tsc/eslint/vitest/build/check:size 全绿 | code-generator-js-ts |
 | 2026-12-02 | 真机复验补修：通用 `textarea` 的 48px 最小高度撑破 28px 工具栏行，`.sendbar-input` 显式 `min-height: 0` | code-generator-js-ts |
+| 2026-12-02 | 按 `RV-0014` R-001 至 R-006 整改：动作层用例、三处追溯、右键菜单改为注册表派生、输入区放行原生右键、工具栏常驻挂载不丢草稿、计划剩余判据回写 | code-generator-js-ts |
 
 ## 11 模板变更记录
 
