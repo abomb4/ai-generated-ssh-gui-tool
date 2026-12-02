@@ -113,6 +113,7 @@ related_tasks: ["TASK-0001", "TASK-0027"]
 | 2026-12-02 | 真机复验补修：通用 `textarea` 的 48px 最小高度撑破 28px 工具栏行，`.sendbar-input` 显式 `min-height: 0` | code-generator-js-ts |
 | 2026-12-02 | 按 `RV-0014` R-001 至 R-006 整改：动作层用例、三处追溯、右键菜单改为注册表派生、输入区放行原生右键、工具栏常驻挂载不丢草稿、计划剩余判据回写 | code-generator-js-ts |
 | 2026-12-02 | 按 OWNER 复验反馈补修：WebView2 默认右键菜单在应用内不可用，发送框右键改为应用内复制 / 剪切 / 粘贴 / 全选；`DD-0001` 升至 v1.9 | code-generator-js-ts |
+| 2026-12-02 | 复验补修：展开输入区点选右键菜单时不再收回，菜单操作后焦点回交输入框 | code-generator-js-ts |
 
 ## 11 模板变更记录
 

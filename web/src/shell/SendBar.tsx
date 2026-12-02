@@ -103,8 +103,14 @@ export function SendBar({ dock }: SendBarProps): JSX.Element {
 
   const onBlur = (event: FocusEvent<HTMLDivElement>): void => {
     const next = event.relatedTarget;
-    if (next instanceof Node && event.currentTarget.contains(next)) {
-      return;
+    if (next instanceof Node) {
+      if (event.currentTarget.contains(next)) {
+        return;
+      }
+      // 右键菜单是浮层，点选菜单项时的短暂失焦不应收起展开区
+      if (next instanceof Element && next.closest('[role="menu"]') !== null) {
+        return;
+      }
     }
     setExpanded(false);
   };

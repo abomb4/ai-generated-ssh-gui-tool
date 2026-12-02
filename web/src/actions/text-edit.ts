@@ -52,12 +52,13 @@ export function copyOrCutField(field: TextField, cut: boolean): boolean {
   const selected = field.value.slice(start, end);
   void copyText(selected)
     .then(() => {
-      if (!cut) {
-        return;
+      if (cut) {
+        const next = field.value.slice(0, start) + field.value.slice(end);
+        replaceValue(field, next);
+        field.setSelectionRange(start, start);
       }
-      const next = field.value.slice(0, start) + field.value.slice(end);
-      replaceValue(field, next);
-      field.setSelectionRange(start, start);
+      // 菜单点选会让焦点离开输入框，操作完成后还回去，避免展开区误收
+      field.focus();
     })
     .catch(reportFailure);
   return true;
