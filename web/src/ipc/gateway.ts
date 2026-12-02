@@ -1,6 +1,7 @@
 // 命令网关：唯一的 IPC 入口，调用后立即做边界校验。
 // Ref: TASK-0004、TASK-0006、TASK-0014 / FR-014、FR-015、FR-059、FR-060、DD-0001 5.1、5.2 API-114、API-116
 // Ref: TASK-0024 / FR-025、FR-027（`snippet_*` 四条命令）
+// Ref: TASK-0027 / FR-023、FR-024（`session_send_text` 封装）
 //
 // 命令名与 Rust 侧的 `#[tauri::command]` 一一对应；入参键用 camelCase，
 // Tauri 会映射到 Rust 的 snake_case 参数。
@@ -302,6 +303,22 @@ export async function sessionReconnect(
 /** API-016：关闭会话；已关闭视为成功。 */
 export async function sessionClose(id: string): Promise<void> {
   await invoke('session_close', { id });
+}
+
+/**
+ * API-019：向会话写入文本。
+ *
+ * @param id 会话标识
+ * @param text 文本；空文本由宿主忽略
+ * @param appendNewline 是否追加换行；命令发送栏为真，快捷命令为假
+ * @returns 写入完成时兑现的 Promise
+ */
+export async function sessionSendText(
+  id: string,
+  text: string,
+  appendNewline: boolean,
+): Promise<void> {
+  await invoke('session_send_text', { id, text, appendNewline });
 }
 
 /** API-020：改变窗口大小。 */

@@ -1,13 +1,14 @@
 /*
- * 外壳骨架：菜单栏、窗格区、状态栏三段。
+ * 外壳骨架：菜单栏、工具栏、窗格区、状态栏四段。
  * Ref: TASK-0004、TASK-0014 / FR-059、FR-060、DD-0001 4.3.1「应用外壳与状态切片」、4.3.5「状态栏」
+ * Ref: TASK-0027 / FR-023、FR-026（工具栏位于菜单栏与工作台之间）
  *
- * 工具栏与三块面板随 S7 接入，本切片只保留三段结构与空状态。
+ * 工具栏段高度由行内容决定，隐藏某一行时该段自动收缩，不挤压窗格区。
  */
 
 .shell {
   display: grid;
-  grid-template-rows: var(--bar-h) 1fr var(--status-h);
+  grid-template-rows: var(--bar-h) auto 1fr var(--status-h);
   height: 100%;
   background: var(--bg-0);
 }
@@ -197,6 +198,135 @@
   color: var(--fg-2);
   font-family: var(--mono);
   white-space: pre-wrap;
+}
+
+/* ==========================================================================
+ * 工具栏：命令发送与快捷命令两行（TASK-0027 / FR-023、FR-026）
+ * ========================================================================== */
+
+.toolbar-host {
+  display: flex;
+  flex-direction: column;
+  flex: none;
+  background: var(--bg-1);
+  border-bottom: var(--bd-w) solid var(--bd);
+}
+
+.toolbar-row {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  height: var(--bar-h);
+  padding: 0 var(--sp-2);
+  min-width: 0;
+  overflow: hidden;
+}
+
+.toolbar-row + .toolbar-row {
+  border-top: var(--bd-w) solid var(--bd);
+}
+
+.sendbar-scope {
+  display: inline-flex;
+  flex: none;
+}
+
+.scope-btn {
+  height: var(--ctl-h);
+  padding: 0 var(--sp-2);
+  border: var(--bd-w) solid var(--bd);
+  background: transparent;
+  color: var(--fg-3);
+  font-size: var(--fs-xs);
+  cursor: pointer;
+}
+
+.scope-btn:first-child {
+  border-radius: var(--r) 0 0 var(--r);
+}
+
+.scope-btn:last-child {
+  border-left: 0;
+  border-radius: 0 var(--r) var(--r) 0;
+}
+
+.scope-btn.active {
+  background: var(--ac-soft);
+  color: var(--fg);
+}
+
+.sendbar-input {
+  flex: 1;
+  min-width: 0;
+  height: var(--ctl-h);
+  padding: 0 var(--sp-2);
+  border: var(--bd-w) solid var(--bd);
+  border-radius: var(--r);
+  background: var(--bg-0);
+  color: var(--fg);
+  font-family: var(--mono);
+  font-size: var(--fs-sm);
+  resize: none;
+  overflow-y: auto;
+}
+
+.sendbar-go {
+  flex: none;
+  height: var(--ctl-h);
+  padding: 0 var(--sp-3);
+  border: var(--bd-w) solid var(--ac);
+  border-radius: var(--r);
+  background: var(--ac-soft);
+  color: var(--fg);
+  font-size: var(--fs-sm);
+  cursor: pointer;
+}
+
+.sendbar-go:disabled {
+  border-color: var(--bd);
+  background: transparent;
+  color: var(--fg-3);
+  cursor: default;
+}
+
+.quickbar-list {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+  flex: 1;
+  min-width: 0;
+  overflow-x: auto;
+}
+
+.quick-btn {
+  flex: none;
+  height: var(--ctl-h);
+  padding: 0 var(--sp-2);
+  border: var(--bd-w) solid var(--bd);
+  border-radius: var(--r);
+  background: transparent;
+  color: var(--fg-2);
+  font-size: var(--fs-xs);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.quick-btn:hover:not(:disabled) {
+  background: var(--ac-soft);
+  color: var(--fg);
+}
+
+.quick-btn:disabled {
+  color: var(--fg-3);
+  cursor: default;
+}
+
+.quickbar-empty {
+  color: var(--fg-3);
+  font-size: var(--fs-xs);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* ==========================================================================
@@ -1890,6 +2020,19 @@
 
 .sl-err {
   color: var(--err);
+}
+
+.sl-suspect {
+  color: var(--warn);
+}
+
+.sendlog-filter {
+  height: var(--ctl-h);
+  border: var(--bd-w) solid var(--bd);
+  border-radius: var(--r);
+  background: var(--bg-0);
+  color: var(--fg-2);
+  font-size: var(--fs-xs);
 }
 
 .sl-failures {
