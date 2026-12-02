@@ -20,7 +20,7 @@ reviewed_scope:
   - web/src/locales/zh-CN.json
 based_on: ["REQ-0001", "DD-0001", "PL-0001"]
 reviewer: code-reviewer
-version: 0.1
+version: 0.2
 updated: 2026-12-02
 ---
 
@@ -111,9 +111,55 @@ updated: 2026-12-02
 | 版本 | 日期 | 变更内容 | 作者 |
 | --- | --- | --- | --- |
 | 0.1 | 2026-12-02 | 初稿（基于模板 v1.0）：门禁与追溯检查（G2 增量待确认）、6 条 minor、五项偏离判定、结论通过 | code-reviewer |
+| 0.2 | 2026-12-02 | 复评追加「复核记录」：R-001 至 R-006 逐条关闭，新增 RR-01（菜单分组观感），blocking 仍为 0；附 D-004 判定与 G2 覆盖到 v1.9 的门禁提示 | code-reviewer |
 
 ## 8 模板变更记录
 
 | 模板版本 | 日期 | 变更内容 |
 | --- | --- | --- |
 | 1.0 | 2026-11-18 | 初版：门禁与追溯前置检查、问题分级、规范执行表（先语言硬约束、后通用各节）、结论二选一 |
+
+## 9 复核记录
+
+### 9.1 复核信息
+
+复核对象是按 `RV-0013`、`RV-0014` 整改的批次：`eb36b12`（R-001 至 R-006），以及其后 `2aa058a`、`9b8d94b` 对发送框右键的两处补修。本文件复核 `RV-0014` 的 R-001 至 R-006，并附带判定任务卡登记的 D-004。
+
+本会话为独立复评会话：未阅读两个任务的 `work-log.md`，判断只来自初稿、任务卡、交接摘要、已确认设计与当前代码；初稿内容未改写，仅在文末追加本记录。
+
+门禁提示（不改变本批 blocking 判定）：`DD-0001` 现处 v1.9，`confirmed_commit` 锚定的 `4407541` 对应 v1.6，v1.7、v1.8、v1.9 三段增量都尚未确认。v1.9 新增的发送框应用内文本菜单已在本批代码中生效，因此 `OWNER` 的同批确认请覆盖到 v1.9，只确认 v1.7 / v1.8 会留下一个未确认增量，本任务不得归档。
+
+### 9.2 逐条核对
+
+| 问题 | 状态 | 证据 |
+| --- | --- | --- |
+| R-001 动作层用例 | 已关闭 | `web/src/actions/registry.test.ts:322` ~ `:361` 三条：`view.dock-top` / `view.dock-bottom` 的勾选态随 `setToolbarDock` 互换；`view.toolbar-send` 与 `view.toolbar-lock` 的勾选态随显隐与锁定变化；两行全隐后 lock 与两条 dock 的 `enabledWhen` 均为假。`web/src/actions/invoke.test.ts:309` ~ `:330` 三条：两条显隐动作取反、锁定切换、顶 / 底停靠切换。两个文件均在 `beforeEach` 用 `createDefaultToolbar()` 复位，与 `panels.test.ts` 同款；本轮 `registry.test.ts` 30 条、`invoke.test.ts` 35 条全部通过 |
+| R-002 三处追溯 | 已关闭 | `web/src/stores/panels.ts:3`、`web/src/styles/tokens.css:4` 各补 `TASK-0028 / FR-026` 行；`web/src/shell/Shell.tsx:6` 改为 `TASK-0027、TASK-0028 / FR-023、FR-026（工具栏常驻挂载，位置随停靠边切换）`，与实际改动一致 |
+| R-003 右键菜单第二份清单 | 已关闭 | `web/src/actions/menu.ts:117` ~ `:124` 新增带 javadoc 的 `submenuItems(submenu, platform)`；`web/src/shell/ToolbarHost.tsx:40` ~ `:57` 由它生成条目，`TITLE_KEYS` 已删除，条目集合、标题键、勾选态与置灰全部来自注册表，点选仍走 `openMenu` → `invokeAction`。分组瑕疵见 RR-01 |
+| R-004 输入区右键 | 已关闭 | `web/src/shell/ToolbarHost.tsx:70` ~ `:77` 在 `textarea`、`input` 上直接返回，不再 `preventDefault`；输入区右键改由 `web/src/shell/SendBar.tsx:139` ~ `:148` 打开应用内文本菜单，工具栏菜单不再吞掉输入区的右键。OWNER 复核发现 WebView2 原生菜单在应用内不可用后改为应用自建菜单，已登记 D-004 并回写 4.3.5 v1.9，实现与回写文本一致 |
+| R-005 停靠切换或隐藏整行丢草稿 | 已关闭 | `web/src/shell/Shell.tsx:116` 只挂一个 `ToolbarHost`；停靠边由 `web/src/styles/shell.css:228` ~ `:229` 改 flex `order`，逐行隐藏用 `.toolbar-row--hidden` 的 `display: none`（`:253` ~ `:255`），两行全隐用 `.toolbar-host--empty`（`:240` ~ `:242`）。React 节点不卸载，`SendBar` 的草稿、范围与展开态、`QuickBar` 的列表都保留，也不会重新触发 `load()` |
+| R-006 计划剩余判据回写 | 已关闭 | `docs/04-implementation-plan.md:111`（`PU-021` 行）的剩余判据已改为七条真机验收：默认底部与顺序、右键显隐与恢复、解锁拖拽换序、停靠切换不丢顺序与显隐、28px 行高与首行、展开与收回、状态栏不变，与 `task.md` 的验收标准一一对应；`:110`（`PU-020` 行）同步改为待 G4 与 G2 同批确认 |
+
+### 9.3 新增问题
+
+| ID | 级别 | 位置（文件:行） | 问题 | 依据（规范 / 设计） | 修复建议 |
+| --- | --- | --- | --- | --- | --- |
+| RR-01 | minor | `web/src/shell/ToolbarHost.tsx:40` ~ `:57` | 分组键取 `item.actionId.split('.')[1]`，五条目的取值分别是 `toolbar-send`、`toolbar-quick`、`toolbar-lock`、`dock-top`、`dock-bottom`，两两不等，结果在五项之间插入四条分隔线，而不是「显隐 / 锁定 / 停靠」三组；与本文件注释「组与组之间保留分隔线」不符 | `standards/_common.md` 1「设计与依赖」（显式优于隐式）；本文件 `toolbarMenuEntries` 的分组注释 | 用显式常量映射分组：`view.toolbar-send` 与 `view.toolbar-quick` 归「显隐」，`view.toolbar-lock` 归「锁定」，`view.dock-*` 归「停靠」；不要再从动作标识里切字符串推断分组。只影响右键菜单观感，不阻塞 |
+
+### 9.4 附带判定（D-004，不在本批复核项内）
+
+- D-004 判定接受：`web/src/actions/text-menu.ts` 的四条（复制、剪切、粘贴、全选，无选区时前两项置灰）与 `web/src/actions/text-edit.ts` 的写回路径一致；`web/src/actions/invoke.ts:541` ~ `:545` 统一接线，目标控件由打开菜单时的上下文传入而不是读 `document.activeElement`；`SendBar.tsx:110` ~ `:113` 的 `onBlur` 对 `[role="menu"]` 放行，点选菜单不收回展开区；`text-edit.ts:60` ~ `:61`、`:84` 在操作后把焦点交回输入框。与 4.3.5 v1.9 的文本逐条一致，`text-menu.test.ts` 4 条用例覆盖顺序、置灰与文案。
+- 该判定同样依赖 G2：请把 v1.9 与 v1.7、v1.8 一并纳入同批确认。
+
+### 9.5 复核命令与结果
+
+| 命令 | 结果 |
+| --- | --- |
+| `npx tsc --noEmit` | 0 error |
+| `npx eslint .` | 0 error |
+| `npx vitest run` | 34 文件 389 条通过（`panels.test.ts` 23 条、`registry.test.ts` 30 条、`invoke.test.ts` 35 条、`text-menu.test.ts` 4 条） |
+
+### 9.6 复核结论
+
+- 本批复核 6 条全部关闭；新增 minor 1（RR-01，菜单分隔线观感），新增 blocking 0，`RV-0014` 的 blocking 仍为 0。
+- 请 `OWNER` 确认的一句话：`RV-0014` 复评维持通过，R-001 至 R-006 已全部关闭（仅剩 RR-01 一处右键菜单分隔线的观感 minor），blocking 仍为 0，请把 `G4` 与 `DD-0001` v1.7、v1.8、v1.9 的 `G2` 增量同批确认，确认后本任务即可归档。

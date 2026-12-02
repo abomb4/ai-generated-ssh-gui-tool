@@ -1,19 +1,19 @@
 ---
 template_version: 1.0
 task_id: TASK-0028
-updated: 2026-12-02 20:15
+updated: 2026-12-02 20:45
 stage: S4
 status: in_progress
 stakeholder: OWNER
-resume_from: "S4/评审通过，minor 已整改，待复评复核与 OWNER 确认"
-next_action: "复评会话在 RV-0014 追加本批整改的复核记录；OWNER 同批确认 G4 与 DD-0001 v1.7/v1.8 的 G2 增量后归档"
+resume_from: "S4/复评完成（blocking 0），RR-01 已整改，待 OWNER 确认"
+next_action: "OWNER 一句确认同时覆盖 G4 与 DD-0001 v1.7 / v1.8 / v1.9 的 G2；随后更新 confirmed_commit/at，plan-edit finish 两个单元并归档"
 ---
 
 # 交接摘要：S7 工具栏容器与状态栏（PU-021）
 
 ## 1 一句话现状
 
-`RV-0014` 给出通过（blocking 0，minor 6）；6 条 minor 已全批整改并通过全量检查，待复评追加复核记录与 OWNER 同批确认 G4 / G2。
+`RV-0014` 复评完成：6 条 minor 全部关闭、新增 RR-01 已整改、D-004 已接受，blocking 0；只差 OWNER 一句确认（G4 + G2 v1.7 / v1.8 / v1.9）。
 
 ## 2 已完成
 
@@ -29,8 +29,8 @@ next_action: "复评会话在 RV-0014 追加本批整改的复核记录；OWNER 
 
 ## 4 下一步（具体到动作）
 
-1. 复评会话按「评审提示词」在 `RV-0013` 与 `RV-0014` 追加复核记录。
-2. OWNER 回执「G4 与设计变更确认」。
+1. OWNER 回执一句确认，同时覆盖 `RV-0013` / `RV-0014` 的 G4 与 `DD-0001` v1.7 / v1.8 / v1.9 的 G2。
+2. 更新 `DD-0001` 的 `confirmed_commit` / `confirmed_at`（锚定含 v1.9 的提交）。
 3. 用 `plan-edit.py finish` 关单 `PU-020` / `PU-021`，再 `archive-task.py` 归档两个任务。
 
 ## 5 必须继承的关键决策
@@ -61,29 +61,13 @@ next_action: "复评会话在 RV-0014 追加本批整改的复核记录；OWNER 
 | 门禁 | 状态 | 确认人 / 日期 |
 | --- | --- | --- |
 | G1 需求 | 已确认 | OWNER |
-| G2 设计 | 待确认（`DD-0001` v1.7 / v1.8 增量） |  |
-| G4 评审 | 通过待确认（`RV-0014`，blocking 0） |  |
+| G2 设计 | 待确认（`DD-0001` v1.7 / v1.8 / v1.9 增量） |  |
+| G4 评审 | 通过待确认（`RV-0014` 复核，blocking 0） |  |
 
 ## 9 评审提示词
 
 ```text
-按 code-reviewer 技能对 TASK-0027 与 TASK-0028 的整改批次做复评，不重开评审。
-
-输入：.harness/tasks/active/TASK-0027/review.md（RV-0013）与 .harness/tasks/active/TASK-0028/review.md（RV-0014）、
-两个任务的 task.md 与 handoff-context.md、docs/03-implementation-design.md 的 4.3.5 与 v1.7 / v1.8 变更记录、
-本批改动：web/src/shell/SendBar.tsx、QuickBar.tsx、ToolbarHost.tsx、Shell.tsx、
-web/src/actions/menu.ts、registry.ts、invoke.ts、web/src/stores/sendlog.test.ts、
-web/src/actions/registry.test.ts、web/src/actions/invoke.test.ts、
-web/src/styles/shell.css、base.css、tokens.css、web/src/stores/panels.ts。
-
-逐条复核并给出「已关闭 / 未关闭」：
-- RV-0013 R-001 忙碌期输入与清空边界；R-002 样式追溯；R-003 记录切片用例；R-004 快捷命令加载失败提示。
-- RV-0014 R-001 动作层用例；R-002 三处追溯；R-003 右键菜单第二份清单；R-004 输入区右键；
-  R-005 停靠切换或隐藏整行丢草稿；R-006 计划剩余判据回写。
-- 另请判定 D-004：原生右键不可用，改为应用内文本菜单（`web/src/actions/text-menu.ts`、`text-edit.ts`）。
-
-判据：复核后 blocking 仍为 0，结论写成 OWNER 可确认的一句话；G4 与 DD-0001 v1.7 / v1.8 的 G2 增量同批确认。
-产出：在两份 review.md 原文追加「复核记录」，不覆盖初稿；不读 work-log.md 的实现过程日志，复评必须是新会话。
+无：复评已完成（RV-0013 / RV-0014 复核记录，blocking 0），等待 OWNER 同批确认 G4 与 G2。
 ```
 
 ## 10 模板变更记录

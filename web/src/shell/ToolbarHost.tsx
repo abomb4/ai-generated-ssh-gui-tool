@@ -10,11 +10,10 @@
 
 import type { DragEvent, JSX, MouseEvent } from 'react';
 
-import { submenuItems } from '../actions/menu';
+import { toolbarMenuEntries } from '../actions/toolbar-menu';
 import { t } from '../locales';
 import { isToolbarId, usePanelStore } from '../stores/panels';
 import type { ToolbarId } from '../stores/panels';
-import type { MenuEntry } from './menu/menu';
 import { useMenuStore } from './menu/menu';
 import { QuickBar } from './QuickBar';
 import { SendBar } from './SendBar';
@@ -30,30 +29,6 @@ const TOOLBAR_MIME = 'application/x-lithterm-toolbar';
  */
 function anyToolbarVisible(visible: Readonly<Record<ToolbarId, boolean>>): boolean {
   return visible.send || visible.quick;
-}
-
-/**
- * 工具栏右键菜单：由注册表的 `view › toolbar` 子菜单派生。
- *
- * @returns 与「视图 › 工具栏」同源的条目；组与组之间保留分隔线
- */
-function toolbarMenuEntries(): MenuEntry[] {
-  const entries: MenuEntry[] = [];
-  let currentGroup = '';
-  for (const item of submenuItems('toolbar')) {
-    const group = item.actionId.split('.')[1] ?? '';
-    if (currentGroup !== '' && group !== currentGroup) {
-      entries.push({ separator: true });
-    }
-    currentGroup = group;
-    entries.push({
-      actionId: item.actionId,
-      label: t(item.titleKey),
-      checked: item.checked,
-      disabled: !item.available,
-    });
-  }
-  return entries;
 }
 
 /**

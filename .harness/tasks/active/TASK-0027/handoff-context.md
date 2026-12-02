@@ -5,15 +5,15 @@ updated: 2026-12-02 20:05
 stage: S4
 status: in_progress
 stakeholder: OWNER
-resume_from: "S4/评审通过，minor 已整改，待复评复核与 OWNER 确认"
-next_action: "复评会话在 RV-0013 追加本批整改的复核记录；OWNER 同批确认 G4 与 DD-0001 v1.8 的 G2 增量后归档"
+resume_from: "S4/复评完成（blocking 0），待 OWNER 确认"
+next_action: "OWNER 一句确认同时覆盖 G4 与 DD-0001 v1.7 / v1.8 / v1.9 的 G2；随后随 PU-021 一起归档"
 ---
 
 # 交接摘要：S7 发送栏与发送记录（PU-020）
 
 ## 1 一句话现状
 
-`RV-0013` 给出通过（blocking 0，minor 4）；4 条 minor 已整改并通过全量检查，待复评追加复核记录与 OWNER 同批确认 G4 / G2。
+`RV-0013` 复评完成：4 条 minor 全部关闭，blocking 0；只差 OWNER 一句确认（G4 + G2 v1.7 / v1.8 / v1.9）。
 
 ## 2 已完成
 
@@ -60,14 +60,13 @@ next_action: "复评会话在 RV-0013 追加本批整改的复核记录；OWNER 
 | 门禁 | 状态 | 确认人 / 日期 |
 | --- | --- | --- |
 | G1 需求 | 已确认 | OWNER |
-| G2 设计 | 待确认（`DD-0001` v1.8 增量） |  |
-| G4 评审 | 通过待确认（`RV-0013`，blocking 0） |  |
+| G2 设计 | 待确认（`DD-0001` v1.7 / v1.8 / v1.9 增量） |  |
+| G4 评审 | 通过待确认（`RV-0013` 复核，blocking 0） |  |
 
 ## 9 评审提示词
 
 ```text
-无独立提示词：本任务与 TASK-0028 共用同一份复评提示词，
-见 .harness/tasks/active/TASK-0028/handoff-context.md 的「评审提示词」节。
+无：复评已完成（RV-0013 复核记录，blocking 0），等待 OWNER 同批确认 G4 与 G2。
 ```
 
 ## 10 模板变更记录
